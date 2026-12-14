@@ -164,6 +164,7 @@ fun AIRecorderNavHost(
                 onSelectRecordQuality = viewModel::setRecordQuality,
                 onToggleAutoPause = viewModel::setAutoPauseOnCall,
                 onSaveApiKeys = viewModel::setGeminiApiKeys,
+                onSaveCloudSync = viewModel::setCloudSyncConfig,
             )
         }
         composable(Routes.SETTINGS_ABOUT) {

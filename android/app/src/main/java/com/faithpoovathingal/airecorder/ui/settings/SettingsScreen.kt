@@ -27,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Email
@@ -87,6 +88,7 @@ fun SettingsScreen(
     onSelectRecordQuality: (RecordQuality) -> Unit = {},
     onToggleAutoPause: (Boolean) -> Unit = {},
     onSaveApiKeys: (String) -> Unit = {},
+    onSaveCloudSync: (String, String) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -96,6 +98,7 @@ fun SettingsScreen(
     var showThemeModeDialog by remember { mutableStateOf(false) }
     var showQualityDialog by remember { mutableStateOf(false) }
     var showApiKeyDialog by remember { mutableStateOf(false) }
+    var showCloudSyncDialog by remember { mutableStateOf(false) }
 
     Column(
         modifier
@@ -173,6 +176,16 @@ fun SettingsScreen(
                 subtitle = "Auto-switches when a key's limit is reached",
                 value = maskedKey,
                 onClick = { showApiKeyDialog = true },
+            )
+            Spacer(Modifier.height(10.dp))
+            val syncStatus = if (uiState.syncServerUrl.isNotBlank() && uiState.syncApiKey.isNotBlank()) "Configured" else "Not set"
+            SettingRow(
+                icon = Icons.Outlined.Cloud,
+                iconTint = accent.base,
+                title = "Cloud Sync Server",
+                subtitle = "Sync recordings & transcripts with PC",
+                value = syncStatus,
+                onClick = { showCloudSyncDialog = true },
             )
 
             // 4. Storage
@@ -370,6 +383,67 @@ fun SettingsScreen(
                 TextButton(onClick = {
                     onSaveApiKeys(keysDraft)
                     showApiKeyDialog = false
+                }) {
+                    Text("Save", color = accent.base)
+                }
+            },
+        )
+    }
+
+    if (showCloudSyncDialog) {
+        var urlDraft by remember(uiState.syncServerUrl) { mutableStateOf(uiState.syncServerUrl) }
+        var keyDraft by remember(uiState.syncApiKey) { mutableStateOf(uiState.syncApiKey) }
+        AlertDialog(
+            onDismissRequest = { showCloudSyncDialog = false },
+            containerColor = Surface,
+            title = { Text("Cloud Sync Server", color = TextPrimary) },
+            text = {
+                Column {
+                    Text(
+                        "Enter your private sync server URL and API key. Stored only on this device.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    OutlinedTextField(
+                        value = urlDraft,
+                        onValueChange = { urlDraft = it },
+                        label = { Text("Server URL") },
+                        placeholder = { Text("http://your-server-ip/air-sync") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = accent.base,
+                            unfocusedBorderColor = Outline,
+                            focusedTextColor = TextPrimary,
+                            unfocusedTextColor = TextPrimary,
+                        ),
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedTextField(
+                        value = keyDraft,
+                        onValueChange = { keyDraft = it },
+                        label = { Text("Sync API Key") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = accent.base,
+                            unfocusedBorderColor = Outline,
+                            focusedTextColor = TextPrimary,
+                            unfocusedTextColor = TextPrimary,
+                        ),
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showCloudSyncDialog = false }) {
+                    Text("Cancel", color = TextSecondary)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    onSaveCloudSync(urlDraft.trim(), keyDraft.trim())
+                    showCloudSyncDialog = false
                 }) {
                     Text("Save", color = accent.base)
                 }

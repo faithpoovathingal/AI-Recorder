@@ -27,6 +27,8 @@ data class SettingsUiState(
     val recordQuality: RecordQuality = RecordQuality.HIGH,
     val autoPauseOnCall: Boolean = true,
     val geminiApiKeys: List<String> = emptyList(),
+    val syncServerUrl: String = "",
+    val syncApiKey: String = "",
 )
 
 class SettingsViewModel(application: Application) : AndroidViewModel(application) {
@@ -41,6 +43,8 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             store.recordQuality,
             store.autoPauseOnCall,
             store.geminiApiKeys,
+            store.syncServerUrl,
+            store.syncApiKey,
         ) { values ->
             @Suppress("UNCHECKED_CAST")
             SettingsUiState(
@@ -50,6 +54,8 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                 recordQuality = values[3] as RecordQuality,
                 autoPauseOnCall = values[4] as Boolean,
                 geminiApiKeys = values[5] as List<String>,
+                syncServerUrl = values[6] as String,
+                syncApiKey = values[7] as String,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState())
 
@@ -65,6 +71,12 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     /** Saves one key per line; blank lines and duplicates are dropped automatically. */
     fun setGeminiApiKeys(keysText: String) = viewModelScope.launch { store.setGeminiApiKeys(keysText) }
+
+    fun setCloudSyncConfig(serverUrl: String, apiKey: String) = viewModelScope.launch {
+        store.setSyncServerUrl(serverUrl)
+        store.setSyncApiKey(apiKey)
+        store.setCloudSyncEnabled(serverUrl.isNotBlank() && apiKey.isNotBlank())
+    }
 
     companion object {
         val Factory = viewModelFactory {
