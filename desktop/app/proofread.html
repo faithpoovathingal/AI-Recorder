@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ml">
+<head>
+<meta charset="UTF-8">
+<title>Proofread — AI Recorder Companion</title>
+<link rel="stylesheet" href="styles.css">
+<style>
+.proofread-layout { display: flex; flex: 1; min-height: 0; }
+.pr-main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.pr-toolbar {
+    display: flex; align-items: center; gap: 10px; padding: 12px 24px;
+    border-bottom: 1px solid var(--outline); background: var(--surface); flex-wrap: wrap;
+}
+.pr-toolbar .btn { padding: 7px 13px; font-size: 12px; }
+.pr-timer { font-size: 14px; font-weight: 700; color: var(--accent); min-width: 60px; }
+.pr-glossary {
+    width: 280px; background: var(--surface); border-left: 1px solid var(--outline);
+    display: flex; flex-direction: column; overflow-y: auto;
+}
+.pr-glossary h3 { padding: 14px 16px 8px; font-size: 13px; color: var(--text-secondary); margin: 0; }
+.glossary-item {
+    padding: 8px 16px; border-bottom: 1px solid var(--outline); font-size: 12.5px;
+    display: flex; justify-content: space-between; align-items: center;
+}
+.glossary-item .ml { font-weight: 600; color: var(--text-primary); }
+.glossary-item .en { color: var(--text-secondary); font-size: 11px; }
+.glossary-item .cat {
+    font-size: 10px; padding: 2px 8px; border-radius: 10px;
+    background: rgba(139,92,246,0.14); color: var(--accent);
+}
+.glossary-add { padding: 10px 16px; display: flex; gap: 6px; }
+.glossary-add input {
+    flex: 1; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--outline);
+    background: var(--bg); color: var(--text-primary); font-size: 12px; font-family: inherit;
+}
+.glossary-add input:focus { border-color: var(--accent); outline: none; }
+
+.segment-list { flex: 1; overflow-y: auto; padding: 12px 24px; }
+.segment-card {
+    margin-bottom: 10px; padding: 14px 16px; border-radius: 12px;
+    border: 1px solid var(--outline); background: var(--surface);
+    cursor: pointer; transition: border-color 0.2s;
+}
+.segment-card:hover { border-color: var(--accent); }
+.segment-card.active { border-color: var(--accent); background: rgba(139,92,246,0.08); }
+.segment-card .seg-header {
+    display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;
+}
+.segment-card .seg-time { font-size: 11px; color: var(--text-secondary); }
+.segment-card .seg-speaker { font-weight: 700; font-size: 13px; color: var(--accent); }
+.segment-card .seg-text { font-size: 15px; line-height: 1.9; color: var(--text-primary); }
+.segment-card .seg-text[contenteditable]:focus { outline: 2px solid var(--accent); border-radius: 6px; padding: 4px; }
+.confidence-badge {
+    font-size: 10px; padding: 2px 8px; border-radius: 8px; font-weight: 600;
+}
+.confidence-badge.high { background: rgba(52,211,153,0.15); color: var(--green); }
+.confidence-badge.medium { background: rgba(245,158,11,0.15); color: #F59E0B; }
+.confidence-badge.low { background: rgba(248,113,113,0.15); color: var(--red); }
+
+.diff-popover {
+    display: none; margin-top: 10px; padding: 12px; border-radius: 10px;
+    background: var(--surface-elevated); border: 1px solid var(--outline);
+    font-size: 12px; line-height: 1.7;
+}
+.diff-popover.visible { display: block; }
+.diff-popover .diff-label { color: var(--text-secondary); font-size: 11px; margin-top: 6px; }
+.diff-popover .diff-value { color: var(--text-primary); padding: 4px 8px; border-radius: 6px; margin: 2px 0; }
+.diff-popover .diff-value.live { background: rgba(96,165,250,0.1); }
+.diff-popover .diff-value.offline { background: rgba(52,211,153,0.1); }
+.diff-popover .diff-value.gemini { background: rgba(139,92,246,0.1); }
+.diff-popover .use-btn {
+    padding: 4px 12px; border-radius: 6px; border: 1px solid var(--accent);
+    background: transparent; color: var(--accent); cursor: pointer; font-size: 11px;
+    font-family: inherit; margin-right: 6px;
+}
+.diff-popover .use-btn:hover { background: var(--accent); color: #fff; }
+
+.waveform-container { padding: 0 24px 8px; }
+.waveform-canvas { width: 100%; height: 60px; background: var(--surface); border-radius: 8px; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script src="proofread.js"></script>
+</body>
+</html>

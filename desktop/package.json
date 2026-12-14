@@ -1,0 +1,99 @@
+{
+  "name": "ai-recorder-companion",
+  "version": "1.1.3",
+  "description": "Proofread and edit Malayalam transcripts synced from the AI Recorder phone app",
+  "main": "main.js",
+  "author": "Faith Poovathingal",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win",
+    "dist:mac": "electron-builder --mac"
+  },
+  "dependencies": {
+    "adm-zip": "^0.5.16",
+    "bonjour-service": "^1.2.1",
+    "electron-auto-launch": "^5.0.7",
+    "electron-updater": "^6.8.11",
+    "ffmpeg-static": "^5.3.0",
+    "onnxruntime-node": "^1.20.1",
+    "sherpa-onnx-node": "^1.13.3"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.faithpoovathingal.airecorder.companion",
+    "productName": "AI Recorder Companion",
+    "directories": {
+      "output": "installer",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "gemini-client.js",
+      "gemini-crossvalidate.js",
+      "ocr-engine.js",
+      "mltt-converter.js",
+      "offline-asr.js",
+      "run-offline-asr.js",
+      "app/**/*",
+      "build/icon.ico",
+      "node_modules/**/*",
+      "!node_modules/**/{test,__tests__,tests,spec,__mocks__}/**/*",
+      "!node_modules/.cache/**"
+    ],
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "AIRecorderCompanion-Setup-${version}.${ext}"
+    },
+    "mac": {
+      "icon": "build/icon512.png",
+      "category": "public.app-category.productivity",
+      "identity": null,
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false,
+      "target": [
+        {
+          "target": "dmg",
+          "arch": ["universal"]
+        },
+        {
+          "target": "pkg",
+          "arch": ["universal"]
+        },
+        {
+          "target": "zip",
+          "arch": ["universal"]
+        }
+      ],
+      "artifactName": "AIRecorderCompanion-${version}-mac.${ext}"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "faithpoovathingal",
+        "repo": "AI-Recorder"
+      }
+    ],
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "AI Recorder Companion",
+      "runAfterFinish": true
+    },
+    "compression": "maximum"
+  }
+}
