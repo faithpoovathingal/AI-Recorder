@@ -13,6 +13,14 @@ val versionProps = Properties().apply {
 val keystoreProps = Properties().apply {
     rootProject.file("keystore.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
 }
+val isPublicBuild: Boolean = project.findProperty("publicBuild")?.toString()?.toBoolean() == true
+val privateKeysProps = Properties().apply {
+    if (!isPublicBuild) {
+        rootProject.file("private-keys.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+    }
+}
+fun quoteForBuildConfig(value: String?): String =
+    "\"" + (value ?: "").replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 // Release keystore comes from CI env (secrets) or a local keystore.properties; null/blank means none.
 val releaseStorePath: String? = (System.getenv("KEYSTORE_FILE") ?: keystoreProps.getProperty("storeFile"))
     ?.takeIf { it.isNotBlank() }
@@ -35,6 +43,11 @@ android {
         versionName = (versionProps.getProperty("VERSION_NAME") ?: "1.0").trim()
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        buildConfigField("String", "DEFAULT_GEMINI_API_KEYS", quoteForBuildConfig(privateKeysProps.getProperty("GEMINI_API_KEYS")))
+        buildConfigField("String", "DEFAULT_SYNC_SERVER_URL", quoteForBuildConfig(privateKeysProps.getProperty("SYNC_SERVER_URL")))
+        buildConfigField("String", "DEFAULT_SYNC_API_KEY", quoteForBuildConfig(privateKeysProps.getProperty("SYNC_API_KEY")))
+        buildConfigField("boolean", "DEFAULT_CLOUD_SYNC_ENABLED", (privateKeysProps.getProperty("CLOUD_SYNC_ENABLED")?.toBooleanStrictOrNull() ?: false).toString())
 
         // Build the bundled LAME (libmp3lame) for MP3 export — see src/main/jni
         ndk {
@@ -79,6 +92,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     packaging {
         // youtubedl-android unzips its bundled Python/yt-dlp .so payload from disk at init,

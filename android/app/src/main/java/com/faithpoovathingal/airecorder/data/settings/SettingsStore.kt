@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.faithpoovathingal.airecorder.BuildConfig
 import com.faithpoovathingal.airecorder.data.gemini.GeminiTranscriber
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -60,21 +61,48 @@ class SettingsStore(private val context: Context) {
      * If none are set, the built-in default key is used.
      */
     val geminiApiKeys: Flow<List<String>> = context.settingsDataStore.data.map { prefs ->
-        val stored = prefs[apiKeysPref].orEmpty()
-        val parsed = stored.split('\n', ',')
+        val stored = prefs[apiKeysPref] ?: BuildConfig.DEFAULT_GEMINI_API_KEYS
+        stored.split('\n', ',')
             .map { it.trim() }
             .filter { it.isNotBlank() }
             .distinct()
-        if (parsed.isEmpty()) emptyList() else parsed
     }
 
-    // Cloud sync — user configures Server URL and API Key in Settings
-    val cloudSyncEnabled: Flow<Boolean> = context.settingsDataStore.data.map { it[cloudSyncEnabledPref] ?: false }
+    // Cloud sync — user configures Server URL and API Key in Settings (or seeded by private build)
+    val cloudSyncEnabled: Flow<Boolean> = context.settingsDataStore.data.map {
+        it[cloudSyncEnabledPref] ?: BuildConfig.DEFAULT_CLOUD_SYNC_ENABLED
+    }
     val syncServerUrl: Flow<String> = context.settingsDataStore.data.map {
-        it[syncServerUrlPref]?.trim().orEmpty()
+        (it[syncServerUrlPref] ?: BuildConfig.DEFAULT_SYNC_SERVER_URL).trim()
     }
     val syncApiKey: Flow<String> = context.settingsDataStore.data.map {
-        it[syncApiKeyPref]?.trim().orEmpty()
+        (it[syncApiKeyPref] ?: BuildConfig.DEFAULT_SYNC_API_KEY).trim()
+    }
+
+    /**
+     * Persists private-build defaults into DataStore once on first launch (only when
+     * DataStore has no saved values yet). This ensures user-added keys are never
+     * overwritten and seeded keys survive future updates from public GitHub releases.
+     */
+    suspend fun seedDefaultsIfNeeded() {
+        context.settingsDataStore.edit { prefs ->
+            if (prefs[apiKeysPref] == null && BuildConfig.DEFAULT_GEMINI_API_KEYS.isNotBlank()) {
+                val cleaned = BuildConfig.DEFAULT_GEMINI_API_KEYS.split('\n', ',')
+                    .map { it.trim() }
+                    .filter { it.isNotBlank() }
+                    .distinct()
+                if (cleaned.isNotEmpty()) prefs[apiKeysPref] = cleaned.joinToString("\n")
+            }
+            if (prefs[syncServerUrlPref] == null && BuildConfig.DEFAULT_SYNC_SERVER_URL.isNotBlank()) {
+                prefs[syncServerUrlPref] = BuildConfig.DEFAULT_SYNC_SERVER_URL.trim()
+            }
+            if (prefs[syncApiKeyPref] == null && BuildConfig.DEFAULT_SYNC_API_KEY.isNotBlank()) {
+                prefs[syncApiKeyPref] = BuildConfig.DEFAULT_SYNC_API_KEY.trim()
+            }
+            if (prefs[cloudSyncEnabledPref] == null && BuildConfig.DEFAULT_CLOUD_SYNC_ENABLED) {
+                prefs[cloudSyncEnabledPref] = true
+            }
+        }
     }
 
     suspend fun setVocalFormat(format: StemFormat) {

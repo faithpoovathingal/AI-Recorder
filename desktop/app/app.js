@@ -33,6 +33,10 @@ const ICON = {
   pause: '<svg viewBox="0 0 16 16" fill="currentColor"><rect x="3" y="2" width="3.6" height="12" rx="1"/><rect x="9.4" y="2" width="3.6" height="12" rx="1"/></svg>',
   settings: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>',
   search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>',
+  book: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>',
+  clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>',
+  more: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>',
+  printer: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>',
 };
 
 root.innerHTML = `
@@ -419,7 +423,7 @@ function mountAudioPlayer(containerEl, audioPath, { compact = false, onTimeUpdat
           ${[0.75, 1, 1.25, 1.5, 2].map(v => `<option value="${v}" ${Number(state.settings.playbackSpeed || 1) === v ? 'selected' : ''}>${v}x</option>`).join('')}
         </select>
       </div>
-      <div class="waveform-wrap" id="waveform-wrap" title="Click anywhere on waveform to seek">
+      <div class="waveform-wrap" id="waveform-wrap" style="display:none;" title="Click anywhere on waveform to seek">
         <canvas class="waveform-canvas" id="waveform-canvas"></canvas>
       </div>
     </div>`;
@@ -481,6 +485,7 @@ function mountAudioPlayer(containerEl, audioPath, { compact = false, onTimeUpdat
 
   function drawWaveform(currentSec) {
     if (!waveformPeaks || !waveformPeaks.length || !waveCanvas) return;
+    if (waveWrap && waveWrap.style.display === 'none') waveWrap.style.display = 'block';
     const dpr = window.devicePixelRatio || 1;
     const w = waveCanvas.clientWidth * dpr;
     const h = waveCanvas.clientHeight * dpr;
@@ -943,13 +948,13 @@ function renderEditor(text) {
   editorPane.innerHTML = `
     <div class="editor-head">
       <h1>${escapeHtml(base)}</h1>
-      <button class="btn small" id="btn-mode" title="Switch between full-text editor and timestamped segments">${state.editorMode === 'segments' ? '📝 Text Mode' : '⏱ Segments Mode'}</button>
-      <button class="btn small" id="btn-manglish" title="Type English letters, get Malayalam words (Ctrl+M)">${ICON.edit} Manglish: OFF</button>
-      <button class="btn small" id="btn-mic" title="Voice dictate Malayalam into editor (Alt+M)">${ICON.mic} Mic</button>
-      <button class="btn small" id="btn-find" title="Find & Replace (Ctrl+F)">${ICON.search} Find</button>
-      ${text.includes('\uFFFD') ? `<button class="btn small" id="btn-next-corrupt" style="border-color:var(--red);color:var(--red);" title="Jump to next corrupted  character">⚠ Fix </button>` : ''}
+      <button class="btn small" id="btn-mode" title="Switch between full-text editor and timestamped segments">${state.editorMode === 'segments' ? `${ICON.doc} Text Mode` : `${ICON.clock} Segments`}</button>
+      <button class="btn small" id="btn-manglish" title="Type English letters, get Malayalam words (⌘M)">${ICON.edit} Manglish: OFF</button>
+      <button class="btn small" id="btn-mic" title="Voice dictate Malayalam into editor (⌥M)">${ICON.mic} Mic</button>
+      <button class="btn small" id="btn-find" title="Find & Replace (⌘F)">${ICON.search} Find</button>
+      ${text.includes('\uFFFD') ? `<button class="btn small" id="btn-next-corrupt" style="border-color:var(--red);color:var(--red);" title="Jump to next corrupted character">Fix</button>` : ''}
       <div class="more-wrap">
-        <button class="btn small" id="btn-more" title="Additional tools">⋯ More</button>
+        <button class="btn small" id="btn-more" title="Additional tools">${ICON.more} More</button>
         <div class="more-menu" id="more-menu" style="display:none;">
           <button class="more-item" id="m-ocr-append">📷 Scan & Insert Book Page (OCR)</button>
           <button class="more-item" id="m-fix-spelling">✨ Fix Spelling & Punctuation</button>
@@ -962,8 +967,8 @@ function renderEditor(text) {
           <button class="more-item danger" id="m-delete">🗑 Delete transcript</button>
         </div>
       </div>
-      <button class="btn small" id="btn-ai-assist" title="AI Rewrite: rewrite selected Q&A lines into first-person book narrative with context continuity">✨ AI Rewrite</button>
-      <button class="btn small" id="btn-book-view" title="Visual 3D Book Preview & Self-DTP Layout">📖 Book View</button>
+      <button class="btn small" id="btn-ai-assist" title="AI Rewrite: rewrite selected lines into first-person book narrative">${ICON.sparkle} AI Rewrite</button>
+      <button class="btn small" id="btn-book-view" title="Visual 3D Book Preview & Self-DTP Layout">${ICON.book} Book View</button>
       <button class="btn small primary" id="btn-export">${ICON.download} Export DOCX + PDF</button>
     </div>
     <div id="editor-player-mount"></div>
@@ -996,7 +1001,7 @@ function renderEditor(text) {
         <button id="btn-font-dec">A-</button>
         <button id="btn-font-inc">A+</button>
       </span>
-      <span style="margin-left:auto">Ctrl+Space play/pause · Ctrl+←/→ seek · Ctrl+M Manglish · Alt+M Mic · Ctrl+S export</span>
+      <span style="margin-left:auto">${/Mac/i.test(navigator.platform) ? '⌘' : 'Ctrl'}+Space play/pause · ${/Mac/i.test(navigator.platform) ? '⌘' : 'Ctrl'}+←/→ seek · ${/Mac/i.test(navigator.platform) ? '⌘' : 'Ctrl'}+M Manglish · ${/Mac/i.test(navigator.platform) ? '⌥' : 'Alt'}+M Mic · ${/Mac/i.test(navigator.platform) ? '⌘' : 'Ctrl'}+S export</span>
     </div>`;
 
   const ta = document.getElementById('editor');
@@ -1108,7 +1113,7 @@ function renderEditor(text) {
 
   document.getElementById('btn-mode').onclick = () => {
     state.editorMode = state.editorMode === 'text' ? 'segments' : 'text';
-    document.getElementById('btn-mode').textContent = state.editorMode === 'segments' ? '📝 Text Mode' : '⏱ Segments Mode';
+    document.getElementById('btn-mode').innerHTML = state.editorMode === 'segments' ? `${ICON.doc} Text Mode` : `${ICON.clock} Segments`;
     ta.style.display = state.editorMode === 'text' ? 'block' : 'none';
     segListEl.style.display = state.editorMode === 'segments' ? 'flex' : 'none';
     if (state.editorMode === 'segments') renderSegmentCards();
@@ -1783,10 +1788,10 @@ function openBookStudio(title, rawText, srcPath, opts = {}) {
         <button class="mini ${bookCfg.lineHeight === 1.65 ? 'active' : ''}" data-lh="1.65">Normal</button>
         <button class="mini ${bookCfg.lineHeight === 1.85 ? 'active' : ''}" data-lh="1.85">Airy</button>
       </div>
-      <button class="mini designer-toggle" id="bk-designer" title="Designer Mode: edit text directly, Manglish, Mic, Bold/Italic/Underline, Images & Smart Guides">🎨 Designer Mode</button>
+      <button class="btn small designer-toggle" id="bk-designer" title="Designer Mode: edit text directly, Manglish, Mic, Bold/Italic/Underline, Images & Smart Guides">${ICON.edit} Designer Mode</button>
       <div style="margin-left:auto;display:flex;gap:8px;align-items:center;">
         <span class="book-save-pill" id="bk-save-pill" title="Changes auto-save & sync to editor">Saved ✓</span>
-        <button class="btn small primary" id="bk-export-pdf">🖨 Save Print-Ready PDF</button>
+        <button class="btn small primary" id="bk-export-pdf">${ICON.printer} Save Print-Ready PDF</button>
         <button class="btn small" id="bk-close">✕ Back to Editor</button>
       </div>
     </div>

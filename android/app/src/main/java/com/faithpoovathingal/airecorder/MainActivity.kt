@@ -54,6 +54,7 @@ class MainActivity : ComponentActivity() {
         )
         setContent {
             val store = remember { SettingsStore(applicationContext) }
+            LaunchedEffect(store) { store.seedDefaultsIfNeeded() }
             val accentKey by store.accentColor.collectAsState(initial = null)
             val themeMode by store.themeMode.collectAsState(initial = ThemeMode.DARK)
             val systemDark = isSystemInDarkTheme()

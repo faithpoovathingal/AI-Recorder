@@ -1,14 +1,27 @@
 package com.faithpoovathingal.airecorder.ui.transcript
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.media.MediaPlayer
 import android.net.Uri
+import android.os.Build
 import android.os.Environment
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,30 +36,54 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccessTime
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.Computer
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.MergeType
+import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.PictureAsPdf
+import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.Stop
+import androidx.compose.material.icons.outlined.Translate
+import androidx.compose.material.icons.outlined.Undo
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -56,14 +93,26 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import com.faithpoovathingal.airecorder.data.audio.AIRecorderStorage
+import com.faithpoovathingal.airecorder.data.audio.RecordingsRepository
 import com.faithpoovathingal.airecorder.data.docx.DocxWriter
 import com.faithpoovathingal.airecorder.data.gemini.GeminiTranscriber
 import com.faithpoovathingal.airecorder.data.cloudsync.CloudSyncManager
@@ -71,6 +120,8 @@ import com.faithpoovathingal.airecorder.data.pcsync.PCSyncSender
 import com.faithpoovathingal.airecorder.data.settings.SettingsStore
 import com.faithpoovathingal.airecorder.data.gemini.QuotaExceededException
 import com.faithpoovathingal.airecorder.data.pdf.PdfDocumentExporter
+import com.faithpoovathingal.airecorder.data.stt.LiveSpeechRecognizer
+import com.faithpoovathingal.airecorder.data.stt.ManglishTransliterator
 import com.faithpoovathingal.airecorder.ui.components.AppHeader
 import com.faithpoovathingal.airecorder.ui.components.DeveloperFooter
 import com.faithpoovathingal.airecorder.ui.components.PrimaryButton
@@ -112,23 +163,198 @@ fun TranscriptScreen(
     val clipboard = LocalClipboardManager.current
 
     var state by remember { mutableStateOf<TranscriptState>(TranscriptState.Loading("Initializing audio upload...")) }
-    var editableText by remember { mutableStateOf("") }
+    var editorValue by remember { mutableStateOf(TextFieldValue("")) }
     var currentDocx by remember { mutableStateOf<File?>(null) }
     var currentPdf by remember { mutableStateOf<File?>(null) }
+    var currentTxt by remember { mutableStateOf<File?>(null) }
     var retryTrigger by remember { mutableIntStateOf(0) }
+    var saveStatus by remember { mutableStateOf("") }
+    var hasPendingEdit by remember { mutableStateOf(false) }
+
+    // Manglish & Mic editor state (Manglish ON by default)
+    var manglishOn by remember { mutableStateOf(true) }
+    var manglishWord by remember { mutableStateOf("") }
+    var manglishWordRange by remember { mutableStateOf<IntRange?>(null) }
+    var manglishSuggestions by remember { mutableStateOf<List<String>>(emptyList()) }
+
+    var micListening by remember { mutableStateOf(false) }
+    var micPartial by remember { mutableStateOf("") }
+    var undoRewriteText by remember { mutableStateOf<String?>(null) }
+    var aiRewriting by remember { mutableStateOf(false) }
+    var rewritingRange by remember { mutableStateOf<IntRange?>(null) }
+    var showMoreMenu by remember { mutableStateOf(false) }
+    var showMergeDialog by remember { mutableStateOf(false) }
+    var showShareDialog by remember { mutableStateOf(false) }
+    var showLinkAudioDialog by remember { mutableStateOf(false) }
+
+    // Preview vs Editor mode + Audio Player state
+    var previewMode by remember { mutableStateOf(true) }
+    var linkedAudioFile by remember { mutableStateOf<File?>(null) }
+    var mediaPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
+    var isPlaying by remember { mutableStateOf(false) }
+    var audioPosMs by remember { mutableLongStateOf(0L) }
+    var audioDurationMs by remember { mutableLongStateOf(0L) }
+    var playbackSpeed by remember { mutableFloatStateOf(1f) }
+
+    val cleanTitle = remember(title) { AIRecorderStorage.sanitize(title).ifBlank { "Transcript" } }
+    val docsDir = remember {
+        File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS), "${AIRecorderStorage.transcripts}").apply { mkdirs() }
+    }
+    val audioLinkPrefs = remember { context.getSharedPreferences("transcript_audio_links", Context.MODE_PRIVATE) }
+
+    // Resolve local, user-linked, or cloud-synced audio file for this transcript
+    LaunchedEffect(sourcePath, cleanTitle) {
+        val savedPath = audioLinkPrefs.getString(cleanTitle, null)
+        val savedFile = savedPath?.let { File(it) }?.takeIf { it.exists() && it.length() > 0L }
+        if (savedFile != null) {
+            linkedAudioFile = savedFile
+            return@LaunchedEffect
+        }
+        val srcFile = runCatching { File(sourcePath) }.getOrNull()
+        val isLocalAudio = srcFile != null && srcFile.exists() &&
+            !srcFile.extension.equals("txt", ignoreCase = true)
+        if (isLocalAudio) {
+            linkedAudioFile = srcFile
+            return@LaunchedEffect
+        }
+        val cloudOrDocs = CloudSyncManager.findOrPullAudio(context, cleanTitle)
+        if (cloudOrDocs != null) {
+            linkedAudioFile = cloudOrDocs
+            return@LaunchedEffect
+        }
+        val scanned = withContext(Dispatchers.IO) {
+            RecordingsRepository.scanAllRecordings(context)
+                .firstOrNull { AIRecorderStorage.sanitize(it.title).equals(cleanTitle, ignoreCase = true) }
+                ?.let { File(it.filePath) }
+                ?.takeIf { it.exists() }
+        }
+        linkedAudioFile = scanned
+    }
+
+    // Prepare/release MediaPlayer when linkedAudioFile changes
+    DisposableEffect(linkedAudioFile) {
+        val file = linkedAudioFile
+        var mp: MediaPlayer? = null
+        if (file != null && file.exists()) {
+            runCatching {
+                mp = MediaPlayer().apply {
+                    setDataSource(file.absolutePath)
+                    prepare()
+                    setOnCompletionListener {
+                        isPlaying = false
+                        audioPosMs = 0L
+                        runCatching { seekTo(0) }
+                    }
+                }
+                audioDurationMs = mp?.duration?.toLong()?.coerceAtLeast(0L) ?: 0L
+                mediaPlayer = mp
+            }
+        } else {
+            mediaPlayer = null
+            audioDurationMs = 0L
+        }
+        onDispose {
+            isPlaying = false
+            runCatching { mp?.stop() }
+            runCatching { mp?.release() }
+            if (mediaPlayer === mp) mediaPlayer = null
+        }
+    }
+
+    // Poll playback position while playing for real-time segment highlighting
+    LaunchedEffect(isPlaying, mediaPlayer) {
+        while (isPlaying) {
+            mediaPlayer?.let { mp ->
+                runCatching { audioPosMs = mp.currentPosition.toLong() }
+            }
+            delay(150)
+        }
+    }
+
+    // Live Malayalam mic recognizer for dictation at cursor
+    val speechRecognizer = remember {
+        LiveSpeechRecognizer(
+            context = context,
+            scope = scope,
+            onSegment = { seg ->
+                if (seg.isFinal && seg.text.isNotBlank()) {
+                    val cur = editorValue
+                    val start = cur.selection.start.coerceIn(0, cur.text.length)
+                    val end = cur.selection.end.coerceIn(start, cur.text.length)
+                    val prefixNeedsSpace = start > 0 && !cur.text[start - 1].isWhitespace()
+                    val insertion = (if (prefixNeedsSpace) " " else "") + seg.text.trim() + " "
+                    val nextText = cur.text.replaceRange(start, end, insertion)
+                    val nextCursor = start + insertion.length
+                    editorValue = TextFieldValue(nextText, TextRange(nextCursor))
+                    hasPendingEdit = true
+                    micPartial = ""
+                }
+            },
+            onPartial = { partial -> micPartial = partial },
+            onStateChange = { st ->
+                micListening = st == LiveSpeechRecognizer.State.LISTENING || st == LiveSpeechRecognizer.State.RESTARTING
+            },
+        )
+    }
+    DisposableEffect(Unit) {
+        onDispose { speechRecognizer.stop() }
+    }
+
+    val micPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            speechRecognizer.start()
+        } else {
+            Toast.makeText(context, "Microphone permission is needed for voice typing", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    // Debounced auto-save to TXT, DOCX, PDF + Cloud Sync
+    LaunchedEffect(editorValue.text, hasPendingEdit) {
+        if (!hasPendingEdit) return@LaunchedEffect
+        saveStatus = "Saving..."
+        delay(800)
+        val txt = currentTxt ?: File(docsDir, "$cleanTitle.txt")
+        val docx = currentDocx ?: File(docsDir, "$cleanTitle.docx")
+        val pdf = currentPdf ?: File(docsDir, "$cleanTitle.pdf")
+        withContext(Dispatchers.IO) {
+            txt.writeText(editorValue.text)
+            DocxWriter.write(editorValue.text, docx, title)
+            PdfDocumentExporter.exportToPdf(cleanTitle, "", editorValue.text, pdf)
+        }
+        saveStatus = "Saved"
+        hasPendingEdit = false
+        launch {
+            CloudSyncManager.autoUploadTranscript(context, txt, cleanTitle)
+        }
+    }
+
+    // Fetch Manglish suggestions when typing a Latin word with Manglish ON
+    LaunchedEffect(manglishOn, manglishWord) {
+        if (!manglishOn || manglishWord.isBlank()) {
+            manglishSuggestions = emptyList()
+            return@LaunchedEffect
+        }
+        delay(120)
+        manglishSuggestions = ManglishTransliterator.suggest(manglishWord)
+    }
 
     LaunchedEffect(sourcePath, retryTrigger) {
-        val cleanTitle = AIRecorderStorage.sanitize(title).ifBlank { "Transcript" }
-        val docsDir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS), "${AIRecorderStorage.transcripts}").apply { mkdirs() }
         val docxFile = File(docsDir, "$cleanTitle.docx")
         val pdfFile = File(docsDir, "$cleanTitle.pdf")
         val txtFile = File(docsDir, "$cleanTitle.txt")
 
         // If opening an existing transcript (not manual retry), load from disk instantly!
-        if (retryTrigger == 0 && (txtFile.exists() || docxFile.exists()) && (docxFile.exists() || pdfFile.exists())) {
-            val cachedText = if (txtFile.exists()) txtFile.readText() else ""
+        if (retryTrigger == 0 && txtFile.exists()) {
+            val cachedText = runCatching { txtFile.readText() }.getOrDefault("")
             if (cachedText.isNotBlank()) {
-                editableText = cachedText
+                withContext(Dispatchers.IO) {
+                    if (!docxFile.exists()) DocxWriter.write(cachedText, docxFile, title)
+                    if (!pdfFile.exists()) PdfDocumentExporter.exportToPdf(cleanTitle, "", cachedText, pdfFile)
+                }
+                editorValue = TextFieldValue(cachedText)
+                currentTxt = txtFile
                 currentDocx = docxFile
                 currentPdf = pdfFile
                 state = TranscriptState.Success(cachedText, docxFile, pdfFile)
@@ -155,12 +381,41 @@ fun TranscriptScreen(
                     PdfDocumentExporter.exportToPdf(cleanTitle, "", transcriptText, pdfFile)
                     txtFile.writeText(transcriptText)
 
-                    // Google Photos-style: auto-push the finished transcript to Oracle cloud
+                    // Copy YouTube/external audio into permanent Documents/AI Recorder/Recordings/ so it never expires
+                    val audioDir = File(
+                        Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS),
+                        AIRecorderStorage.recordings,
+                    ).apply { mkdirs() }
+                    val srcAudio = runCatching { File(sourcePath) }.getOrNull()
+                    val permanentAudio = if (srcAudio != null && srcAudio.exists() && !srcAudio.extension.equals("txt", ignoreCase = true)) {
+                        val ext = srcAudio.extension.lowercase().ifBlank { "m4a" }
+                        val dest = File(audioDir, "$cleanTitle.$ext")
+                        if (srcAudio.absolutePath != dest.absolutePath && (!dest.exists() || dest.length() != srcAudio.length())) {
+                            runCatching { srcAudio.copyTo(dest, overwrite = true) }
+                        }
+                        if (dest.exists()) dest else srcAudio
+                    } else null
+
+                    // Google Photos-style: auto-push the finished transcript & audio to Oracle cloud
                     launch {
                         CloudSyncManager.autoUploadTranscript(context, txtFile, cleanTitle)
+                        if (permanentAudio != null && permanentAudio.exists()) {
+                            val store = SettingsStore(context)
+                            if (store.cloudSyncEnabled.first()) {
+                                CloudSyncManager.upload(
+                                    context = context,
+                                    file = permanentAudio,
+                                    title = cleanTitle,
+                                    kind = permanentAudio.extension.lowercase().ifBlank { "m4a" },
+                                    origin = "phone",
+                                )
+                            }
+                        }
                     }
 
-                    editableText = transcriptText
+                    if (permanentAudio != null) linkedAudioFile = permanentAudio
+                    editorValue = TextFieldValue(transcriptText)
+                    currentTxt = txtFile
                     currentDocx = docxFile
                     currentPdf = pdfFile
                     state = TranscriptState.Success(transcriptText, docxFile, pdfFile)
@@ -358,188 +613,1021 @@ fun TranscriptScreen(
                 }
 
                 is TranscriptState.Success -> {
+                    val shimmerTransition = rememberInfiniteTransition(label = "ai_shimmer")
+                    val shimmerShift by shimmerTransition.animateFloat(
+                        initialValue = 0f,
+                        targetValue = 900f,
+                        animationSpec = infiniteRepeatable(
+                            animation = tween(durationMillis = 1250, easing = LinearEasing),
+                            repeatMode = RepeatMode.Restart,
+                        ),
+                        label = "shimmer_shift",
+                    )
+                    val shimmerTransformation = remember(aiRewriting, rewritingRange, shimmerShift) {
+                        val range = rewritingRange
+                        if (!aiRewriting || range == null || range.first >= range.last) {
+                            VisualTransformation.None
+                        } else {
+                            val brush = Brush.linearGradient(
+                                colors = listOf(
+                                    Color(0xFF7C5CFC),
+                                    Color(0xFFEC4899),
+                                    Color(0xFF38BDF8),
+                                    Color(0xFF7C5CFC),
+                                ),
+                                start = Offset(shimmerShift, 0f),
+                                end = Offset(shimmerShift + 450f, 120f),
+                            )
+                            VisualTransformation { text ->
+                                val s = range.first.coerceIn(0, text.length)
+                                val e = range.last.coerceIn(s, text.length)
+                                val annotated = buildAnnotatedString {
+                                    append(text)
+                                    if (s < e) {
+                                        addStyle(
+                                            SpanStyle(
+                                                brush = brush,
+                                                background = Color(0xFF7C5CFC).copy(alpha = 0.24f),
+                                                fontWeight = FontWeight.Medium,
+                                            ),
+                                            start = s,
+                                            end = e,
+                                        )
+                                    }
+                                }
+                                TransformedText(annotated, OffsetMapping.Identity)
+                            }
+                        }
+                    }
+
                     Column(
                         modifier = Modifier
                             .weight(1f)
-                            .fillMaxWidth()
-                            .verticalScroll(rememberScrollState()),
+                            .fillMaxWidth(),
                     ) {
-                        Text(
-                            "Editable Transcript",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = TextSecondary,
-                        )
+                        // Top row: Preview / Editor segmented toggle + subtle save/rewrite status
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(20.dp))
+                                    .background(Surface)
+                                    .border(1.dp, Outline, RoundedCornerShape(20.dp))
+                                    .padding(3.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(17.dp))
+                                        .background(if (previewMode) accent.base.copy(alpha = 0.2f) else Color.Transparent)
+                                        .clickable { previewMode = true }
+                                        .padding(horizontal = 12.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Icon(
+                                        Icons.Outlined.Visibility,
+                                        null,
+                                        tint = if (previewMode) accent.base else TextSecondary,
+                                        modifier = Modifier.size(14.dp),
+                                    )
+                                    Spacer(Modifier.width(5.dp))
+                                    Text(
+                                        "Preview",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = if (previewMode) accent.base else TextSecondary,
+                                    )
+                                }
+                                Row(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(17.dp))
+                                        .background(if (!previewMode) accent.base.copy(alpha = 0.2f) else Color.Transparent)
+                                        .clickable { previewMode = false }
+                                        .padding(horizontal = 12.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Icon(
+                                        Icons.Outlined.Edit,
+                                        null,
+                                        tint = if (!previewMode) accent.base else TextSecondary,
+                                        modifier = Modifier.size(14.dp),
+                                    )
+                                    Spacer(Modifier.width(5.dp))
+                                    Text(
+                                        "Editor",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = if (!previewMode) accent.base else TextSecondary,
+                                    )
+                                }
+                            }
+
+                            if (saveStatus.isNotBlank()) {
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    "· $saveStatus",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (saveStatus == "Saved") DownloadGreen else TextSecondary,
+                                )
+                            }
+                            Spacer(Modifier.weight(1f))
+                            if (aiRewriting) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(14.dp),
+                                    strokeWidth = 2.dp,
+                                    color = Color(0xFFEC4899),
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text("Rewriting...", style = MaterialTheme.typography.labelSmall, color = Color(0xFFEC4899))
+                            }
+                        }
+
                         Spacer(Modifier.height(8.dp))
 
+                        if (previewMode) {
+                            // PREVIEW MODE: Audio player + timestamped (or proportionally mapped) segments
+                            val segments = remember(editorValue.text, audioDurationMs) {
+                                parseTranscriptSegments(editorValue.text, audioDurationMs)
+                            }
+                            val activeIndex = remember(segments, audioPosMs, isPlaying) {
+                                if (segments.isEmpty() || (!isPlaying && audioPosMs <= 0L)) -1
+                                else {
+                                    val idx = segments.indexOfLast { it.startMs >= 0L && it.startMs <= audioPosMs }
+                                    if (idx >= 0) idx else 0
+                                }
+                            }
+                            val listState = rememberLazyListState()
+                            LaunchedEffect(activeIndex) {
+                                if (activeIndex >= 0 && isPlaying) {
+                                    runCatching { listState.animateScrollToItem(activeIndex) }
+                                }
+                            }
+
+                            if (mediaPlayer != null && audioDurationMs > 0L) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(Surface)
+                                        .border(1.dp, Outline, RoundedCornerShape(14.dp))
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(38.dp)
+                                                .clip(CircleShape)
+                                                .background(accent.base.copy(alpha = 0.2f))
+                                                .clickable {
+                                                    val mp = mediaPlayer ?: return@clickable
+                                                    if (isPlaying) {
+                                                        runCatching { mp.pause() }
+                                                        isPlaying = false
+                                                    } else {
+                                                        runCatching {
+                                                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                                                                mp.playbackParams = mp.playbackParams.setSpeed(playbackSpeed)
+                                                            }
+                                                            mp.start()
+                                                            isPlaying = true
+                                                        }
+                                                    }
+                                                },
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Icon(
+                                                if (isPlaying) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
+                                                contentDescription = if (isPlaying) "Pause" else "Play",
+                                                tint = accent.base,
+                                                modifier = Modifier.size(22.dp),
+                                            )
+                                        }
+                                        Spacer(Modifier.width(10.dp))
+                                        Column(Modifier.weight(1f)) {
+                                            Slider(
+                                                value = audioPosMs.toFloat().coerceIn(0f, audioDurationMs.toFloat()),
+                                                onValueChange = { pos ->
+                                                    audioPosMs = pos.toLong()
+                                                    runCatching { mediaPlayer?.seekTo(pos.toInt()) }
+                                                },
+                                                valueRange = 0f..audioDurationMs.toFloat(),
+                                                colors = SliderDefaults.colors(
+                                                    thumbColor = accent.base,
+                                                    activeTrackColor = accent.base,
+                                                ),
+                                                modifier = Modifier.height(24.dp),
+                                            )
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                            ) {
+                                                Text(
+                                                    formatAudioClock(audioPosMs),
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = TextSecondary,
+                                                )
+                                                Text(
+                                                    formatAudioClock(audioDurationMs),
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = TextSecondary,
+                                                )
+                                            }
+                                        }
+                                        Spacer(Modifier.width(8.dp))
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .background(SurfaceElevated)
+                                                .border(1.dp, Outline, RoundedCornerShape(12.dp))
+                                                .clickable {
+                                                    val next = when (playbackSpeed) {
+                                                        1f -> 1.5f
+                                                        1.5f -> 2f
+                                                        else -> 1f
+                                                    }
+                                                    playbackSpeed = next
+                                                    if (isPlaying && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                                                        runCatching {
+                                                            mediaPlayer?.let { it.playbackParams = it.playbackParams.setSpeed(next) }
+                                                        }
+                                                    }
+                                                }
+                                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                                        ) {
+                                            Text(
+                                                if (playbackSpeed == 1f) "1x" else "${playbackSpeed}x",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = TextPrimary,
+                                            )
+                                        }
+                                    }
+                                }
+                                Spacer(Modifier.height(8.dp))
+                            } else {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(Surface)
+                                        .border(1.dp, Outline, RoundedCornerShape(14.dp))
+                                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Icon(Icons.Outlined.PlayArrow, null, tint = TextSecondary, modifier = Modifier.size(20.dp))
+                                    Spacer(Modifier.width(10.dp))
+                                    Text(
+                                        "No audio linked to this transcript",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = TextSecondary,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .background(accent.base.copy(alpha = 0.16f))
+                                            .border(1.dp, accent.base.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+                                            .clickable { showLinkAudioDialog = true }
+                                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                                    ) {
+                                        Text("Link Audio", style = MaterialTheme.typography.labelMedium, color = accent.base)
+                                    }
+                                }
+                                Spacer(Modifier.height(8.dp))
+                            }
+
+                            LazyColumn(
+                                state = listState,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                itemsIndexed(segments) { idx, seg ->
+                                    val isActive = idx == activeIndex
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(if (isActive) accent.base.copy(alpha = 0.16f) else Surface)
+                                            .border(
+                                                1.dp,
+                                                if (isActive) accent.base else Outline,
+                                                RoundedCornerShape(12.dp),
+                                            )
+                                            .clickable(enabled = mediaPlayer != null && seg.startMs >= 0L) {
+                                                val mp = mediaPlayer ?: return@clickable
+                                                runCatching {
+                                                    mp.seekTo(seg.startMs.toInt())
+                                                    audioPosMs = seg.startMs
+                                                    if (!isPlaying) {
+                                                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                                                            mp.playbackParams = mp.playbackParams.setSpeed(playbackSpeed)
+                                                        }
+                                                        mp.start()
+                                                        isPlaying = true
+                                                    }
+                                                }
+                                            }
+                                            .padding(12.dp),
+                                    ) {
+                                        if (seg.timeLabel.isNotBlank()) {
+                                            Text(
+                                                seg.timeLabel,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = if (isActive) accent.base else TextSecondary,
+                                            )
+                                            Spacer(Modifier.height(4.dp))
+                                        }
+                                        Text(
+                                            seg.text,
+                                            style = MaterialTheme.typography.bodyMedium.copy(
+                                                lineHeight = 22.sp,
+                                                fontWeight = if (isActive) FontWeight.Medium else FontWeight.Normal,
+                                            ),
+                                            color = TextPrimary,
+                                        )
+                                    }
+                                }
+                            }
+                        } else {
+                            // EDITOR MODE: Maximized editor + toolbar (segments & audio player hidden)
+
+                        // Minimal, uncluttered editor toolbar: Manglish | Voice Type | AI Rewrite | (Undo) | More
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .horizontalScroll(rememberScrollState()),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                // Manglish toggle chip (ON by default)
+                                Row(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(20.dp))
+                                        .background(if (manglishOn) accent.base.copy(alpha = 0.16f) else Surface)
+                                        .border(
+                                            1.dp,
+                                            if (manglishOn) accent.base else Outline,
+                                            RoundedCornerShape(20.dp),
+                                        )
+                                        .clickable {
+                                            manglishOn = !manglishOn
+                                            if (!manglishOn) {
+                                                manglishWord = ""
+                                                manglishWordRange = null
+                                                manglishSuggestions = emptyList()
+                                            }
+                                        }
+                                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Icon(
+                                        Icons.Outlined.Translate,
+                                        null,
+                                        tint = if (manglishOn) accent.base else TextSecondary,
+                                        modifier = Modifier.size(15.dp),
+                                    )
+                                    Spacer(Modifier.width(5.dp))
+                                    Text(
+                                        if (manglishOn) "Manglish ON" else "Manglish",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = if (manglishOn) accent.base else TextSecondary,
+                                    )
+                                }
+
+                                // Mic voice-to-text chip
+                                Row(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(20.dp))
+                                        .background(if (micListening) YouTubeRed.copy(alpha = 0.16f) else Surface)
+                                        .border(
+                                            1.dp,
+                                            if (micListening) YouTubeRed else Outline,
+                                            RoundedCornerShape(20.dp),
+                                        )
+                                        .clickable {
+                                            if (micListening) {
+                                                speechRecognizer.stop()
+                                                micPartial = ""
+                                            } else {
+                                                val hasPerm = ContextCompat.checkSelfPermission(
+                                                    context,
+                                                    Manifest.permission.RECORD_AUDIO,
+                                                ) == PackageManager.PERMISSION_GRANTED
+                                                if (hasPerm) {
+                                                    speechRecognizer.start()
+                                                } else {
+                                                    micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                                }
+                                            }
+                                        }
+                                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Icon(
+                                        if (micListening) Icons.Outlined.Stop else Icons.Outlined.Mic,
+                                        null,
+                                        tint = if (micListening) YouTubeRed else TextSecondary,
+                                        modifier = Modifier.size(15.dp),
+                                    )
+                                    Spacer(Modifier.width(5.dp))
+                                    Text(
+                                        if (micListening) "Listening…" else "Voice Type",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = if (micListening) YouTubeRed else TextSecondary,
+                                    )
+                                }
+
+                                // AI Rewrite chip (requires text selection)
+                                Row(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(20.dp))
+                                        .background(if (aiRewriting) Color(0xFF7C5CFC).copy(alpha = 0.22f) else Surface)
+                                        .border(
+                                            1.dp,
+                                            if (aiRewriting) Color(0xFFEC4899) else Outline,
+                                            RoundedCornerShape(20.dp),
+                                        )
+                                        .clickable(enabled = !aiRewriting) {
+                                            val sel = editorValue.selection
+                                            val s = minOf(sel.start, sel.end).coerceIn(0, editorValue.text.length)
+                                            val e = maxOf(sel.start, sel.end).coerceIn(0, editorValue.text.length)
+                                            if (s == e || editorValue.text.substring(s, e).isBlank()) {
+                                                Toast.makeText(
+                                                    context,
+                                                    "Please select a sentence or paragraph first for AI Rewrite.",
+                                                    Toast.LENGTH_LONG,
+                                                ).show()
+                                                return@clickable
+                                            }
+                                            val fullBefore = editorValue.text
+                                            val selectedPart = fullBefore.substring(s, e)
+                                            val ctxBefore = fullBefore.substring(0, s)
+                                            val ctxAfter = fullBefore.substring(e)
+                                            rewritingRange = s..e
+                                            aiRewriting = true
+                                            scope.launch {
+                                                val keys = runCatching { SettingsStore(context).geminiApiKeys.first() }
+                                                    .getOrDefault(emptyList())
+                                                val res = GeminiTranscriber.rewriteAsBookNarrative(
+                                                    selectedText = selectedPart,
+                                                    apiKeys = keys,
+                                                    contextBefore = ctxBefore,
+                                                    contextAfter = ctxAfter,
+                                                )
+                                                aiRewriting = false
+                                                rewritingRange = null
+                                                res.fold(
+                                                    onSuccess = { rewritten ->
+                                                        undoRewriteText = fullBefore
+                                                        val updated = fullBefore.replaceRange(s, e, rewritten)
+                                                        editorValue = TextFieldValue(updated, TextRange(s, s + rewritten.length))
+                                                        hasPendingEdit = true
+                                                        Toast.makeText(context, "Rewritten ✓ (tap Undo to revert)", Toast.LENGTH_SHORT).show()
+                                                    },
+                                                    onFailure = { err ->
+                                                        Toast.makeText(context, err.message ?: "AI Rewrite failed", Toast.LENGTH_LONG).show()
+                                                    },
+                                                )
+                                            }
+                                        }
+                                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Icon(
+                                        Icons.Outlined.AutoAwesome,
+                                        null,
+                                        tint = if (aiRewriting) Color(0xFFEC4899) else accent.base,
+                                        modifier = Modifier.size(15.dp),
+                                    )
+                                    Spacer(Modifier.width(5.dp))
+                                    Text(
+                                        "AI Rewrite",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = if (aiRewriting) Color(0xFFEC4899) else TextPrimary,
+                                    )
+                                }
+
+                                if (undoRewriteText != null) {
+                                    Row(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(20.dp))
+                                            .background(VocalsAmber.copy(alpha = 0.15f))
+                                            .border(1.dp, VocalsAmber.copy(alpha = 0.5f), RoundedCornerShape(20.dp))
+                                            .clickable {
+                                                undoRewriteText?.let { prev ->
+                                                    editorValue = TextFieldValue(prev, TextRange(prev.length))
+                                                    hasPendingEdit = true
+                                                }
+                                                undoRewriteText = null
+                                            }
+                                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Icon(Icons.Outlined.Undo, null, tint = VocalsAmber, modifier = Modifier.size(15.dp))
+                                        Spacer(Modifier.width(4.dp))
+                                        Text("Undo", style = MaterialTheme.typography.labelMedium, color = VocalsAmber)
+                                    }
+                                }
+                            }
+
+                            // Overflow menu for secondary tools (Merge, Copy, Re-transcribe)
+                            Box {
+                                IconButton(
+                                    onClick = { showMoreMenu = true },
+                                    modifier = Modifier.size(32.dp),
+                                ) {
+                                    Icon(Icons.Outlined.MoreVert, "More tools", tint = TextSecondary)
+                                }
+                                DropdownMenu(
+                                    expanded = showMoreMenu,
+                                    onDismissRequest = { showMoreMenu = false },
+                                ) {
+                                    DropdownMenuItem(
+                                        text = { Text("Merge Documents…") },
+                                        leadingIcon = { Icon(Icons.Outlined.MergeType, null) },
+                                        onClick = {
+                                            showMoreMenu = false
+                                            showMergeDialog = true
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Copy Full Text") },
+                                        leadingIcon = { Icon(Icons.Outlined.ContentCopy, null) },
+                                        onClick = {
+                                            showMoreMenu = false
+                                            clipboard.setText(AnnotatedString(editorValue.text))
+                                            Toast.makeText(context, "Transcript copied to clipboard", Toast.LENGTH_SHORT).show()
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Re-transcribe Audio") },
+                                        leadingIcon = { Icon(Icons.Outlined.Refresh, null) },
+                                        onClick = {
+                                            showMoreMenu = false
+                                            retryTrigger++
+                                        },
+                                    )
+                                }
+                            }
+                        }
+
+                        // Live voice dictation preview line
+                        AnimatedVisibility(visible = micListening && micPartial.isNotBlank()) {
+                            Text(
+                                text = "🎤 $micPartial",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = accent.base,
+                                modifier = Modifier.padding(top = 6.dp),
+                            )
+                        }
+
+                        // Manglish suggestion bar
+                        AnimatedVisibility(visible = manglishOn && manglishSuggestions.isNotEmpty()) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 6.dp)
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                manglishSuggestions.forEach { candidate ->
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .background(accent.base.copy(alpha = 0.14f))
+                                            .border(1.dp, accent.base.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+                                            .clickable {
+                                                val range = manglishWordRange
+                                                if (range != null && range.first >= 0 && range.last < editorValue.text.length) {
+                                                    val curText = editorValue.text
+                                                    val replacement = "$candidate "
+                                                    val nextText = curText.replaceRange(range.first, range.last + 1, replacement)
+                                                    val nextPos = range.first + replacement.length
+                                                    editorValue = TextFieldValue(nextText, TextRange(nextPos))
+                                                    hasPendingEdit = true
+                                                }
+                                                manglishWord = ""
+                                                manglishWordRange = null
+                                                manglishSuggestions = emptyList()
+                                            }
+                                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                                    ) {
+                                        Text(candidate, style = MaterialTheme.typography.bodyMedium, color = TextPrimary)
+                                    }
+                                }
+                            }
+                        }
+
+                        Spacer(Modifier.height(8.dp))
+
+                        // Maximized editor taking all available vertical space
                         OutlinedTextField(
-                            value = editableText,
-                            onValueChange = {
-                                editableText = it
-                                scope.launch(Dispatchers.IO) {
-                                    currentDocx?.let { f -> DocxWriter.write(editableText, f, title) }
-                                    currentPdf?.let { f ->
-                                        PdfDocumentExporter.exportToPdf(title, "", editableText, f)
+                            value = editorValue,
+                            onValueChange = { next ->
+                                val prevText = editorValue.text
+                                val cursor = next.selection.start
+                                if (manglishOn &&
+                                    next.text.length == prevText.length + 1 &&
+                                    cursor > 0 &&
+                                    next.text[cursor - 1] == ' ' &&
+                                    manglishSuggestions.isNotEmpty() &&
+                                    manglishWordRange != null
+                                ) {
+                                    val range = manglishWordRange!!
+                                    val top = manglishSuggestions.first()
+                                    if (range.first >= 0 && range.last < prevText.length) {
+                                        val replaced = prevText.replaceRange(range.first, range.last + 1, "$top ")
+                                        editorValue = TextFieldValue(replaced, TextRange(range.first + top.length + 1))
+                                        hasPendingEdit = true
+                                        manglishWord = ""
+                                        manglishWordRange = null
+                                        manglishSuggestions = emptyList()
+                                        return@OutlinedTextField
+                                    }
+                                }
+
+                                editorValue = next
+                                if (next.text != prevText) {
+                                    hasPendingEdit = true
+                                }
+
+                                if (manglishOn && next.selection.collapsed) {
+                                    val c = next.selection.start.coerceIn(0, next.text.length)
+                                    var wStart = c
+                                    while (wStart > 0 && (next.text[wStart - 1] in 'a'..'z' || next.text[wStart - 1] in 'A'..'Z')) {
+                                        wStart--
+                                    }
+                                    val word = next.text.substring(wStart, c)
+                                    if (word.isNotEmpty()) {
+                                        manglishWord = word
+                                        manglishWordRange = wStart until c
+                                    } else {
+                                        manglishWord = ""
+                                        manglishWordRange = null
+                                        manglishSuggestions = emptyList()
                                     }
                                 }
                             },
+                            visualTransformation = shimmerTransformation,
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .height(320.dp),
+                                .weight(1f)
+                                .fillMaxWidth(),
                             textStyle = MaterialTheme.typography.bodyMedium.copy(color = TextPrimary, lineHeight = 22.sp),
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedBorderColor = accent.base,
                                 unfocusedBorderColor = Outline,
                             ),
                         )
+                        } // end if (!previewMode)
 
-                        Spacer(Modifier.height(16.dp))
+                        Spacer(Modifier.height(10.dp))
 
-                        // Action 1: Share PDF (Printing Press / WhatsApp)
+                        // Single clean Share button (asks PDF / DOCX / Plain Text)
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(14.dp))
-                                .background(DownloadGreen.copy(alpha = 0.12f))
-                                .border(1.dp, DownloadGreen.copy(alpha = 0.4f), RoundedCornerShape(14.dp))
-                                .clickable {
-                                    currentPdf?.let { f -> shareFile(context, f, "application/pdf") }
-                                }
-                                .padding(16.dp),
+                                .background(accent.base.copy(alpha = 0.14f))
+                                .border(1.dp, accent.base.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+                                .clickable { showShareDialog = true }
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
                             verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center,
                         ) {
-                            Icon(Icons.Outlined.PictureAsPdf, null, tint = DownloadGreen, modifier = Modifier.size(24.dp))
-                            Spacer(Modifier.width(14.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text("Share PDF to WhatsApp", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
-                                Text("Print-ready · Fonts locked · Never distorts", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
-                            }
-                            Icon(Icons.Outlined.Share, null, tint = DownloadGreen, modifier = Modifier.size(20.dp))
-                        }
-
-                        Spacer(Modifier.height(12.dp))
-
-                        // Action 2: Share DOCX (Editable Word/Docs)
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(Surface)
-                                .border(1.dp, Outline, RoundedCornerShape(14.dp))
-                                .clickable {
-                                    currentDocx?.let { f -> shareFile(context, f, "application/vnd.openxmlformats-officedocument.wordprocessingml.document") }
-                                }
-                                .padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(Icons.Outlined.Description, null, tint = accent.base, modifier = Modifier.size(24.dp))
-                            Spacer(Modifier.width(14.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text("Share Editable DOCX", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
-                                Text("Opens in Word / Google Docs for editing", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
-                            }
                             Icon(Icons.Outlined.Share, null, tint = accent.base, modifier = Modifier.size(20.dp))
+                            Spacer(Modifier.width(10.dp))
+                            Text("Share", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
                         }
 
-                        Spacer(Modifier.height(12.dp))
-
-                        // Action 3: Send to PC (Companion app over Wi-Fi)
-                        var sendPcState by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
-                        LaunchedEffect(sendPcState?.first, sendPcState?.second) {
-                            val st = sendPcState ?: return@LaunchedEffect
-                            if (st.second.isNotBlank()) {
-                                Toast.makeText(context, st.second, if (st.first) Toast.LENGTH_LONG else Toast.LENGTH_LONG).show()
-                                sendPcState = Pair(st.first, "")
-                            }
-                        }
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(ShareBlue.copy(alpha = 0.14f))
-                                .border(1.dp, ShareBlue.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
-                                .clickable {
-                                    scope.launch(Dispatchers.IO) {
-                                        // Ensure the latest text is on disk before sending
-                                        currentDocx?.let { } // no-op, txt is the source of truth
-                                        val cleanTitle = AIRecorderStorage.sanitize(title).ifBlank { "Transcript" }
-                                        val docsDir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS), "${AIRecorderStorage.transcripts}").apply { mkdirs() }
-                                        val txtFile = File(docsDir, "$cleanTitle.txt")
-                                        txtFile.writeText(editableText)
-
-                                        val result = PCSyncSender.sendTranscriptToPC(context, txtFile)
-                                        result.fold(
-                                            onSuccess = { pcName ->
-                                                sendPcState = Pair(true, "Sent to $pcName ✓ — open the Companion app on the PC to proofread.")
-                                            },
-                                            onFailure = { err ->
-                                                sendPcState = Pair(false, err.message ?: "Send to PC failed")
-                                            },
-                                        )
-                                    }
-                                }
-                                .padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(Icons.Outlined.Computer, null, tint = ShareBlue, modifier = Modifier.size(24.dp))
-                            Spacer(Modifier.width(14.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text("Send to PC for Proofread", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
-                                Text("Opens inAIRecorder Companion on your laptop (same Wi-Fi)", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
-                            }
-                            Icon(Icons.AutoMirrored.Outlined.ArrowForward, null, tint = ShareBlue, modifier = Modifier.size(20.dp))
-                        }
-
-                        Spacer(Modifier.height(12.dp))
-
-                        // Action 4: Copy all text
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(Surface)
-                                .border(1.dp, Outline, RoundedCornerShape(14.dp))
-                                .clickable {
-                                    clipboard.setText(AnnotatedString(editableText))
-                                    Toast.makeText(context, "Transcript copied to clipboard", Toast.LENGTH_SHORT).show()
-                                }
-                                .padding(14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center,
-                        ) {
-                            Icon(Icons.Outlined.ContentCopy, null, tint = TextSecondary, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text("Copy Full Text", style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
-                        }
-
-                        Spacer(Modifier.height(12.dp))
-
-                        // Action 4: Re-transcribe fresh
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(SurfaceElevated)
-                                .clickable {
-                                    retryTrigger++
-                                }
-                                .padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center,
-                        ) {
-                            Icon(Icons.Outlined.Refresh, null, tint = TextSecondary, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Re-transcribe with Gemini API", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
-                        }
-
-                        Spacer(Modifier.height(16.dp))
-
-                        Spacer(Modifier.height(16.dp))
+                        Spacer(Modifier.height(8.dp))
                     }
                 }
             }
 
+            if (showShareDialog) {
+                AlertDialog(
+                    onDismissRequest = { showShareDialog = false },
+                    title = { Text("Share Transcript As") },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(DownloadGreen.copy(alpha = 0.12f))
+                                    .border(1.dp, DownloadGreen.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
+                                    .clickable {
+                                        showShareDialog = false
+                                        currentPdf?.let { f -> shareFile(context, f, "application/pdf") }
+                                    }
+                                    .padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(Icons.Outlined.PictureAsPdf, null, tint = DownloadGreen, modifier = Modifier.size(22.dp))
+                                Spacer(Modifier.width(12.dp))
+                                Column {
+                                    Text("PDF Document", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
+                                    Text("Print-ready · Best for WhatsApp", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                                }
+                            }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(Surface)
+                                    .border(1.dp, Outline, RoundedCornerShape(12.dp))
+                                    .clickable {
+                                        showShareDialog = false
+                                        currentDocx?.let { f -> shareFile(context, f, "application/vnd.openxmlformats-officedocument.wordprocessingml.document") }
+                                    }
+                                    .padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(Icons.Outlined.Description, null, tint = accent.base, modifier = Modifier.size(22.dp))
+                                Spacer(Modifier.width(12.dp))
+                                Column {
+                                    Text("DOCX (Word)", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
+                                    Text("Editable in Word / Google Docs", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                                }
+                            }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(Surface)
+                                    .border(1.dp, Outline, RoundedCornerShape(12.dp))
+                                    .clickable {
+                                        showShareDialog = false
+                                        val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                            type = "text/plain"
+                                            putExtra(Intent.EXTRA_SUBJECT, title)
+                                            putExtra(Intent.EXTRA_TEXT, editorValue.text)
+                                        }
+                                        context.startActivity(Intent.createChooser(sendIntent, "Share Plain Text"))
+                                    }
+                                    .padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(Icons.Outlined.ContentCopy, null, tint = TextSecondary, modifier = Modifier.size(22.dp))
+                                Spacer(Modifier.width(12.dp))
+                                Column {
+                                    Text("Plain Text", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
+                                    Text("Send raw text directly", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                                }
+                            }
+                        }
+                    },
+                    confirmButton = {},
+                    dismissButton = {
+                        TextButton(onClick = { showShareDialog = false }) { Text("Cancel") }
+                    },
+                )
+            }
+
+            if (showLinkAudioDialog) {
+                val recordings = remember { RecordingsRepository.scanAllRecordings(context) }
+                AlertDialog(
+                    onDismissRequest = { showLinkAudioDialog = false },
+                    title = { Text("Link Audio File") },
+                    text = {
+                        if (recordings.isEmpty()) {
+                            Text(
+                                "No audio recordings found in AI Recorder/Recordings yet.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = TextSecondary,
+                            )
+                        } else {
+                            Column(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .height(240.dp)
+                                    .verticalScroll(rememberScrollState()),
+                            ) {
+                                recordings.forEach { rec ->
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable {
+                                                val f = File(rec.filePath)
+                                                if (f.exists()) {
+                                                    audioLinkPrefs.edit().putString(cleanTitle, f.absolutePath).apply()
+                                                    linkedAudioFile = f
+                                                }
+                                                showLinkAudioDialog = false
+                                            }
+                                            .padding(vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Icon(Icons.Outlined.PlayArrow, null, tint = accent.base, modifier = Modifier.size(18.dp))
+                                        Spacer(Modifier.width(8.dp))
+                                        Column(Modifier.weight(1f)) {
+                                            Text(rec.title, style = MaterialTheme.typography.bodyMedium, color = TextPrimary, maxLines = 1)
+                                            Text(rec.formattedSize, style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    confirmButton = {},
+                    dismissButton = {
+                        TextButton(onClick = { showLinkAudioDialog = false }) { Text("Cancel") }
+                    },
+                )
+            }
+
+            if (showMergeDialog) {
+                MergeTranscriptsDialog(
+                    docsDir = docsDir,
+                    onDismiss = { showMergeDialog = false },
+                    onMerge = { selectedFiles, mergedTitle ->
+                        showMergeDialog = false
+                        scope.launch {
+                            val merged = withContext(Dispatchers.IO) {
+                                val combined = selectedFiles.joinToString("\n\n---\n\n") { f ->
+                                    "## ${f.nameWithoutExtension}\n\n${f.readText().trim()}"
+                                }
+                                val safeName = AIRecorderStorage.sanitize(mergedTitle).ifBlank { "Merged_Transcript" }
+                                val mTxt = File(docsDir, "$safeName.txt").apply { writeText(combined) }
+                                val mDocx = File(docsDir, "$safeName.docx")
+                                val mPdf = File(docsDir, "$safeName.pdf")
+                                DocxWriter.write(combined, mDocx, mergedTitle)
+                                PdfDocumentExporter.exportToPdf(safeName, "", combined, mPdf)
+                                CloudSyncManager.autoUploadTranscript(context, mTxt, safeName)
+                                Triple(combined, mDocx, mPdf)
+                            }
+                            editorValue = TextFieldValue(merged.first)
+                            currentDocx = merged.second
+                            currentPdf = merged.third
+                            Toast.makeText(context, "Merged ${selectedFiles.size} documents ✓", Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                )
+            }
         }
     }
+}
+
+@Composable
+private fun MergeTranscriptsDialog(
+    docsDir: File,
+    onDismiss: () -> Unit,
+    onMerge: (List<File>, String) -> Unit,
+) {
+    val files = remember {
+        docsDir.listFiles { f -> f.isFile && f.extension.equals("txt", ignoreCase = true) }
+            ?.sortedByDescending { it.lastModified() }
+            ?: emptyList()
+    }
+    var selected by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var mergedTitle by remember { mutableStateOf("Merged_${java.time.LocalDate.now()}") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Merge Transcripts") },
+        text = {
+            Column(Modifier.fillMaxWidth()) {
+                OutlinedTextField(
+                    value = mergedTitle,
+                    onValueChange = { mergedTitle = it },
+                    label = { Text("Merged title") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(10.dp))
+                if (files.size < 2) {
+                    Text(
+                        "Need at least 2 saved transcripts to merge.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary,
+                    )
+                } else {
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(220.dp)
+                            .verticalScroll(rememberScrollState()),
+                    ) {
+                        files.forEach { file ->
+                            val isChecked = file.absolutePath in selected
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        selected = if (isChecked) selected - file.absolutePath else selected + file.absolutePath
+                                    }
+                                    .padding(vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Checkbox(
+                                    checked = isChecked,
+                                    onCheckedChange = { checked ->
+                                        selected = if (checked) selected + file.absolutePath else selected - file.absolutePath
+                                    },
+                                )
+                                Text(
+                                    file.nameWithoutExtension,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = TextPrimary,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = selected.size >= 2 && mergedTitle.isNotBlank(),
+                onClick = {
+                    val chosen = files.filter { it.absolutePath in selected }
+                    onMerge(chosen, mergedTitle.trim())
+                },
+            ) {
+                Text("Merge (${selected.size})")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        },
+    )
+}
+
+private data class TranscriptSegment(
+    val startMs: Long,
+    val timeLabel: String,
+    val text: String,
+)
+
+private fun parseTranscriptSegments(raw: String, audioDurationMs: Long = 0L): List<TranscriptSegment> {
+    if (raw.isBlank()) return emptyList()
+    val tsRegex = Regex("""^[\[\(](\d{1,2}:)?(\d{1,2}):(\d{2})[\]\)]\s*(.*)$""")
+    val lines = raw.lines()
+    val result = mutableListOf<TranscriptSegment>()
+    var curStart = -1L
+    var curLabel = ""
+    val curText = StringBuilder()
+
+    fun flush() {
+        val body = curText.toString().trim()
+        if (body.isNotEmpty()) {
+            result.add(TranscriptSegment(curStart, curLabel, body))
+        }
+        curText.clear()
+    }
+
+    for (line in lines) {
+        val m = tsRegex.matchEntire(line.trim())
+        if (m != null) {
+            flush()
+            val hrs = m.groupValues[1].removeSuffix(":").toLongOrNull() ?: 0L
+            val mins = m.groupValues[2].toLongOrNull() ?: 0L
+            val secs = m.groupValues[3].toLongOrNull() ?: 0L
+            curStart = ((hrs * 3600L) + (mins * 60L) + secs) * 1000L
+            curLabel = if (hrs > 0) "%d:%02d:%02d".format(hrs, mins, secs) else "%02d:%02d".format(mins, secs)
+            curText.append(m.groupValues[4].trim())
+        } else {
+            if (line.isBlank() && curLabel.isEmpty()) {
+                flush()
+            } else {
+                if (curText.isNotEmpty()) curText.append('\n')
+                curText.append(line)
+            }
+        }
+    }
+    flush()
+    val base = if (result.isEmpty()) listOf(TranscriptSegment(-1L, "", raw.trim())) else result
+
+    // If no explicit timestamps exist and audio duration is known, map paragraphs proportionally
+    if (audioDurationMs > 0L && base.all { it.startMs < 0L } && base.size > 1) {
+        val totalChars = base.sumOf { it.text.length.coerceAtLeast(1) }.toDouble()
+        var acc = 0.0
+        return base.map { seg ->
+            val start = ((acc / totalChars) * audioDurationMs).toLong().coerceIn(0L, audioDurationMs)
+            acc += seg.text.length.coerceAtLeast(1)
+            seg.copy(startMs = start, timeLabel = formatAudioClock(start))
+        }
+    }
+    return base
+}
+
+private fun formatAudioClock(ms: Long): String {
+    val totalSec = (ms / 1000L).coerceAtLeast(0L)
+    val hrs = totalSec / 3600L
+    val mins = (totalSec % 3600L) / 60L
+    val secs = totalSec % 60L
+    return if (hrs > 0) "%d:%02d:%02d".format(hrs, mins, secs) else "%02d:%02d".format(mins, secs)
 }
 
 private fun shareFile(context: Context, file: File, mimeType: String) {

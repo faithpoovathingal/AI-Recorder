@@ -84,10 +84,26 @@ private object Routes {
     fun transcript(name: String, source: String) = "transcript/${Uri.encode(name)}/${Uri.encode(source)}"
 }
 
-// Open a kept library item: extractions reopen on the YouTube screen, vocal splits on Results.
+private fun findSavedTranscriptFile(title: String): java.io.File? {
+    val clean = com.faithpoovathingal.airecorder.data.audio.AIRecorderStorage.sanitize(title).ifBlank { "Transcript" }
+    val dir = java.io.File(
+        android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOCUMENTS),
+        com.faithpoovathingal.airecorder.data.audio.AIRecorderStorage.transcripts,
+    )
+    return java.io.File(dir, "$clean.txt").takeIf { it.exists() && it.length() > 0L }
+}
+
+// Open a kept library item: extractions reopen saved transcript if present, otherwise YouTube screen.
 private fun openLibraryItem(navController: androidx.navigation.NavController, item: com.faithpoovathingal.airecorder.ui.home.RecentAudio) {
     when (item.type) {
-        com.faithpoovathingal.airecorder.ui.home.ProcessType.EXTRACTION -> navController.navigate(Routes.youtube(item.id))
+        com.faithpoovathingal.airecorder.ui.home.ProcessType.EXTRACTION -> {
+            val savedTxt = findSavedTranscriptFile(item.title)
+            if (savedTxt != null) {
+                navController.navigate(Routes.transcript(item.title, savedTxt.absolutePath))
+            } else {
+                navController.navigate(Routes.youtube(item.id))
+            }
+        }
         com.faithpoovathingal.airecorder.ui.home.ProcessType.TRANSCRIPT_DONE,
         com.faithpoovathingal.airecorder.ui.home.ProcessType.RECORDING,
         com.faithpoovathingal.airecorder.ui.home.ProcessType.MIUI_RECORDING -> {
@@ -233,7 +249,14 @@ fun AIRecorderNavHost(
                 onDownload = viewModel::onDownload,
                 onMessageShown = viewModel::onMessageShown,
                 onClearRecents = viewModel::onClearRecents,
-                onOpenLink = viewModel::onOpenLink,
+                onOpenLink = { link ->
+                    val savedTxt = if (mode == "transcribe") findSavedTranscriptFile(link.title) else null
+                    if (savedTxt != null) {
+                        navController.navigate(Routes.transcript(link.title, savedTxt.absolutePath))
+                    } else {
+                        viewModel.onOpenLink(link)
+                    }
+                },
             )
         }
         composable(Routes.LIBRARY) {

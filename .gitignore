@@ -7,6 +7,8 @@ ssh/
 .gradle/
 .kotlin/
 **/build/
+!desktop/build/
+local.properties
 *.apk
 *.aab
 *.jks
@@ -14,6 +16,8 @@ ssh/
 *.key
 *.pem
 keystore.properties
+private-keys.properties
+private-seed.json
 .env
 .settings.json
 *.log

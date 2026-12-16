@@ -40,6 +40,9 @@
       "offline-asr.js",
       "run-offline-asr.js",
       "app/**/*",
+      "private-seed*.json",
+      "build/icon.png",
+      "build/icon.icns",
       "build/icon.ico",
       "node_modules/**/*",
       "!node_modules/**/{test,__tests__,tests,spec,__mocks__}/**/*",
@@ -58,7 +61,7 @@
       "artifactName": "AIRecorderCompanion-Setup-${version}.${ext}"
     },
     "mac": {
-      "icon": "build/icon512.png",
+      "icon": "build/icon.icns",
       "category": "public.app-category.productivity",
       "identity": null,
       "hardenedRuntime": false,

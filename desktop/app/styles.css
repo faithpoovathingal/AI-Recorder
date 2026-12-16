@@ -148,11 +148,12 @@ html { scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track); }
 
 body {
   margin: 0; background: var(--bg); color: var(--text-primary);
-  /* Latin-optimized font first: its vertical metrics center English text correctly.
-     Malayalam glyphs fall through to Noto Sans Malayalam automatically. */
-  font-family: 'Segoe UI', 'Meera', 'Manjari', 'Noto Sans Malayalam', 'Nirmala UI', system-ui, -apple-system, sans-serif;
-  font-size: 14px; line-height: 1.55;
+  /* System UI font first (-apple-system on macOS, Segoe UI on Windows) so Latin buttons & labels
+     are crisp and vertically centered; Malayalam glyphs fall back cleanly to Noto Sans Malayalam. */
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', system-ui, 'Noto Sans Malayalam', 'Meera', 'Manjari', sans-serif;
+  font-size: 14px; line-height: 1.5;
   overflow: hidden; user-select: none;
+  -webkit-font-smoothing: antialiased;
   transition: background 0.25s ease, color 0.25s ease;
 }
 
@@ -178,19 +179,22 @@ button:focus-visible, .tab:focus-visible, .file-item:focus-visible {
 
 /* ---------- Top app bar (M3) ---------- */
 .topbar {
-  display: flex; align-items: center; gap: 14px;
-  padding: 10px 20px; background: var(--surface);
+  display: flex; align-items: center; gap: 12px;
+  padding: 12px 22px; background: var(--surface);
   border-bottom: 1px solid var(--outline);
+  min-height: 60px;
 }
 .topbar .logo {
   font-weight: 700; font-size: 17px; letter-spacing: -0.2px;
-  display: flex; align-items: center; gap: 10px;
+  display: flex; align-items: center; gap: 10px; white-space: nowrap;
 }
 .topbar .logo b { color: var(--accent); }
 .cloud-badge {
-  font-size: 12.5px; color: var(--text-secondary);
-  padding: 4px 12px; border-radius: var(--radius-full);
+  font-size: 13px; color: var(--text-secondary);
+  height: 36px; padding: 0 14px; border-radius: var(--radius-full);
   background: var(--surface-2); border: 1px solid var(--outline);
+  display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+  line-height: 1;
 }
 .cloud-badge .green { color: var(--green); font-weight: 600; }
 .cloud-badge .red { color: var(--red); font-weight: 600; }
@@ -211,17 +215,19 @@ button:focus-visible, .tab:focus-visible, .file-item:focus-visible {
 
 /* ---------- Navigation rail style sidebar ---------- */
 .library {
-  width: 330px; background: var(--surface); border-right: 1px solid var(--outline);
-  display: flex; flex-direction: column;
+  width: 285px; background: var(--surface); border-right: 1px solid var(--outline);
+  display: flex; flex-direction: column; flex-shrink: 0;
 }
 .lib-tabs { display: flex; padding: 14px 14px 0; gap: 8px; }
 
 /* M3 segmented button style tabs */
 .tab {
-  flex: 1; padding: 9px 8px; border-radius: var(--radius-full);
+  flex: 1; height: 36px; padding: 0 12px; border-radius: var(--radius-full);
   border: 1px solid var(--outline); background: transparent;
   color: var(--text-secondary); cursor: pointer;
-  font-size: 12.5px; font-weight: 600; font-family: inherit;
+  font-size: 13px; font-weight: 600; font-family: inherit;
+  display: inline-flex; align-items: center; justify-content: center;
+  line-height: 1; white-space: nowrap;
   transition: background 0.18s, color 0.18s, border-color 0.18s, box-shadow 0.18s;
 }
 .tab:hover { background: var(--surface-2); color: var(--text-primary); }
@@ -232,7 +238,7 @@ button:focus-visible, .tab:focus-visible, .file-item:focus-visible {
 }
 [data-theme="dark"] .tab.active { color: #DCCBFF; }
 
-.lib-actions { display: flex; gap: 8px; padding: 12px 14px; flex-wrap: wrap; }
+.lib-actions { display: flex; gap: 8px; padding: 12px 14px; flex-wrap: nowrap; }
 .file-list { flex: 1; overflow-y: auto; padding: 4px 12px 12px; }
 
 /* M3 list item cards */
@@ -251,23 +257,25 @@ button:focus-visible, .tab:focus-visible, .file-item:focus-visible {
   content: ''; position: absolute; left: 0; top: 14px; bottom: 14px;
   width: 4px; border-radius: 0 4px 4px 0; background: var(--accent);
 }
-.file-item .fname { font-size: 13.5px; font-weight: 600; margin-bottom: 3px; word-break: break-word; }
-.file-item .fmeta { font-size: 11px; color: var(--text-secondary); }
+.file-item .fname { font-size: 14px; font-weight: 600; margin-bottom: 4px; word-break: break-word; line-height: 1.35; }
+.file-item .fmeta { font-size: 12px; color: var(--text-secondary); }
 .file-item .fmeta.green { color: var(--green); font-weight: 600; }
 
-/* ---------- M3 buttons ---------- */
+/* ---------- M3 buttons (uniform size & crisp alignment) ---------- */
 .btn {
   border: none; background: var(--surface-2);
-  color: var(--text-primary); border-radius: var(--radius-full); padding: 9px 18px;
+  color: var(--text-primary); border-radius: var(--radius-full);
+  height: 36px; padding: 0 15px;
   font-size: 13px; font-weight: 600; cursor: pointer; font-family: inherit;
-  display: inline-flex; align-items: center; gap: 7px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  line-height: 1; white-space: nowrap; box-sizing: border-box; flex-shrink: 0;
   transition: background 0.18s, box-shadow 0.18s, transform 0.1s, color 0.15s;
   box-shadow: none;
 }
 /* M3 state layer on hover */
 .btn:hover { background: var(--surface-elevated); box-shadow: var(--shadow-1); }
 .btn:active { transform: scale(0.97); }
-.btn.small { padding: 7px 14px; font-size: 11.5px; }
+.btn.small { height: 36px; padding: 0 14px; font-size: 13px; gap: 7px; }
 .btn.primary {
   background: var(--accent); color: var(--on-accent);
 }
@@ -280,9 +288,7 @@ button:focus-visible, .tab:focus-visible, .file-item:focus-visible {
 .btn.danger:hover { background: var(--red-soft); border-color: var(--red); }
 .btn:disabled { opacity: 0.42; cursor: default; transform: none; }
 .btn svg { width: 15px; height: 15px; flex-shrink: 0; display: block; }
-/* Lock icon + text onto one centerline regardless of font metrics */
-.btn { line-height: 1; }
-.tab { line-height: 1; display: flex; align-items: center; justify-content: center; }
+.tab { display: inline-flex; align-items: center; justify-content: center; }
 /* Tonal button for secondary emphasis */
 .btn.tonal { background: var(--accent-soft); color: var(--accent); }
 [data-theme="dark"] .btn.tonal { color: #DCCBFF; }
@@ -339,7 +345,7 @@ button:focus-visible, .tab:focus-visible, .file-item:focus-visible {
   font-family: inherit; cursor: pointer; outline: none;
 }
 .speed-select:focus { border-color: var(--accent); }
-.btn.icon-sm { padding: 6px 10px; font-size: 11.5px; }
+.btn.icon-sm { height: 32px; padding: 0 11px; font-size: 12px; }
 .play-btn {
   width: 48px; height: 48px; border-radius: var(--radius-full);
   background: var(--accent); border: none; color: var(--on-accent);
@@ -414,15 +420,17 @@ button:focus-visible, .tab:focus-visible, .file-item:focus-visible {
 /* ---------- Editor ---------- */
 .editor { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 .editor-head {
-  padding: 14px 24px; display: flex; align-items: center; gap: 10px;
-  flex-wrap: wrap;
+  padding: 14px 24px 10px; display: flex; align-items: center; gap: 8px;
+  flex-wrap: wrap; border-bottom: 1px solid var(--outline);
 }
-.editor-head h1 { font-size: 17px; margin: 0; flex: 1; word-break: break-word; letter-spacing: -0.2px; font-weight: 700; }
+.editor-head h1 { font-size: 18px; margin: 0 8px 0 0; flex: 1; min-width: 140px; word-break: break-word; letter-spacing: -0.2px; font-weight: 700; }
 .editor-text {
   flex: 1; margin: 14px 24px; padding: 24px 28px;
   background: var(--surface-2); border: 1px solid transparent; border-radius: var(--radius-l);
   font-size: 17px; line-height: 2.05; resize: none; outline: none;
-  color: var(--text-primary); font-family: inherit; user-select: text;
+  color: var(--text-primary);
+  font-family: 'Noto Sans Malayalam', 'Meera', 'Manjari', -apple-system, BlinkMacSystemFont, sans-serif;
+  user-select: text;
   transition: border-color 0.18s, box-shadow 0.18s;
 }
 .editor-text:focus {
@@ -477,8 +485,8 @@ button:focus-visible, .tab:focus-visible, .file-item:focus-visible {
   color: var(--text-primary);
 }
 .status-bar {
-  padding: 10px 24px; font-size: 12px; color: var(--text-secondary);
-  display: flex; gap: 18px; background: var(--surface);
+  padding: 10px 24px; font-size: 12.5px; color: var(--text-secondary);
+  display: flex; align-items: center; gap: 18px; background: var(--surface);
 }
 .status-bar .saved { color: var(--green); font-weight: 600; }
 
@@ -513,13 +521,13 @@ button:focus-visible, .tab:focus-visible, .file-item:focus-visible {
 
 /* ---------- Library search ---------- */
 .lib-search {
-  padding: 6px 12px 0;
+  padding: 10px 14px 0;
 }
 .lib-search input {
-  width: 100%; box-sizing: border-box; padding: 7px 11px;
+  width: 100%; box-sizing: border-box; height: 36px; padding: 0 14px;
   border-radius: var(--radius-full); border: 1px solid var(--outline);
   background: var(--surface-2); color: var(--text-primary);
-  font-size: 12.5px; font-family: inherit; outline: none;
+  font-size: 13px; font-family: inherit; outline: none;
 }
 .lib-search input:focus { border-color: var(--accent); }
 
@@ -748,19 +756,21 @@ button:focus-visible, .tab:focus-visible, .file-item:focus-visible {
   display: flex; flex-direction: column; color: #EAE4F2;
 }
 .book-topbar {
-  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
-  padding: 10px 20px; background: rgba(18, 16, 23, 0.92);
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  padding: 12px 20px; background: rgba(18, 16, 23, 0.92);
   border-bottom: 1px solid rgba(255,255,255,0.08);
 }
 .book-topbar .ctl-group {
   display: inline-flex; align-items: center; gap: 6px;
-  background: rgba(255,255,255,0.06); padding: 4px 10px;
-  border-radius: var(--radius-full); font-size: 12px;
+  background: rgba(255,255,255,0.06); min-height: 36px; padding: 4px 10px;
+  border-radius: var(--radius-full); font-size: 12.5px; box-sizing: border-box;
 }
-.book-topbar .ctl-group label { color: #B0B1C4; font-weight: 600; font-size: 11px; }
+.book-topbar .ctl-group label { color: #B0B1C4; font-weight: 600; font-size: 12px; line-height: 1; }
 .book-topbar select, .book-topbar button.mini {
   background: transparent; color: #F5F2FF; border: 1px solid rgba(255,255,255,0.16);
-  border-radius: 99px; padding: 3px 9px; font-size: 12px; font-family: inherit; cursor: pointer;
+  border-radius: 99px; height: 28px; padding: 0 10px; font-size: 12.5px;
+  font-family: inherit; cursor: pointer; line-height: 1;
+  display: inline-flex; align-items: center; justify-content: center;
 }
 .book-topbar select option { background: #1B1920; color: #F5F2FF; }
 .book-topbar button.mini:hover, .book-topbar button.mini.active {
@@ -894,16 +904,22 @@ button:focus-visible, .tab:focus-visible, .file-item:focus-visible {
 .book-overlay.designer-on .book-page.drop-hover { box-shadow: inset 0 0 0 3px #7C5CFC; }
 
 /* Designer Studio Ribbon (M3 Expressive + Pro Editorial Grouping) */
+.designer-toggle {
+  border: 1px solid rgba(255,255,255,0.18) !important;
+  background: rgba(255,255,255,0.06);
+  color: #F5F2FF;
+}
 .designer-toggle.active {
   background: linear-gradient(135deg, #7C5CFC, #A855F7) !important;
   border-color: #DDD6FE !important; color: #fff !important; font-weight: 600;
   box-shadow: 0 2px 10px rgba(124, 92, 252, 0.35);
 }
 .book-save-pill {
-  font-size: 11.5px; font-weight: 600; color: #5FD6A5;
+  font-size: 12.5px; font-weight: 600; color: #5FD6A5;
   background: rgba(95, 214, 165, 0.10); border: 1px solid rgba(95, 214, 165, 0.25);
-  padding: 4px 10px; border-radius: var(--radius-full); white-space: nowrap;
-  font-variant-numeric: tabular-nums;
+  height: 36px; padding: 0 13px; border-radius: var(--radius-full); white-space: nowrap;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-variant-numeric: tabular-nums; box-sizing: border-box;
 }
 .book-save-pill.dirty { color: #FFC766; background: rgba(255, 199, 102, 0.12); border-color: rgba(255, 199, 102, 0.3); }
 
@@ -925,10 +941,11 @@ button:focus-visible, .tab:focus-visible, .file-item:focus-visible {
 }
 .bd-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 5px;
-  min-width: 28px; height: 27px; padding: 0 9px;
+  min-width: 30px; height: 30px; padding: 0 10px;
   background: transparent; color: #EAE4F5;
   border: 1px solid transparent; border-radius: var(--radius-full);
-  font-size: 12px; font-weight: 500; font-family: inherit; cursor: pointer;
+  font-size: 12.5px; font-weight: 500; font-family: inherit; cursor: pointer;
+  line-height: 1; white-space: nowrap;
   transition: background 120ms cubic-bezier(0.2, 0, 0, 1), border-color 120ms cubic-bezier(0.2, 0, 0, 1), transform 80ms;
 }
 .bd-btn:hover:not(:disabled) { background: rgba(167, 139, 250, 0.18); border-color: rgba(167, 139, 250, 0.35); color: #fff; }

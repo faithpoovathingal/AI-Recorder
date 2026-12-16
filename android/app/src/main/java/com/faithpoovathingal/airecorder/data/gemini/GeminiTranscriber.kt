@@ -580,4 +580,88 @@ Strict Rules:
             conn.responseCode
         }
     }
+
+    /**
+     * Rewrites the selected Malayalam/Manglish sentence or paragraph into clean, flowing
+     * first-person Malayalam book narrative using the configured Gemini API keys.
+     */
+    suspend fun rewriteAsBookNarrative(
+        selectedText: String,
+        apiKeys: List<String>,
+        contextBefore: String = "",
+        contextAfter: String = "",
+    ): Result<String> = withContext(Dispatchers.IO) {
+        runCatching {
+            val keys = apiKeys.map { it.trim() }.filter { it.isNotBlank() }.distinct()
+            if (keys.isEmpty()) error("No Gemini API key configured. Add one in Settings.")
+            val ctxBlock = buildString {
+                if (contextBefore.isNotBlank()) {
+                    append("Preceding context (for continuity only, do NOT include in output):\n")
+                    append(contextBefore.takeLast(400))
+                    append("\n\n")
+                }
+                if (contextAfter.isNotBlank()) {
+                    append("Following context (for continuity only, do NOT include in output):\n")
+                    append(contextAfter.take(300))
+                    append("\n\n")
+                }
+            }
+            val prompt = """
+                Rewrite ONLY the selected Malayalam text below into clean, natural, well-punctuated first-person Malayalam book narrative prose.
+                - Preserve every fact, name, place, date, and emotional detail accurately.
+                - Remove filler words, stutters, and Q&A interviewer labels unless needed for context.
+                - Keep the author's authentic Malayalam voice and ensure it flows naturally with any surrounding context.
+                - Return ONLY the rewritten Malayalam text for the selected part, with no extra commentary.
+
+                ${ctxBlock}Selected text to rewrite:
+                $selectedText
+            """.trimIndent()
+
+            val payload = JSONObject().apply {
+                put("contents", JSONArray().put(
+                    JSONObject().put("parts", JSONArray().put(JSONObject().put("text", prompt)))
+                ))
+            }.toString()
+
+            var lastErr: Throwable? = null
+            for (key in keys) {
+                try {
+                    val url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=$key"
+                    val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+                        requestMethod = "POST"
+                        doOutput = true
+                        connectTimeout = 15000
+                        readTimeout = 90000
+                        setRequestProperty("Content-Type", "application/json")
+                    }
+                    conn.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
+                    val code = conn.responseCode
+                    if (code !in 200..299) {
+                        val errBody = conn.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                        val quota = parseQuotaError(code, errBody)
+                        if (quota != null) {
+                            lastErr = quota
+                            continue
+                        }
+                        error("HTTP $code: $errBody")
+                    }
+                    val resp = conn.inputStream.bufferedReader().use { it.readText() }
+                    val root = JSONObject(resp)
+                    val out = root.optJSONArray("candidates")
+                        ?.optJSONObject(0)
+                        ?.optJSONObject("content")
+                        ?.optJSONArray("parts")
+                        ?.optJSONObject(0)
+                        ?.optString("text", "")
+                        ?.trim()
+                        .orEmpty()
+                    if (out.isBlank()) error("Empty response from Gemini")
+                    return@runCatching out
+                } catch (t: Throwable) {
+                    lastErr = t
+                }
+            }
+            throw lastErr ?: RuntimeException("AI Rewrite failed")
+        }
+    }
 }

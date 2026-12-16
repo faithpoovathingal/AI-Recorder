@@ -4,6 +4,7 @@ const fs = require('fs');
 const os = require('os');
 const ICON_PATH = path.join(__dirname, 'build', 'icon.ico');
 const ICON_PNG = path.join(__dirname, 'build', 'icon.png');
+const APP_ICON = process.platform === 'darwin' ? ICON_PNG : ICON_PATH;
 const AutoLaunch = require('electron-auto-launch');
 const { Bonjour } = require('bonjour-service');
 const { execFile } = require('child_process');
@@ -42,14 +43,18 @@ const autoLauncher = new AutoLaunch({
 });
 
 function createWindow() {
+  const { screen } = require('electron');
+  const wa = screen.getPrimaryDisplay().workAreaSize;
+  const winW = Math.min(1260, Math.max(980, wa.width - 32));
+  const winH = Math.min(820, Math.max(680, wa.height - 32));
   mainWindow = new BrowserWindow({
-    width: 1360,
-    height: 900,
-    minWidth: 980,
-    minHeight: 680,
+    width: winW,
+    height: winH,
+    minWidth: 940,
+    minHeight: 640,
     backgroundColor: '#070708',
     title: 'AI Recorder Companion',
-    icon: ICON_PATH,
+    icon: APP_ICON,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -69,7 +74,10 @@ function createWindow() {
 }
 
 function createTray() {
-  const icon = nativeImage.createFromPath(ICON_PATH);
+  let icon = nativeImage.createFromPath(APP_ICON);
+  if (process.platform === 'darwin' && !icon.isEmpty()) {
+    icon = icon.resize({ width: 18, height: 18 });
+  }
   tray = new Tray(icon);
   tray.setToolTip('AI Recorder Companion — cloud sync running');
   const contextMenu = Menu.buildFromTemplate([
@@ -160,14 +168,18 @@ function cloudRequest(pathname, options = {}) {
     }
     const url = `${serverUrl}${pathname}`;
     const mod = url.startsWith('https') ? require('https') : require('http');
+    const extraHeaders = { ...(options.headers || {}) };
+    if (options.body && !extraHeaders['Content-Length']) {
+      extraHeaders['Content-Length'] = Buffer.byteLength(options.body);
+    }
     const req = mod.request(url, {
       method: options.method || 'GET',
       headers: {
         'X-API-Key': apiKey,
         'X-Device-Id': 'companion-pc',
-        ...(options.headers || {}),
+        ...extraHeaders,
       },
-      timeout: 20000,
+      timeout: options.timeoutMs || 20000,
     }, (res) => {
       const chunks = [];
       res.on('data', c => chunks.push(c));
@@ -229,40 +241,74 @@ function isTombstoned(title, kind) {
 
 async function pollCloud() {
   try {
+    const isFullSync = lastSyncMs === 0;
     const res = await cloudRequest(`/list?since=${lastSyncMs}`);
     const data = JSON.parse(res.body.toString('utf-8'));
     let newCount = 0;
     for (const f of (data.files || [])) {
-      const safeTitle = f.title.replace(/[\/\\:*?"<>|\u200B]/g, '_');
-      const kind = f.kind;
-      const targetDir = kind === 'txt' || kind === 'docx' || kind === 'pdf' ? TRANSCRIPT_DIR : AUDIO_DIR;
-      const target = path.join(targetDir, `${safeTitle}.${kind}`);
+      try {
+        const safeTitle = f.title.replace(/[\/\\:*?"<>|\u200B]/g, '_');
+        const kind = f.kind;
+        const targetDir = kind === 'txt' || kind === 'docx' || kind === 'pdf' ? TRANSCRIPT_DIR : AUDIO_DIR;
+        const target = path.join(targetDir, `${safeTitle}.${kind}`);
 
-      // Skip tombstoned (user-deleted) files — don't resurrect them
-      if (isTombstoned(f.title, kind)) continue;
+        // Skip tombstoned (user-deleted) files — don't resurrect them
+        if (isTombstoned(f.title, kind)) continue;
 
-      // Skip if we already have it with the same mtime (no change)
-      if (fs.existsSync(target)) {
-        const st = fs.statSync(target);
-        if (Math.abs(st.mtimeMs - f.updated_at) < 2000) continue;
-        // Local file is NEWER than cloud → keep local, push it up instead
-        if (st.mtimeMs > f.updated_at) {
-          const kindParam = kind === 'txt' || kind === 'docx' || kind === 'pdf' ? kind : 'audio';
-          pushLocalFileToCloud(target, f.title, kindParam, 'pc');
-          continue;
+        // Skip if we already have it with the same mtime (no change)
+        if (fs.existsSync(target)) {
+          const st = fs.statSync(target);
+          if (Math.abs(st.mtimeMs - f.updated_at) < 2000) continue;
+          // Local file is NEWER than cloud → keep local, push it up instead
+          if (st.mtimeMs > f.updated_at) {
+            const kindParam = kind === 'txt' || kind === 'docx' || kind === 'pdf' ? kind : 'audio';
+            await pushLocalFileToCloud(target, f.title, kindParam, 'pc');
+            continue;
+          }
         }
-      }
 
-      // Download the content
-      const fileRes = await cloudRequest(`/file?id=${f.id}`);
-      fs.writeFileSync(target, fileRes.body);
-      // Set mtime to match cloud
-      try { fs.utimesSync(target, new Date(), new Date(f.updated_at)); } catch {}
-      newCount++;
-      if (mainWindow && !mainWindow.isDestroyed()) {
-        mainWindow.webContents.send('cloud-file-synced', { title: safeTitle, kind, path: target });
+        // Download the content (3-minute timeout for large audio files)
+        const fileRes = await cloudRequest(`/file?id=${f.id}`, { timeoutMs: 180000 });
+        fs.writeFileSync(target, fileRes.body);
+        // Set mtime to match cloud
+        try { fs.utimesSync(target, new Date(), new Date(f.updated_at)); } catch {}
+        newCount++;
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          mainWindow.webContents.send('cloud-file-synced', { title: safeTitle, kind, path: target });
+        }
+      } catch (fileErr) {
+        console.error('pollCloud file error:', f.title, fileErr.message);
       }
     }
+
+    if (isFullSync) {
+      // Push any local audio files in AUDIO_DIR not yet on Oracle Cloud
+      const cloudAudioKeys = new Set(
+        (data.files || [])
+          .filter(f => f.kind && f.kind !== 'txt' && f.kind !== 'docx' && f.kind !== 'pdf')
+          .map(f => `${f.title.replace(/[\/\\:*?"<>|\u200B]/g, '_').toLowerCase()}|${f.kind.toLowerCase()}`)
+      );
+      const audioExts = new Set(['.mp3', '.m4a', '.wav', '.ogg', '.aac', '.flac', '.webm', '.opus']);
+      try {
+        for (const name of fs.readdirSync(AUDIO_DIR)) {
+          const ext = path.extname(name).toLowerCase();
+          if (!audioExts.has(ext)) continue;
+          const base = path.basename(name, ext);
+          const kind = ext.slice(1);
+          if (isTombstoned(base, kind)) continue;
+          if (!cloudAudioKeys.has(`${base.toLowerCase()}|${kind}`)) {
+            const full = path.join(AUDIO_DIR, name);
+            if (fs.statSync(full).isFile()) {
+              await pushLocalFileToCloud(full, base, kind, 'pc');
+              newCount++;
+            }
+          }
+        }
+      } catch (upErr) {
+        console.error('pollCloud audio upload scan error:', upErr.message);
+      }
+    }
+
     lastSyncMs = data.server_time || Date.now();
     if (newCount > 0 && mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.webContents.send('toast', `☁ ${newCount} file(s) synced`);
@@ -340,6 +386,7 @@ async function pushLocalFileToCloud(filePath, title, kind, origin) {
     const content = fs.readFileSync(filePath);
     await cloudRequest(`/upload?title=${encodeURIComponent(title)}&kind=${kind}&origin=${origin}`, {
       method: 'POST', body: content,
+      timeoutMs: 180000,
       headers: { 'Content-Type': 'application/octet-stream' },
     });
   } catch (e) { console.error('cloud push failed:', e.message); }
@@ -415,9 +462,42 @@ ipcMain.handle('check-sync-status', async (_e, txtPath) => {
 
 // Settings persistence (API keys, playback speed, preferences)
 const SETTINGS_PATH = path.join(DOCS_DIR, '.settings.json');
+const PRIVATE_SEED_PATH = path.join(__dirname, 'private-seed.json');
+
+function readJsonSafe(filePath) {
+  try {
+    const raw = fs.readFileSync(filePath, 'utf-8').replace(/^\uFEFF/, '');
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
 function loadSettings() {
-  try { return JSON.parse(fs.readFileSync(SETTINGS_PATH, 'utf-8')); }
-  catch { return {}; }
+  const existing = readJsonSafe(SETTINGS_PATH);
+  const seed = readJsonSafe(PRIVATE_SEED_PATH);
+  if (!existing && seed) {
+    saveSettings(seed);
+    return seed;
+  }
+  if (existing && seed) {
+    // Only fill in missing/blank fields from seed; never overwrite user-saved keys or settings
+    let changed = false;
+    const merged = { ...existing };
+    for (const key of ['syncServerUrl', 'syncApiKey', 'geminiApiKey']) {
+      if (!String(merged[key] || '').trim() && String(seed[key] || '').trim()) {
+        merged[key] = seed[key];
+        changed = true;
+      }
+    }
+    if ((!Array.isArray(merged.geminiApiKeys) || merged.geminiApiKeys.length === 0) && Array.isArray(seed.geminiApiKeys) && seed.geminiApiKeys.length > 0) {
+      merged.geminiApiKeys = seed.geminiApiKeys;
+      changed = true;
+    }
+    if (changed) saveSettings(merged);
+    return merged;
+  }
+  return existing || {};
 }
 function saveSettings(obj) {
   try { fs.writeFileSync(SETTINGS_PATH, JSON.stringify(obj, null, 2), 'utf-8'); } catch {}
@@ -1137,7 +1217,7 @@ ipcMain.handle('save-as', async (_e, { srcPath, defaultName }) => {
   fs.copyFileSync(srcPath, res.filePath);
   return { ok: true, path: res.filePath };
 });
-ipcMain.handle('cloud-status-now', async () => { await pollCloud(); return { ok: true }; });
+ipcMain.handle('cloud-status-now', async () => { lastSyncMs = 0; await pollCloud(); return { ok: true }; });
 ipcMain.handle('get-local-ip', () => {
   const nets = os.networkInterfaces();
   for (const name of Object.keys(nets)) {

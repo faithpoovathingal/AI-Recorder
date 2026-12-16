@@ -445,13 +445,22 @@ private fun RecentLinksSection(
         RecentLinksEmpty()
     } else {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            recents.take(3).forEach { RecentLinkRow(it, onOpenLink) }
+            recents.take(10).forEach { RecentLinkRow(it, onOpenLink) }
         }
     }
 }
 
 @Composable
 private fun RecentLinkRow(link: RecentLink, onOpenLink: (RecentLink) -> Unit) {
+    val hasSavedTranscript = remember(link.title) {
+        val clean = com.faithpoovathingal.airecorder.data.audio.AIRecorderStorage
+            .sanitize(link.title).ifBlank { "Transcript" }
+        val dir = java.io.File(
+            android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOCUMENTS),
+            com.faithpoovathingal.airecorder.data.audio.AIRecorderStorage.transcripts,
+        )
+        java.io.File(dir, "$clean.txt").let { it.exists() && it.length() > 0L }
+    }
     Row(
         Modifier
             .fillMaxWidth()
@@ -472,7 +481,16 @@ private fun RecentLinkRow(link: RecentLink, onOpenLink: (RecentLink) -> Unit) {
         Column(Modifier.weight(1f)) {
             Text(link.title, style = MaterialTheme.typography.titleMedium, color = TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(2.dp))
-            Text(link.duration, style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(link.duration, style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                if (hasSavedTranscript) {
+                    Text(
+                        "· Transcript ✓",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = com.faithpoovathingal.airecorder.ui.theme.DownloadGreen,
+                    )
+                }
+            }
         }
         Spacer(Modifier.width(8.dp))
         Icon(Icons.AutoMirrored.Outlined.OpenInNew, stringResource(R.string.cd_open_link), tint = LocalAccent.current.base, modifier = Modifier.size(18.dp))

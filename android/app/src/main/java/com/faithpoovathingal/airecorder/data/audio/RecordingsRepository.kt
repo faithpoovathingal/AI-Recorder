@@ -49,7 +49,10 @@ object RecordingsRepository {
     fun getCandidateDirectories(): List<File> {
         val root = Environment.getExternalStorageDirectory()
         val music = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC)
+        val docs = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS)
         return listOf(
+            File(docs, AIRecorderStorage.recordings),
+            File("/storage/emulated/0/Documents/AI Recorder/Recordings"),
             File("/storage/emulated/0/MIUI/sound_recorder/app_rec"),
             File("/sdcard/MIUI/sound_recorder/app_rec"),
             File(root, "MIUI/sound_recorder/app_rec"),

@@ -44,8 +44,8 @@ object CloudSyncManager {
             val conn = url.openConnection() as HttpURLConnection
             conn.requestMethod = "POST"
             conn.doOutput = true
-            conn.connectTimeout = 10000
-            conn.readTimeout = 30000
+            conn.connectTimeout = 15000
+            conn.readTimeout = 120000
             conn.setRequestProperty("X-API-Key", apiKey)
             conn.setRequestProperty("X-Device-Id", android.provider.Settings.Secure.ANDROID_ID.take(12))
             conn.setFixedLengthStreamingMode(file.length().toInt())
@@ -127,8 +127,8 @@ object CloudSyncManager {
 
             val url = URL("$server/file?id=$fileId")
             val conn = url.openConnection() as HttpURLConnection
-            conn.connectTimeout = 10000
-            conn.readTimeout = 20000
+            conn.connectTimeout = 15000
+            conn.readTimeout = 120000
             conn.setRequestProperty("X-API-Key", apiKey)
 
             val content = conn.inputStream.readBytes()
@@ -157,6 +157,114 @@ object CloudSyncManager {
         } finally {
             tmp.delete()
         }
+    }
+
+    private val AUDIO_KINDS = setOf("mp3", "m4a", "wav", "ogg", "aac", "flac", "3gp", "webm", "opus")
+
+    /**
+     * Pulls any transcripts and audio files from Oracle Cloud that are missing locally or newer
+     * on the server, saving transcripts to Documents/AI Recorder/Transcripts/ and audio to
+     * Documents/AI Recorder/Recordings/.
+     */
+    suspend fun pullMissingTranscripts(context: Context): Int = withContext(Dispatchers.IO) {
+        try {
+            val store = SettingsStore(context)
+            if (!store.cloudSyncEnabled.first()) return@withContext 0
+            val remote = listRemote(context, 0L).getOrNull() ?: return@withContext 0
+            val docsDir = File(
+                android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOCUMENTS),
+                com.faithpoovathingal.airecorder.data.audio.AIRecorderStorage.transcripts,
+            ).apply { mkdirs() }
+            val audioDir = File(
+                android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOCUMENTS),
+                com.faithpoovathingal.airecorder.data.audio.AIRecorderStorage.recordings,
+            ).apply { mkdirs() }
+
+            var pulled = 0
+            for (rf in remote) {
+                val kind = rf.kind.lowercase()
+                val isTxt = kind == "txt"
+                val isAudio = kind in AUDIO_KINDS
+                if (!isTxt && !isAudio) continue
+
+                val cleanTitle = com.faithpoovathingal.airecorder.data.audio.AIRecorderStorage
+                    .sanitize(rf.title).ifBlank { if (isTxt) "Transcript" else "Recording" }
+                val targetFile = if (isTxt) File(docsDir, "$cleanTitle.txt") else File(audioDir, "$cleanTitle.$kind")
+                val serverMs = if (rf.updatedAt > 1_000_000_000_000L) rf.updatedAt else rf.updatedAt * 1000L
+                val needsPull = !targetFile.exists() || (serverMs > targetFile.lastModified() + 3000L)
+                if (!needsPull) continue
+
+                val downloaded = download(context, rf.id).getOrNull() ?: continue
+                if (downloaded.second.isNotEmpty()) {
+                    targetFile.writeBytes(downloaded.second)
+                    if (serverMs > 0L) targetFile.setLastModified(serverMs)
+                    pulled++
+                }
+            }
+
+            // Also push any local recordings in Documents/AI Recorder/Recordings/ not yet on Oracle Cloud
+            val cloudAudioKeys = remote
+                .filter { it.kind.lowercase() in AUDIO_KINDS }
+                .map {
+                    val t = com.faithpoovathingal.airecorder.data.audio.AIRecorderStorage
+                        .sanitize(it.title).lowercase()
+                    "$t|${it.kind.lowercase()}"
+                }
+                .toSet()
+
+            for (file in audioDir.listFiles().orEmpty()) {
+                if (!file.isFile || file.length() == 0L) continue
+                val ext = file.extension.lowercase()
+                if (ext !in AUDIO_KINDS) continue
+                val cleanTitle = com.faithpoovathingal.airecorder.data.audio.AIRecorderStorage
+                    .sanitize(file.nameWithoutExtension).ifBlank { "Recording" }
+                if ("${cleanTitle.lowercase()}|$ext" !in cloudAudioKeys) {
+                    upload(context, file, cleanTitle, ext, "phone")
+                }
+            }
+
+            pulled
+        } catch (t: Throwable) {
+            Log.w(TAG, "Cloud pull skipped: ${t.message}")
+            0
+        }
+    }
+
+    /** Finds or pulls the matching audio file for a transcript title from Oracle Cloud. */
+    suspend fun findOrPullAudio(context: Context, title: String): File? = withContext(Dispatchers.IO) {
+        val cleanTitle = com.faithpoovathingal.airecorder.data.audio.AIRecorderStorage
+            .sanitize(title).ifBlank { "Recording" }
+        val audioDir = File(
+            android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOCUMENTS),
+            com.faithpoovathingal.airecorder.data.audio.AIRecorderStorage.recordings,
+        ).apply { mkdirs() }
+
+        // 1. Check local Recordings folder first
+        for (ext in AUDIO_KINDS) {
+            val f = File(audioDir, "$cleanTitle.$ext")
+            if (f.exists() && f.length() > 0L) return@withContext f
+        }
+
+        // 2. Otherwise check Oracle Cloud Sync
+        try {
+            val store = SettingsStore(context)
+            if (!store.cloudSyncEnabled.first()) return@withContext null
+            val remote = listRemote(context, 0L).getOrNull() ?: return@withContext null
+            val match = remote.firstOrNull { rf ->
+                rf.kind.lowercase() in AUDIO_KINDS &&
+                    com.faithpoovathingal.airecorder.data.audio.AIRecorderStorage.sanitize(rf.title)
+                        .equals(cleanTitle, ignoreCase = true)
+            } ?: return@withContext null
+            val downloaded = download(context, match.id).getOrNull() ?: return@withContext null
+            if (downloaded.second.isNotEmpty()) {
+                val out = File(audioDir, "$cleanTitle.${match.kind.lowercase()}")
+                out.writeBytes(downloaded.second)
+                return@withContext out
+            }
+        } catch (t: Throwable) {
+            Log.w(TAG, "Audio pull failed: ${t.message}")
+        }
+        null
     }
 }
 
