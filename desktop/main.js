@@ -7,7 +7,10 @@ const ICON_PNG = path.join(__dirname, 'build', 'icon.png');
 const APP_ICON = process.platform === 'darwin' ? ICON_PNG : ICON_PATH;
 const AutoLaunch = require('electron-auto-launch');
 const { Bonjour } = require('bonjour-service');
-const { execFile } = require('child_process');
+const { execFile, spawn } = require('child_process');
+const crypto = require('crypto');
+const https = require('https');
+const http = require('http');
 
 const bonjour = new Bonjour();
 
@@ -98,8 +101,205 @@ function createTray() {
 }
 
 let autoUpdaterRef = null;
+let macUpdateInFlight = false;
+const GITHUB_LATEST_DOWNLOAD = 'https://github.com/faithpoovathingal/AI-Recorder/releases/latest/download';
+
+function compareSemver(a, b) {
+  const pa = String(a || '0').replace(/^v/i, '').split('-')[0].split('.').map(n => parseInt(n, 10) || 0);
+  const pb = String(b || '0').replace(/^v/i, '').split('-')[0].split('.').map(n => parseInt(n, 10) || 0);
+  const len = Math.max(pa.length, pb.length);
+  for (let i = 0; i < len; i++) {
+    const da = pa[i] || 0;
+    const db = pb[i] || 0;
+    if (da > db) return 1;
+    if (da < db) return -1;
+  }
+  return 0;
+}
+
+function httpGetFollow(url, destFile = null, redirectsLeft = 6) {
+  return new Promise((resolve, reject) => {
+    const client = url.startsWith('https:') ? https : http;
+    const req = client.get(url, { headers: { 'User-Agent': 'AI-Recorder-Companion-Updater' } }, (res) => {
+      if ([301, 302, 303, 307, 308].includes(res.statusCode) && res.headers.location && redirectsLeft > 0) {
+        res.resume();
+        const nextUrl = new URL(res.headers.location, url).toString();
+        return resolve(httpGetFollow(nextUrl, destFile, redirectsLeft - 1));
+      }
+      if (res.statusCode < 200 || res.statusCode >= 300) {
+        res.resume();
+        return reject(new Error(`HTTP ${res.statusCode} for ${url}`));
+      }
+      if (destFile) {
+        const ws = fs.createWriteStream(destFile);
+        res.pipe(ws);
+        ws.on('finish', () => ws.close(() => resolve(destFile)));
+        ws.on('error', (err) => { try { fs.unlinkSync(destFile); } catch {} reject(err); });
+      } else {
+        const chunks = [];
+        res.on('data', (c) => chunks.push(c));
+        res.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+      }
+    });
+    req.setTimeout(destFile ? 300000 : 15000, () => req.destroy(new Error('Request timed out')));
+    req.on('error', reject);
+  });
+}
+
+function parseLatestMacYml(yml) {
+  const lines = String(yml || '').split(/\r?\n/);
+  let version = '';
+  let zipUrl = '';
+  let zipSha512 = '';
+  let topPath = '';
+  let topSha512 = '';
+  let curUrl = '';
+  let curSha512 = '';
+  const flushEntry = () => {
+    if (curUrl && /\.zip$/i.test(curUrl)) {
+      zipUrl = curUrl;
+      zipSha512 = curSha512;
+    }
+    curUrl = '';
+    curSha512 = '';
+  };
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (!line || line.startsWith('#')) continue;
+    const vMatch = line.match(/^version:\s*['"]?([^'"]+)['"]?$/);
+    if (vMatch) { version = vMatch[1].trim(); continue; }
+    const itemUrl = line.match(/^-\s*url:\s*['"]?([^'"]+)['"]?$/);
+    if (itemUrl) { flushEntry(); curUrl = itemUrl[1].trim(); continue; }
+    const subSha = raw.match(/^\s{4,}sha512:\s*['"]?([^'"]+)['"]?$/);
+    if (subSha && curUrl) { curSha512 = subSha[1].trim(); continue; }
+    const pMatch = line.match(/^path:\s*['"]?([^'"]+)['"]?$/);
+    if (pMatch) { topPath = pMatch[1].trim(); continue; }
+    const sMatch = line.match(/^sha512:\s*['"]?([^'"]+)['"]?$/);
+    if (sMatch) { topSha512 = sMatch[1].trim(); continue; }
+  }
+  flushEntry();
+  if (!zipUrl && /\.zip$/i.test(topPath)) {
+    zipUrl = topPath;
+    zipSha512 = topSha512;
+  }
+  return { version, zipUrl, sha512: zipSha512 };
+}
+
+function sha512Base64(filePath) {
+  return new Promise((resolve, reject) => {
+    const hash = crypto.createHash('sha512');
+    const rs = fs.createReadStream(filePath);
+    rs.on('data', (d) => hash.update(d));
+    rs.on('end', () => resolve(hash.digest('base64')));
+    rs.on('error', reject);
+  });
+}
+
+function execFileAsync(cmd, args) {
+  return new Promise((resolve, reject) => {
+    execFile(cmd, args, { maxBuffer: 10 * 1024 * 1024 }, (err, stdout, stderr) => {
+      if (err) return reject(new Error(stderr || err.message));
+      resolve(stdout);
+    });
+  });
+}
+
+async function checkMacUpdatesNow(manual = false) {
+  if (macUpdateInFlight) {
+    return { ok: true, status: 'in-progress', version: app.getVersion() };
+  }
+  macUpdateInFlight = true;
+  const current = app.getVersion();
+  try {
+    const yml = await httpGetFollow(`${GITHUB_LATEST_DOWNLOAD}/latest-mac.yml`);
+    const meta = parseLatestMacYml(yml);
+    if (!meta.version || !meta.zipUrl || compareSemver(meta.version, current) <= 0) {
+      if (manual) try { mainWindow?.webContents?.send('toast', { text: `Up to date (v${current}) ✓`, color: 'green' }); } catch {}
+      return { ok: true, status: 'up-to-date', version: current, latestVersion: meta.version || current };
+    }
+
+    try { mainWindow?.webContents?.send('toast', { text: `Downloading update v${meta.version}…`, color: 'accent' }); } catch {}
+    const tmpBase = path.join(app.getPath('temp'), `air-mac-update-${Date.now()}`);
+    fs.mkdirSync(tmpBase, { recursive: true });
+    const zipFile = path.join(tmpBase, path.basename(meta.zipUrl));
+    const downloadUrl = meta.zipUrl.startsWith('http')
+      ? meta.zipUrl
+      : `${GITHUB_LATEST_DOWNLOAD}/${meta.zipUrl.split('/').map(encodeURIComponent).join('/')}`;
+    await httpGetFollow(downloadUrl, zipFile);
+
+    if (meta.sha512) {
+      const actualSha = await sha512Base64(zipFile);
+      if (actualSha !== meta.sha512) {
+        try { fs.rmSync(tmpBase, { recursive: true, force: true }); } catch {}
+        throw new Error('Update checksum mismatch');
+      }
+    }
+
+    const extractDir = path.join(tmpBase, 'extracted');
+    fs.mkdirSync(extractDir, { recursive: true });
+    await execFileAsync('ditto', ['-xk', zipFile, extractDir]);
+
+    const entries = fs.readdirSync(extractDir);
+    const appName = entries.find(e => e === 'AI Recorder Companion.app') || entries.find(e => e.endsWith('.app'));
+    if (!appName) throw new Error('No .app bundle found in update archive');
+    const newAppPath = path.join(extractDir, appName);
+
+    const resolvedBundle = path.resolve(process.execPath, '../../..');
+    const targetAppPath = resolvedBundle.endsWith('.app') ? resolvedBundle : '/Applications/AI Recorder Companion.app';
+
+    try { mainWindow?.webContents?.send('toast', { text: `Update v${meta.version} ready — installing automatically…`, color: 'green' }); } catch {}
+
+    const scriptPath = path.join(tmpBase, 'apply-update.sh');
+    const q = (s) => `'${String(s).replace(/'/g, `'\\''`)}'`;
+    const script = [
+      '#!/bin/sh',
+      `PID=${process.pid}`,
+      `NEW_APP=${q(newAppPath)}`,
+      `TARGET_APP=${q(targetAppPath)}`,
+      `TMP_BASE=${q(tmpBase)}`,
+      'i=0',
+      'while kill -0 "$PID" 2>/dev/null && [ "$i" -lt 60 ]; do',
+      '  sleep 0.25',
+      '  i=$((i + 1))',
+      'done',
+      'BAK_APP="${TARGET_APP}.bak"',
+      'rm -rf "$BAK_APP"',
+      'if [ -d "$TARGET_APP" ]; then mv "$TARGET_APP" "$BAK_APP" || exit 1; fi',
+      'if mv "$NEW_APP" "$TARGET_APP"; then',
+      '  xattr -cr "$TARGET_APP" 2>/dev/null || true',
+      '  rm -rf "$BAK_APP" "$TMP_BASE"',
+      '  open -a "$TARGET_APP"',
+      'else',
+      '  if [ -d "$BAK_APP" ] && [ ! -d "$TARGET_APP" ]; then mv "$BAK_APP" "$TARGET_APP"; fi',
+      '  exit 1',
+      'fi',
+      '',
+    ].join('\n');
+    fs.writeFileSync(scriptPath, script, { mode: 0o755 });
+
+    setTimeout(() => {
+      quitting = true;
+      const child = spawn('/bin/sh', [scriptPath], { detached: true, stdio: 'ignore' });
+      child.unref();
+      app.quit();
+    }, 3500);
+
+    return { ok: true, status: 'installing', version: current, latestVersion: meta.version };
+  } catch (e) {
+    if (manual) try { mainWindow?.webContents?.send('toast', { text: `Update check failed: ${e?.message || e}`, color: 'red' }); } catch {}
+    return { ok: false, status: 'error', version: current, error: String(e?.message || e) };
+  } finally {
+    macUpdateInFlight = false;
+  }
+}
+
 function setupAutoUpdater() {
   if (!app.isPackaged) return;
+  if (process.platform === 'darwin') {
+    setTimeout(() => { checkMacUpdatesNow(false).catch(() => {}); }, 4500);
+    setInterval(() => { checkMacUpdatesNow(false).catch(() => {}); }, 4 * 60 * 60 * 1000);
+    return;
+  }
   try {
     const { autoUpdater } = require('electron-updater');
     autoUpdaterRef = autoUpdater;
@@ -126,6 +326,13 @@ function setupAutoUpdater() {
 }
 
 async function checkAppUpdatesNow(manual = false) {
+  if (!app.isPackaged) {
+    if (manual) try { mainWindow?.webContents?.send('toast', { text: 'Auto-update runs in installed builds', color: 'accent' }); } catch {}
+    return { ok: true, status: 'dev', version: app.getVersion() };
+  }
+  if (process.platform === 'darwin') {
+    return await checkMacUpdatesNow(manual);
+  }
   if (!autoUpdaterRef) {
     if (manual) try { mainWindow?.webContents?.send('toast', { text: 'Auto-update runs in installed builds', color: 'accent' }); } catch {}
     return { ok: true, status: 'dev', version: app.getVersion() };
