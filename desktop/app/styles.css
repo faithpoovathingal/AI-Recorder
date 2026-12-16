@@ -729,26 +729,26 @@ button:focus-visible, .tab:focus-visible, .file-item:focus-visible {
 
 .app-logo-mark {
   flex-shrink: 0;
-  filter: drop-shadow(0 2px 6px rgba(124, 92, 252, 0.22));
+  filter: drop-shadow(0 2px 6px var(--accent-soft));
 }
 .app-logo-mark .logo-bg {
   fill: #111116;
-  stroke: rgba(167, 139, 250, 0.22);
+  stroke: var(--accent-container);
   stroke-width: 4;
 }
-.app-logo-mark .logo-stop-top { stop-color: #A78BFA; }
-.app-logo-mark .logo-stop-bot { stop-color: #7C5CFC; }
+.app-logo-mark .logo-stop-top { stop-color: var(--accent); }
+.app-logo-mark .logo-stop-bot { stop-color: var(--accent-deep); }
 
 [data-theme="light"] .app-logo-mark {
-  filter: drop-shadow(0 2px 6px rgba(109, 40, 217, 0.16));
+  filter: drop-shadow(0 2px 6px var(--accent-soft));
 }
 [data-theme="light"] .app-logo-mark .logo-bg {
-  fill: #F5F2FF;
-  stroke: #DDD6FE;
+  fill: var(--accent-container);
+  stroke: var(--accent-soft);
   stroke-width: 6;
 }
-[data-theme="light"] .app-logo-mark .logo-stop-top { stop-color: #8B5CF6; }
-[data-theme="light"] .app-logo-mark .logo-stop-bot { stop-color: #5B21B6; }
+[data-theme="light"] .app-logo-mark .logo-stop-top { stop-color: var(--accent); }
+[data-theme="light"] .app-logo-mark .logo-stop-bot { stop-color: var(--accent-deep); }
 
 /* ---------- Clean "More" Dropdown Menu & Font Size Controls ---------- */
 .more-wrap { position: relative; display: inline-block; }
