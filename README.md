@@ -8,7 +8,7 @@
 <br/>
 
 > [!IMPORTANT]
-> Please leave a ⭐ if you find this project useful!
+> Please leave a ⭐ if you like this project!
 
 <br/>
 
@@ -19,6 +19,14 @@
 ![macOS](https://img.shields.io/badge/macOS-Universal%20.dmg%20%2F%20.pkg-000000?logo=apple&logoColor=white)
 ![Version](https://img.shields.io/badge/version-1.1.5-8B5CF6)
 ![BYO Keys](https://img.shields.io/badge/API%20Keys-User%20Configured-34D399)
+
+---
+
+## Demo
+
+<div align="center">
+  <img src="docs/assets/android-demo.gif" alt="AI Recorder Android Demo" width="280" />
+</div>
 
 ---
 
@@ -41,6 +49,16 @@
 - **Malayalam Book OCR** — Scan book pages and append directly into your manuscript.
 - **Bidirectional Cloud Sync** — Automatically syncs recordings and transcripts between phone, Windows PC, and Mac via your own sync server.
 - **Silent Auto-Updates** — Built-in `electron-updater` checks GitHub Releases and updates seamlessly while preserving your local settings.
+
+---
+
+## Screens
+
+| Home | Record Interview | Transcript Preview |
+| :---: | :---: | :---: |
+| <img src="docs/assets/screenshots/android-home.png" width="230" /> | <img src="docs/assets/screenshots/android-record.png" width="230" /> | <img src="docs/assets/screenshots/android-preview.png" width="230" /> |
+| **Transcript Editor (Manglish & AI Rewrite)** | **YouTube Transcriber & History** | **Settings (Multi-Key & Cloud Sync)** |
+| <img src="docs/assets/screenshots/android-editor.png" width="230" /> | <img src="docs/assets/screenshots/android-youtube.png" width="230" /> | <img src="docs/assets/screenshots/android-settings.png" width="230" /> |
 
 ---
 
