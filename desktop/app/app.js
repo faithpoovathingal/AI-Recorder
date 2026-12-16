@@ -86,14 +86,38 @@ const fileListEl = document.getElementById('file-list');
 const editorPane = document.getElementById('editor-pane');
 const cloudBadge = document.getElementById('cloud-badge');
 
-// ---------- theme (light/dark) ----------
+// ---------- theme (light/dark + 6 accent colors matching Android) ----------
 const SUN_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5 5l1.6 1.6M17.4 17.4L19 19M19 5l-1.6 1.6M6.6 17.4L5 19"/></svg>';
 const MOON_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a7 7 0 0 0 11 11z"/></svg>';
+
+const ACCENT_PALETTES = {
+  purple:  { label: 'Purple',  dark: ['#B69DFF', '#9A7EF7', '#4B3A78', 'rgba(182, 157, 255, 0.13)'], light: ['#6D3FD1', '#5B32B8', '#EBDDFF', 'rgba(109, 63, 209, 0.10)'] },
+  blue:    { label: 'Blue',    dark: ['#60A5FA', '#3B82F6', '#1E3A5F', 'rgba(96, 165, 250, 0.14)'],  light: ['#2563EB', '#1D4ED8', '#DBEAFE', 'rgba(37, 99, 235, 0.10)'] },
+  teal:    { label: 'Teal',    dark: ['#2DD4BF', '#14B8A6', '#134E4A', 'rgba(45, 212, 191, 0.14)'],  light: ['#0D9488', '#0F766E', '#CCFBF1', 'rgba(13, 148, 136, 0.10)'] },
+  emerald: { label: 'Emerald', dark: ['#34D399', '#10B981', '#14532D', 'rgba(52, 211, 153, 0.14)'],  light: ['#059669', '#047857', '#D1FAE5', 'rgba(5, 150, 105, 0.10)'] },
+  amber:   { label: 'Amber',   dark: ['#FBBF24', '#F59E0B', '#583B0B', 'rgba(251, 191, 36, 0.14)'],  light: ['#D97706', '#B45309', '#FEF3C7', 'rgba(217, 119, 6, 0.10)'] },
+  rose:    { label: 'Rose',    dark: ['#FB7185', '#F43F5E', '#5C1B29', 'rgba(251, 113, 133, 0.14)'], light: ['#E11D48', '#BE123C', '#FFE4E6', 'rgba(225, 29, 72, 0.10)'] },
+};
+
+function applyAccent(key) {
+  const k = ACCENT_PALETTES[key] ? key : 'purple';
+  const theme = document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+  const [accent, deep, container, soft] = ACCENT_PALETTES[k][theme];
+  const st = document.documentElement.style;
+  st.setProperty('--accent', accent);
+  st.setProperty('--accent-deep', deep);
+  st.setProperty('--accent-container', container);
+  st.setProperty('--accent-soft', soft);
+  try { localStorage.setItem('accentColor', k); } catch {}
+}
 
 function applyTheme(theme) {
   document.documentElement.setAttribute('data-theme', theme);
   const btn = document.getElementById('theme-toggle');
   if (btn) btn.innerHTML = theme === 'dark' ? SUN_ICON : MOON_ICON;
+  let acc = state?.settings?.accentColor || 'purple';
+  try { acc = state?.settings?.accentColor || localStorage.getItem('accentColor') || 'purple'; } catch {}
+  applyAccent(acc);
 }
 (function initTheme() {
   let saved = null;
@@ -265,23 +289,33 @@ function openMergeModal() {
 
 document.getElementById('btn-settings').onclick = openSettingsModal;
 
-function openSettingsModal() {
+async function openSettingsModal() {
   const existingKeys = Array.isArray(state.settings.geminiApiKeys) && state.settings.geminiApiKeys.length
     ? state.settings.geminiApiKeys
     : (state.settings.geminiApiKey ? [state.settings.geminiApiKey] : []);
+  let selectedAccent = state.settings.accentColor || 'purple';
+  const appInfo = await window.air.getAppInfo?.().catch(() => ({ version: '1.1.5' })) || { version: '1.1.5' };
 
   const backdrop = document.createElement('div');
   backdrop.className = 'modal-backdrop';
   backdrop.innerHTML = `
     <div class="modal-card">
-      <h2>Settings</h2>
+      <h2>Settings &amp; About</h2>
+      <div class="modal-field">
+        <label>Theme Accent Color</label>
+        <div class="accent-swatches" id="set-accents">
+          ${Object.entries(ACCENT_PALETTES).map(([k, p]) => `
+            <button type="button" class="accent-swatch ${selectedAccent === k ? 'active' : ''}" data-accent="${k}" title="${p.label}" style="background:${p.dark[0]};"></button>
+          `).join('')}
+        </div>
+      </div>
       <div class="modal-field">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;">
           <label style="margin:0;">Gemini API Keys (one per line — auto-rotates on quota)</label>
-          <button class="btn small" id="set-toggle-keys" type="button" style="padding:3px 9px;font-size:11px;">Show</button>
+          <button class="btn small" id="set-toggle-keys" type="button" style="height:28px;padding:0 10px;font-size:11.5px;">Show</button>
         </div>
-        <textarea id="set-api-keys" rows="4" placeholder="Paste one Gemini API key per line&#10;(Automatically switches to next key if one runs out of quota)" style="width:100%;box-sizing:border-box;padding:8px 11px;border-radius:8px;border:1px solid var(--outline);background:var(--surface);color:var(--text-primary);font-size:12.5px;font-family:monospace;resize:vertical;-webkit-text-security:disc;">${escapeHtml(existingKeys.join('\n'))}</textarea>
-        <div id="set-key-count" style="font-size:11px;color:var(--text-secondary);margin-top:4px;">${existingKeys.length} custom key(s) configured</div>
+        <textarea id="set-api-keys" rows="3" placeholder="Paste one Gemini API key per line&#10;(Automatically switches to next key if one runs out of quota)" style="width:100%;box-sizing:border-box;padding:8px 11px;border-radius:8px;border:1px solid var(--outline);background:var(--surface);color:var(--text-primary);font-size:12.5px;font-family:monospace;resize:vertical;-webkit-text-security:disc;">${escapeHtml(existingKeys.join('\n'))}</textarea>
+        <div id="set-key-count" style="font-size:11.5px;color:var(--text-secondary);margin-top:4px;">${existingKeys.length} custom key(s) configured</div>
       </div>
       <div class="modal-field">
         <label>Default Playback Speed</label>
@@ -297,12 +331,57 @@ function openSettingsModal() {
         <label>Cloud Sync API Key (optional)</label>
         <input type="password" id="set-sync-key" value="${escapeHtml(state.settings.syncApiKey || '')}" placeholder="Enter your sync API key">
       </div>
+
+      <div class="modal-divider"></div>
+      <div class="about-box">
+        <div class="about-row">
+          <div>
+            <div style="font-weight:700;color:var(--text-primary);">AI Recorder Companion</div>
+            <div style="font-size:12px;">Version ${escapeHtml(appInfo.version || '1.1.5')} · Silent auto-updates enabled</div>
+          </div>
+          <button class="btn small" id="set-check-update" type="button">${ICON.refresh} Check Updates</button>
+        </div>
+        <div id="set-update-status" style="font-size:12px;color:var(--text-secondary);display:none;"></div>
+        <div class="about-links">
+          <button class="btn small" id="set-github" type="button">GitHub · Faith Poovathingal</button>
+          <button class="btn small coffee" id="set-coffee" type="button">☕ Buy Me a Coffee</button>
+        </div>
+      </div>
+
       <div class="modal-actions">
         <button class="btn" id="set-cancel">Cancel</button>
         <button class="btn primary" id="set-save">Save</button>
       </div>
     </div>`;
   document.body.appendChild(backdrop);
+
+  backdrop.querySelectorAll('.accent-swatch').forEach(sw => {
+    sw.onclick = () => {
+      selectedAccent = sw.dataset.accent;
+      backdrop.querySelectorAll('.accent-swatch').forEach(el => el.classList.toggle('active', el === sw));
+      applyAccent(selectedAccent);
+    };
+  });
+
+  backdrop.querySelector('#set-github').onclick = () => window.air.openExternal('https://github.com/faithpoovathingal');
+  backdrop.querySelector('#set-coffee').onclick = () => window.air.openExternal('https://buymeacoffee.com/faithpoovathingal');
+  backdrop.querySelector('#set-check-update').onclick = async () => {
+    const stEl = backdrop.querySelector('#set-update-status');
+    stEl.style.display = 'block';
+    stEl.textContent = 'Checking GitHub Releases…';
+    const r = await window.air.checkUpdatesNow?.().catch(() => null);
+    if (!r) {
+      stEl.textContent = 'Could not check for updates right now.';
+    } else if (r.status === 'dev') {
+      stEl.textContent = `Running v${r.version} (auto-updates run in installed builds).`;
+    } else if (r.status === 'up-to-date') {
+      stEl.textContent = `You are on the latest version (v${r.version}) ✓`;
+    } else if (r.status === 'available') {
+      stEl.textContent = `Update v${r.latestVersion} available — downloading automatically…`;
+    } else {
+      stEl.textContent = `Update check failed: ${r.error || 'network error'}`;
+    }
+  };
 
   const taKeys = backdrop.querySelector('#set-api-keys');
   const toggleBtn = backdrop.querySelector('#set-toggle-keys');
@@ -318,17 +397,26 @@ function openSettingsModal() {
     countEl.textContent = `${cnt} custom key(s) configured`;
   });
 
-  backdrop.querySelector('#set-cancel').onclick = () => backdrop.remove();
-  backdrop.onclick = (e) => { if (e.target === backdrop) backdrop.remove(); };
+  backdrop.querySelector('#set-cancel').onclick = () => {
+    applyAccent(state.settings.accentColor || 'purple');
+    backdrop.remove();
+  };
+  backdrop.onclick = (e) => {
+    if (e.target === backdrop) {
+      applyAccent(state.settings.accentColor || 'purple');
+      backdrop.remove();
+    }
+  };
   backdrop.querySelector('#set-save').onclick = async () => {
     const geminiApiKeys = [...new Set(taKeys.value.split(/[\r\n,]+/).map(s => s.trim()).filter(Boolean))];
     const geminiApiKey = geminiApiKeys[0] || '';
     const playbackSpeed = parseFloat(backdrop.querySelector('#set-speed').value) || 1;
     const syncServerUrl = backdrop.querySelector('#set-sync-url').value.trim();
     const syncApiKey = backdrop.querySelector('#set-sync-key').value.trim();
-    const res = await window.air.saveSettings({ geminiApiKeys, geminiApiKey, playbackSpeed, syncServerUrl, syncApiKey });
+    const res = await window.air.saveSettings({ geminiApiKeys, geminiApiKey, playbackSpeed, syncServerUrl, syncApiKey, accentColor: selectedAccent });
     if (res.ok) {
       state.settings = res.settings;
+      applyAccent(selectedAccent);
       if (state.currentAudio) state.currentAudio.playbackRate = playbackSpeed;
       toast(`Settings saved (${geminiApiKeys.length} key(s)) ✓`, 'green');
     }
@@ -4876,6 +4964,7 @@ async function doExport() {
   try {
     const s = await window.air.getSettings();
     if (s) state.settings = { playbackSpeed: 1, geminiApiKey: '', ...s };
+    if (state.settings.accentColor) applyAccent(state.settings.accentColor);
   } catch {}
 
   await refreshLibrary();
@@ -4901,5 +4990,8 @@ async function doExport() {
       ? `☁ <span class="green">synced ${new Date(d.lastSync).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}</span>`
       : `<span class="red">offline</span>`;
   });
-  window.air.onToast((_, msg) => toast(msg, 'green'));
+  window.air.onToast((_, msg) => {
+    if (msg && typeof msg === 'object') toast(msg.text || '', msg.color || 'green');
+    else toast(msg, 'green');
+  });
 })();

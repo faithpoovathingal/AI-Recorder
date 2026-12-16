@@ -626,11 +626,45 @@ button:focus-visible, .tab:focus-visible, .file-item:focus-visible {
   display: flex; align-items: center; justify-content: center;
 }
 .modal-card {
-  width: 460px; max-width: 92vw; background: var(--surface-elevated);
+  width: 500px; max-width: 92vw; max-height: 88vh; overflow-y: auto;
+  background: var(--surface-elevated);
   border: 1px solid var(--outline); border-radius: var(--radius-l);
   padding: 22px 24px; box-shadow: var(--shadow-3);
 }
-.modal-card h2 { margin: 0 0 14px; font-size: 17px; }
+.modal-card h2 { margin: 0 0 14px; font-size: 18px; }
+.modal-divider { height: 1px; background: var(--outline); margin: 16px 0; }
+.accent-swatches { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.accent-swatch {
+  width: 30px; height: 30px; border-radius: 50%; border: 2px solid transparent;
+  cursor: pointer; transition: transform 0.12s, box-shadow 0.12s;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.accent-swatch:hover { transform: scale(1.1); }
+.accent-swatch.active {
+  border-color: var(--text-primary);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.about-box {
+  background: var(--surface); border: 1px solid var(--outline);
+  border-radius: var(--radius-m); padding: 12px 14px;
+  display: flex; flex-direction: column; gap: 10px;
+}
+.about-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  font-size: 13px; color: var(--text-secondary);
+}
+.about-links { display: flex; gap: 8px; flex-wrap: wrap; }
+.btn.coffee {
+  background: rgba(251, 191, 36, 0.16);
+  color: #FBBF24;
+  border: 1px solid rgba(251, 191, 36, 0.42);
+}
+[data-theme="light"] .btn.coffee {
+  background: rgba(217, 119, 6, 0.12);
+  color: #B45309;
+  border-color: rgba(217, 119, 6, 0.35);
+}
+.btn.coffee:hover { filter: brightness(1.08); }
 .modal-field { margin-bottom: 14px; }
 .modal-field label { display: block; font-size: 12px; color: var(--text-secondary); margin-bottom: 5px; font-weight: 600; }
 .modal-field input, .modal-field select {

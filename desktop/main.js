@@ -125,16 +125,22 @@ function setupAutoUpdater() {
   } catch {}
 }
 
-function checkAppUpdatesNow(manual = false) {
+async function checkAppUpdatesNow(manual = false) {
   if (!autoUpdaterRef) {
     if (manual) try { mainWindow?.webContents?.send('toast', { text: 'Auto-update runs in installed builds', color: 'accent' }); } catch {}
-    return;
+    return { ok: true, status: 'dev', version: app.getVersion() };
   }
-  autoUpdaterRef.checkForUpdates().then(res => {
-    if (manual && (!res || !res.updateInfo || res.updateInfo.version === app.getVersion())) {
-      try { mainWindow?.webContents?.send('toast', { text: `Up to date (v${app.getVersion()}) ✓`, color: 'green' }); } catch {}
+  try {
+    const res = await autoUpdaterRef.checkForUpdates();
+    const latest = res?.updateInfo?.version || app.getVersion();
+    if (!res || !res.updateInfo || latest === app.getVersion()) {
+      if (manual) try { mainWindow?.webContents?.send('toast', { text: `Up to date (v${app.getVersion()}) ✓`, color: 'green' }); } catch {}
+      return { ok: true, status: 'up-to-date', version: app.getVersion(), latestVersion: latest };
     }
-  }).catch(() => {});
+    return { ok: true, status: 'available', version: app.getVersion(), latestVersion: latest };
+  } catch (e) {
+    return { ok: false, status: 'error', version: app.getVersion(), error: String(e?.message || e) };
+  }
 }
 
 app.whenReady().then(() => {
@@ -517,6 +523,12 @@ function getConfiguredKeys(settings) {
 }
 
 ipcMain.handle('get-settings', () => loadSettings());
+ipcMain.handle('get-app-info', () => ({
+  version: app.getVersion(),
+  platform: process.platform,
+  packaged: app.isPackaged,
+}));
+ipcMain.handle('check-updates-now', async () => await checkAppUpdatesNow(true));
 ipcMain.handle('save-settings', (_e, s) => {
   const merged = { ...loadSettings(), ...(s || {}) };
   saveSettings(merged);

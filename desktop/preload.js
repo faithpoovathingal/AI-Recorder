@@ -44,6 +44,8 @@ contextBridge.exposeInMainWorld('air', {
   saveSegments: (p, segments) => ipcRenderer.invoke('save-segments', p, segments),
   getSettings: () => ipcRenderer.invoke('get-settings'),
   saveSettings: (s) => ipcRenderer.invoke('save-settings', s),
+  getAppInfo: () => ipcRenderer.invoke('get-app-info'),
+  checkUpdatesNow: () => ipcRenderer.invoke('check-updates-now'),
 
   // events
   onInboxUpdated: (cb) => ipcRenderer.on('inbox-updated', cb),
