@@ -1,8 +1,5 @@
 <div align="center">
-  <img src="desktop/build/icon.png" alt="AI Recorder" width="96" />
-  <h1>AI Recorder</h1>
-  <p><strong>Smart Interview Recorder, Malayalam Transcriber &amp; Book Studio</strong></p>
-  <p>Android App · Windows PC Companion · macOS Companion</p>
+  <img src="docs/assets/banner.png" alt="AI Recorder - Record. Transcribe. Publish." width="100%" />
 </div>
 
 <br/>
@@ -12,7 +9,7 @@
 
 <br/>
 
-**AI Recorder** is a complete recording, transcription, and book-editing suite built for **Android**, **Windows**, and **macOS**. Record interviews on your phone, transcribe long Malayalam & English audio with automatic multi-key Gemini failover, edit with a phonetic Manglish keyboard or voice typing, sync seamlessly across devices, and typeset print-ready books in 3D Book View.
+**AI Recorder** is a complete cross-platform interview recording, Malayalam &amp; English AI transcription, and **3D Book Studio** suite built for **Android**, **Windows**, and **macOS**. Record interviews on your phone, transcribe long audio automatically with multi-key Gemini failover, edit with a phonetic Manglish keyboard or voice typing, sync recordings and transcripts across devices, and typeset print-ready books in 3D Book View.
 
 ![Android](https://img.shields.io/badge/Android-minSdk%2026-3DDC84?logo=android&logoColor=white)
 ![Windows](https://img.shields.io/badge/Windows-Setup%20.exe-0078D6?logo=windows&logoColor=white)
@@ -22,52 +19,69 @@
 
 ---
 
-## Demo
+## Live Demos
+
+| Android App (Preview, Editor &amp; YouTube History) | Desktop Companion (Studio, Book View &amp; Designer) |
+| :---: | :---: |
+| <img src="docs/assets/android-demo.gif" alt="Android Demo" width="230" /> | <img src="docs/assets/desktop-demo.gif" alt="Desktop Demo" width="560" /> |
+
+---
+
+## Mobile Experience (`android/`)
 
 <div align="center">
-  <img src="docs/assets/android-demo.gif" alt="AI Recorder Android Demo" width="280" />
+  <img src="docs/assets/phones-showcase.png" alt="AI Recorder Android 3D Floating Showcase" width="100%" />
 </div>
 
----
+<br/>
 
-## Features
-
-### Android App (`android/`)
-- **Interview Recorder** — High-clarity audio recording with auto-pause on incoming calls and instant library storage.
-- **Multi-Key Gemini Transcription** — Add multiple Gemini API keys in Settings; automatically fails over when a key hits quota limits.
-- **Preview & Editor Modes** — Switch between **Preview Mode** (audio player with speed control, timestamped segments, real-time audio-synced highlighting, tap-to-seek) and **Editor Mode** (maximized distraction-free editor).
-- **Manglish Keyboard & Voice Typing** — Phonetic Manglish-to-Malayalam suggestion bar (enabled by default) plus live Malayalam microphone dictation at the cursor.
-- **AI Rewrite & Merge** — Select any sentence or paragraph to rewrite into flowing first-person book narrative with 1-tap Undo, or merge multiple transcripts into one chapter.
-- **YouTube Transcriber & History** — Extract and transcribe YouTube audio; keeps audio and transcripts permanently for PDF, DOCX, or Plain Text export anytime.
+- **Interview Recorder** — High-clarity recording with auto-pause on incoming calls, distance/room mode, and instant library storage.
+- **Multi-Key Gemini Transcription** — Add multiple Gemini API keys in Settings; automatically rotates and fails over when a key reaches quota limits.
+- **Preview &amp; Editor Modes** — Switch seamlessly between **Preview Mode** (audio player with speed control, segments, real-time audio-synced highlighting, tap-to-seek) and **Editor Mode** (maximized distraction-free editor).
+- **Manglish Keyboard &amp; Voice Typing** — Phonetic Manglish-to-Malayalam suggestion bar (enabled by default) plus live Malayalam microphone dictation at the cursor.
+- **AI Rewrite &amp; Document Merge** — Select any sentence or paragraph to rewrite into flowing first-person book narrative with an animated gradient shimmer and 1-tap Undo, or merge multiple transcripts into one chapter.
+- **YouTube Transcriber &amp; History** — Extract and transcribe YouTube links; keeps audio and transcripts permanently for PDF, DOCX, or Plain Text sharing anytime.
 - **Share-to-Import** — Share audio directly from your phone's Files app or default voice recorder into **Import to AI Recorder** to transcribe or split.
 - **Audio Toolkit** — On-device vocal/instrumental separation (ONNX / DTTNet), audio splitting, and range trimming.
-- **Automatic Updates** — Checks GitHub Releases and downloads new APKs in-app.
 
-### Desktop Companion (`desktop/` — Windows & macOS)
-- **Studio Transcript Editor** — Full-text and timestamped segment editing with audio waveform sync, Manglish typing, voice dictation, and AI Rewrite.
-- **3D Book View & Designer Mode** — Interactive two-page spread preview, custom page sizes (Demy 1/8, A5, etc.), margins, inline editing, image placement with text wrap, smart snap guides, and ML-TT / print-ready PDF & DOCX export.
-- **Malayalam Book OCR** — Scan book pages and append directly into your manuscript.
-- **Bidirectional Cloud Sync** — Automatically syncs recordings and transcripts between phone, Windows PC, and Mac via your own sync server.
-- **Silent Auto-Updates** — Built-in `electron-updater` checks GitHub Releases and updates seamlessly while preserving your local settings.
+### Mobile Feature Screens
 
----
-
-## Screens
-
-| Home | Record Interview | Transcript Preview |
+| Home &amp; Cloud Recents | Interview Recorder | Preview (Audio Sync) |
 | :---: | :---: | :---: |
-| <img src="docs/assets/screenshots/android-home.png" width="230" /> | <img src="docs/assets/screenshots/android-record.png" width="230" /> | <img src="docs/assets/screenshots/android-preview.png" width="230" /> |
-| **Transcript Editor (Manglish & AI Rewrite)** | **YouTube Transcriber & History** | **Settings (Multi-Key & Cloud Sync)** |
-| <img src="docs/assets/screenshots/android-editor.png" width="230" /> | <img src="docs/assets/screenshots/android-youtube.png" width="230" /> | <img src="docs/assets/screenshots/android-settings.png" width="230" /> |
+| <img src="docs/assets/screenshots/phone-home.png" width="220" /> | <img src="docs/assets/screenshots/phone-record.png" width="220" /> | <img src="docs/assets/screenshots/phone-preview.png" width="220" /> |
+| **Editor (Manglish &amp; AI Rewrite)** | **YouTube Transcriber &amp; History** | **Settings (Multi-Key &amp; Sync)** |
+| <img src="docs/assets/screenshots/phone-editor.png" width="220" /> | <img src="docs/assets/screenshots/phone-youtube.png" width="220" /> | <img src="docs/assets/screenshots/phone-settings.png" width="220" /> |
 
 ---
 
-## Privacy & Bring-Your-Own Keys
+## Desktop Companion (`desktop/` — macOS &amp; Windows)
+
+<div align="center">
+  <img src="docs/assets/macbook-showcase.png" alt="AI Recorder Companion on macOS MacBook Pro" width="100%" />
+</div>
+
+<br/>
+
+<div align="center">
+  <img src="docs/assets/windows-showcase.png" alt="AI Recorder Companion on Windows PC - Designer Mode and Audio Sync" width="100%" />
+</div>
+
+<br/>
+
+- **Studio Transcript Editor** — Full-text and timestamped segment editing with audio playback sync, Manglish typing, voice dictation, Find &amp; Replace, and AI Book Narrative Rewrite.
+- **3D Book View &amp; Designer Mode** — Interactive two-page spread preview, book sizes (Demy 1/8, A5, Royal), custom margins &amp; spacing, inline page editing, image placement with text wrap, smart snap guides, and ML-TT / print-ready PDF &amp; DOCX export.
+- **Malayalam Book OCR** — Scan printed book pages and append directly into your manuscript.
+- **Bidirectional Cloud Sync** — Automatically syncs recordings and transcripts across Android, Windows PC, and macOS via your own sync server.
+- **Silent Auto-Updates** — Built-in `electron-updater` checks GitHub Releases and updates silently while preserving all local settings and API keys.
+
+---
+
+## Privacy &amp; Bring-Your-Own Keys
 
 - **Zero hardcoded secrets**: No Gemini API keys, server URLs, or personal tokens are stored in this repository.
-- **Local per-device configuration**:
-  - **Android**: Configure Gemini API keys and Cloud Sync Server in **Settings → AI Transcription** (stored locally in Jetpack DataStore).
-  - **Desktop**: Configure keys and sync settings in the **Settings** modal (stored locally in `Documents/AI Recorder/.settings.json` and preserved across updates).
+- **Per-device local configuration**:
+  - **Android**: Configure Gemini API keys and Cloud Sync Server in **Settings → AI Transcription** (persisted in Jetpack DataStore across updates).
+  - **Desktop**: Configure keys and sync settings in **Settings** (persisted in `Documents/AI Recorder/.settings.json` across updates).
 
 ---
 
@@ -80,6 +94,7 @@
 ![Node.js](https://img.shields.io/badge/Node.js-339933?style=for-the-badge&logo=nodedotjs&logoColor=white)
 ![ONNX Runtime](https://img.shields.io/badge/ONNX%20Runtime-005CED?style=for-the-badge&logo=onnx&logoColor=white)
 ![Media3 ExoPlayer](https://img.shields.io/static/v1?style=for-the-badge&message=Media3+ExoPlayer&color=3DDC84&logo=android&logoColor=white&label=)
+![LAME](https://img.shields.io/static/v1?style=for-the-badge&message=LAME+MP3&color=000000&label=)
 ![yt-dlp](https://img.shields.io/badge/yt--dlp-FF0000?style=for-the-badge&logo=youtube&logoColor=white)
 
 ---
@@ -105,7 +120,7 @@ npm run dist:mac   # Build macOS universal .dmg / .pkg / .zip
 
 ---
 
-## Releases & Auto-Updates
+## Releases &amp; Auto-Updates
 
 Download the latest **Android APK**, **Windows `.exe`**, and **macOS `.dmg` / `.pkg`** from the [**Releases**](https://github.com/faithpoovathingal/AI-Recorder/releases) page.
 
