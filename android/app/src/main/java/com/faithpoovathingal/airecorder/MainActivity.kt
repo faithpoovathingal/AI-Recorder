@@ -34,6 +34,7 @@ import java.io.File
 import java.io.FileOutputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 class MainActivity : ComponentActivity() {
@@ -93,9 +94,14 @@ class MainActivity : ComponentActivity() {
     private fun handleIntent(intent: Intent?) {
         val uri = extractAudioUri(intent) ?: return
         lifecycleScope.launch {
-            val cached = cacheSharedAudio(applicationContext, uri)
-            if (cached != null) {
-                incomingAudio.value = cached
+            val imported = cacheSharedAudio(applicationContext, uri)
+            if (imported != null) {
+                android.widget.Toast.makeText(
+                    applicationContext,
+                    "Imported \"${imported.first}\" to AI Recorder ✓",
+                    android.widget.Toast.LENGTH_SHORT,
+                ).show()
+                incomingAudio.value = imported
             } else {
                 val title = resolveTitle(applicationContext, uri)
                 incomingAudio.value = Pair(title, uri.toString())
@@ -161,9 +167,17 @@ class MainActivity : ComponentActivity() {
                 }
 
                 val cleanName = fileName.replace(Regex("""[\\/:*?"<>|]"""), "_").ifBlank { "audio.mp3" }
-                val targetDir = File(context.cacheDir, "shared").apply {
-                    mkdirs()
-                    listFiles()?.forEach { it.delete() }
+                val recordingsDir = File(
+                    android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOCUMENTS),
+                    com.faithpoovathingal.airecorder.data.audio.AIRecorderStorage.recordings,
+                )
+                val targetDir = if (runCatching { recordingsDir.mkdirs(); recordingsDir.canWrite() }.getOrDefault(false)) {
+                    recordingsDir
+                } else {
+                    File(context.cacheDir, "shared").apply {
+                        mkdirs()
+                        listFiles()?.forEach { it.delete() }
+                    }
                 }
                 val targetFile = File(targetDir, cleanName)
 
@@ -181,6 +195,20 @@ class MainActivity : ComponentActivity() {
 
                 if (targetFile.exists() && targetFile.length() > 0) {
                     val title = cleanName.substringBeforeLast('.').ifBlank { cleanName }
+                    val ext = targetFile.extension.lowercase().ifBlank { "mp3" }
+                    // Auto-sync imported audio to Oracle Cloud if enabled
+                    runCatching {
+                        val store = SettingsStore(context)
+                        if (store.cloudSyncEnabled.first()) {
+                            com.faithpoovathingal.airecorder.data.cloudsync.CloudSyncManager.upload(
+                                context = context,
+                                file = targetFile,
+                                title = title,
+                                kind = ext,
+                                origin = "phone",
+                            )
+                        }
+                    }
                     Pair(title, targetFile.absolutePath)
                 } else {
                     null
