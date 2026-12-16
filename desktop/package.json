@@ -1,6 +1,6 @@
 {
   "name": "ai-recorder-companion",
-  "version": "1.1.5",
+  "version": "1.1.6",
   "description": "Proofread and edit Malayalam transcripts synced from the AI Recorder phone app",
   "main": "main.js",
   "author": "Faith Poovathingal",

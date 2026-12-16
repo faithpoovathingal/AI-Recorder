@@ -14,7 +14,7 @@
 ![Android](https://img.shields.io/badge/Android-minSdk%2026-3DDC84?logo=android&logoColor=white)
 ![Windows](https://img.shields.io/badge/Windows-Setup%20.exe-0078D6?logo=windows&logoColor=white)
 ![macOS](https://img.shields.io/badge/macOS-Universal%20.dmg%20%2F%20.pkg-000000?logo=apple&logoColor=white)
-![Version](https://img.shields.io/badge/version-1.1.5-8B5CF6)
+![Version](https://img.shields.io/badge/version-1.1.6-8B5CF6)
 ![BYO Keys](https://img.shields.io/badge/API%20Keys-User%20Configured-34D399)
 
 ---
