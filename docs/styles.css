@@ -230,13 +230,17 @@ a { color: inherit; text-decoration: none; }
 
 /* Hero */
 .hero {
-  padding: 72px 0 64px;
+  padding: 54px 0 84px;
+  overflow: hidden;
+}
+.hero .container {
+  width: min(1340px, calc(100% - 40px));
 }
 .hero-grid {
   display: grid;
-  grid-template-columns: 1.05fr 1fr;
+  grid-template-columns: 0.78fr 1.22fr;
   align-items: center;
-  gap: 44px;
+  gap: 36px;
 }
 .eyebrow {
   display: inline-flex;
@@ -260,8 +264,8 @@ a { color: inherit; text-decoration: none; }
 }
 .hero h1 {
   margin: 0 0 16px;
-  font-size: clamp(2.4rem, 5vw, 4rem);
-  line-height: 1.06;
+  font-size: clamp(2.5rem, 4.8vw, 4.15rem);
+  line-height: 1.05;
   letter-spacing: -0.04em;
   font-weight: 800;
 }
@@ -274,9 +278,9 @@ a { color: inherit; text-decoration: none; }
 .accent-text { color: var(--accent); }
 .hero-subtitle {
   margin: 0 0 28px;
-  font-size: 1.08rem;
+  font-size: 1.06rem;
   color: var(--text-muted);
-  max-width: 560px;
+  max-width: 480px;
 }
 .hero-ctas {
   display: flex;
@@ -302,30 +306,203 @@ a { color: inherit; text-decoration: none; }
 }
 .trust-chip svg { color: var(--accent); flex-shrink: 0; }
 
-.hero-card {
-  border-radius: 22px;
-  overflow: hidden;
-  border: 1px solid var(--outline-strong);
-  background: var(--surface);
-  box-shadow: var(--shadow);
-}
-.hero-banner { width: 100%; height: auto; }
-.hero-subnote {
-  margin-top: 12px;
+/* Frameless 3D Floating Device Stage */
+.hero-visual {
+  position: relative;
   display: flex;
   align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-  font-size: 0.84rem;
-  color: var(--text-muted);
+  justify-content: center;
 }
-.soon-badge {
-  font-size: 0.72rem;
-  font-weight: 600;
-  padding: 2px 9px;
+.device-stage {
+  position: relative;
+  width: 100%;
+  max-width: 780px;
+  min-height: 455px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  perspective: 1600px;
+  padding: 20px 10px 26px;
+}
+.stage-glow {
+  position: absolute;
+  width: 82%;
+  height: 76%;
+  top: 12%;
+  left: 10%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 48% 50%, color-mix(in srgb, var(--accent) 34%, transparent) 0%, color-mix(in srgb, var(--accent-deep) 18%, transparent) 42%, transparent 72%);
+  filter: blur(48px);
+  pointer-events: none;
+  z-index: 0;
+  transition: background 0.35s ease;
+}
+[data-theme="light"] .stage-glow {
+  background: radial-gradient(circle at 48% 50%, color-mix(in srgb, var(--accent) 22%, transparent) 0%, transparent 68%);
+}
+
+/* MacBook Pro Mockup */
+.mock-macbook {
+  position: relative;
+  z-index: 2;
+  width: 86%;
+  margin-left: 7%;
+  transform: rotateY(-10deg) rotateX(3deg) translateY(-6px);
+  transform-style: preserve-3d;
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+  filter: drop-shadow(0 38px 65px rgba(0, 0, 0, 0.62));
+}
+[data-theme="light"] .mock-macbook {
+  filter: drop-shadow(0 32px 54px rgba(24, 20, 48, 0.28));
+}
+.device-stage:hover .mock-macbook {
+  transform: rotateY(-5deg) rotateX(1.5deg) translateY(-10px);
+}
+.mac-lid {
+  position: relative;
+  background: #0b0b0f;
+  border-radius: 16px 16px 4px 4px;
+  padding: 10px 10px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 0 0 1px rgba(0, 0, 0, 0.7);
+  overflow: hidden;
+}
+.mac-notch {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 14%;
+  height: 11px;
+  background: #0b0b0f;
+  border-radius: 0 0 6px 6px;
+  z-index: 3;
+}
+.mac-lid img {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  object-position: top left;
+  border-radius: 7px 7px 3px 3px;
+  background: #0f0e13;
+}
+.mac-base {
+  position: relative;
+  height: 15px;
+  width: 110%;
+  margin-left: -5%;
+  background: linear-gradient(180deg, #3c3c46 0%, #24242b 45%, #16161b 100%);
+  border-radius: 2px 2px 14px 14px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 8px 20px rgba(0, 0, 0, 0.45);
+}
+.mac-thumb {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 15%;
+  height: 5px;
+  border-radius: 0 0 5px 5px;
+  background: #17171c;
+}
+
+/* Floating Titanium Phone Mockups */
+.mock-phone {
+  position: absolute;
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.phone-frame {
+  position: relative;
+  background: #0c0c10;
+  border-radius: 28px;
+  padding: 6px;
+  border: 1.5px solid rgba(255, 255, 255, 0.22);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.08),
+    0 32px 60px rgba(0, 0, 0, 0.68);
+  overflow: hidden;
+}
+[data-theme="light"] .phone-frame {
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.14),
+    0 26px 48px rgba(20, 18, 42, 0.32);
+}
+.phone-island {
+  position: absolute;
+  top: 11px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 28%;
+  height: 9px;
   border-radius: 999px;
-  background: var(--accent-soft);
-  color: var(--accent);
+  background: #070709;
+  z-index: 3;
+}
+.phone-frame img {
+  width: 100%;
+  aspect-ratio: 9 / 19.5;
+  object-fit: cover;
+  object-position: top;
+  border-radius: 22px;
+  background: #0d0c12;
+}
+
+.mock-phone-front {
+  z-index: 4;
+  width: 24.5%;
+  left: 0%;
+  bottom: 0%;
+  transform: rotate(-6deg) translateY(0);
+  animation: hero-float-front 6.5s ease-in-out infinite;
+}
+.mock-phone-back {
+  z-index: 1;
+  width: 21%;
+  right: -1%;
+  top: 6%;
+  transform: rotate(7deg) translateY(0);
+  opacity: 0.94;
+  animation: hero-float-back 7.5s ease-in-out infinite;
+}
+.device-stage:hover .mock-phone-front {
+  animation-play-state: paused;
+  transform: rotate(-3deg) translateY(-10px) scale(1.03);
+}
+.device-stage:hover .mock-phone-back {
+  animation-play-state: paused;
+  transform: rotate(9deg) translate(8px, -8px);
+}
+
+@keyframes hero-float-front {
+  0%, 100% { transform: rotate(-6deg) translateY(0); }
+  50%      { transform: rotate(-5deg) translateY(-10px); }
+}
+@keyframes hero-float-back {
+  0%, 100% { transform: rotate(7deg) translateY(0); }
+  50%      { transform: rotate(8deg) translateY(9px); }
+}
+
+@media (max-width: 1024px) {
+  .hero-grid { grid-template-columns: 1fr; text-align: center; }
+  .hero-subtitle { margin-inline: auto; }
+  .hero-ctas, .trust-row { justify-content: center; }
+  .device-stage { min-height: 390px; max-width: 680px; margin-inline: auto; }
+}
+@media (max-width: 640px) {
+  .hero { padding: 36px 0 54px; }
+  .device-stage { min-height: 255px; padding: 10px 4px 18px; }
+  .mock-macbook { width: 88%; margin-left: 4%; transform: rotateY(-6deg) rotateX(2deg); }
+  .mock-phone-front { width: 27%; left: -1%; bottom: -2%; }
+  .mock-phone-back { width: 23%; right: -2%; top: 2%; }
+  .phone-frame { border-radius: 18px; padding: 4px; }
+  .phone-frame img { border-radius: 14px; }
+  .phone-island { top: 7px; height: 5px; }
+  .mac-lid { border-radius: 10px 10px 3px 3px; padding: 5px 5px 7px; }
+  .mac-base { height: 9px; border-radius: 2px 2px 8px 8px; }
 }
 
 /* Sections */
