@@ -65,6 +65,11 @@
     book: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>',
     clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>',
     globe: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>',
+    copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
+    undo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5v0a5.5 5.5 0 0 1-5.5 5.5H11"/></svg>',
+    rotateCcw: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>',
+    plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>',
+    trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>',
     more: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>',
     sparkle: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg>',
     download: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>',
@@ -200,7 +205,7 @@
     const btnImport = document.getElementById('btn-import');
     if (btnImport) btnImport.title = `Import audio, PDF, TXT, or book photo(s) with ${lang.name} OCR`;
   }
-  if (langBadge) langBadge.addEventListener('click', openSettingsModal);
+  if (langBadge) langBadge.addEventListener('click', openSettings);
   updateLangBadge();
 
   // Theme & Accent (identical to Desktop Companion)
@@ -474,6 +479,10 @@
     }
 
     const lang = getLang();
+    if (doc.originalContent == null && doc.content) {
+      doc.originalContent = doc.content;
+      saveJson(LS.docs, state.docs);
+    }
     const kbBtnHtml = lang.itc
       ? `<button class="btn small ${state.manglishOn ? 'active' : ''}" id="btn-manglish">${ICON.pen} ${esc(lang.kbLabel)}: ${state.manglishOn ? 'ON' : 'OFF'}</button>`
       : '';
@@ -487,10 +496,15 @@
         <div class="more-wrap">
           <button class="btn small" id="btn-more">${ICON.more} More</button>
           <div class="more-menu" id="more-menu" ${state.moreOpen ? '' : 'hidden'}>
-            <button id="m-copy">Copy Full Text</button>
-            ${state.undoText !== null ? '<button id="m-undo">Undo AI Rewrite</button>' : ''}
-            <button id="m-new">New Blank Transcript</button>
-            <button id="m-delete" class="danger-item">Delete Transcript</button>
+            <div class="more-label">Document</div>
+            <button id="m-copy"><span class="mi-ic">${ICON.copy}</span><span>Copy Full Text</span></button>
+            <button id="m-new"><span class="mi-ic">${ICON.plus}</span><span>New Blank Transcript</span></button>
+            <div class="more-sep"></div>
+            <div class="more-label">History</div>
+            ${state.undoText !== null ? `<button id="m-undo"><span class="mi-ic">${ICON.undo}</span><span>Undo AI Rewrite</span></button>` : ''}
+            <button id="m-revert-original"><span class="mi-ic">${ICON.rotateCcw}</span><span>Revert to Original</span></button>
+            <div class="more-sep"></div>
+            <button id="m-delete" class="danger-item"><span class="mi-ic">${ICON.trash}</span><span>Delete Transcript</span></button>
           </div>
         </div>
         <button class="btn small ai-glow" id="btn-rewrite">${ICON.sparkle} AI Rewrite</button>
@@ -571,6 +585,19 @@
       state.undoText = null;
       saveDocLater(doc);
       renderTranscriptPane();
+    });
+    document.getElementById('m-revert-original')?.addEventListener('click', () => {
+      state.moreOpen = false;
+      document.getElementById('more-menu').hidden = true;
+      const orig = doc.originalContent;
+      if (orig == null) return toast('No original transcription saved yet');
+      if (orig === doc.content) return toast('Already showing the original transcription');
+      if (!confirm('Revert to the original first transcription?\nAll changes will be replaced.')) return;
+      state.undoText = doc.content;
+      doc.content = orig;
+      saveDocLater(doc);
+      renderTranscriptPane();
+      toast('Reverted to original transcription ✓', 'green');
     });
     document.getElementById('m-new').addEventListener('click', () => {
       state.moreOpen = false;
@@ -860,29 +887,113 @@
     throw lastErr || new Error('Gemini request failed');
   }
 
+  function splitRewriteChunks(text, maxChars = 3200) {
+    const clean = String(text || '').trim();
+    if (clean.length <= maxChars) return [clean];
+    const paras = clean.split(/\n{2,}/);
+    const chunks = [];
+    let cur = '';
+    for (const raw of paras) {
+      const p = raw.trim();
+      if (!p) continue;
+      if ((cur ? cur.length + 2 : 0) + p.length <= maxChars) {
+        cur = cur ? `${cur}\n\n${p}` : p;
+        continue;
+      }
+      if (cur) { chunks.push(cur); cur = ''; }
+      if (p.length <= maxChars) cur = p;
+      else {
+        for (let i = 0; i < p.length; i += maxChars) chunks.push(p.slice(i, i + maxChars));
+      }
+    }
+    if (cur) chunks.push(cur);
+    return chunks.length ? chunks : [clean];
+  }
+
+  function confirmFullRewriteWeb() {
+    const isMac = /Mac/i.test(navigator.platform);
+    const undoShortcut = isMac ? '⌘ + Z' : 'Ctrl + Z';
+    return new Promise((resolve) => {
+      modalLayer.innerHTML = `
+        <div class="modal-backdrop" id="bd-rw-warn">
+          <div class="modal" style="max-width:460px;">
+            <div class="modal-head"><h3>Rewrite entire transcript?</h3><button class="btn small" id="rw-x">Close</button></div>
+            <div class="modal-body" style="display:flex;flex-direction:column;gap:12px;">
+              <p style="margin:0;font-size:14px;line-height:1.55;">No text is selected, so the <strong>entire transcription</strong> will be rewritten into smooth book narrative. Every detail, name, date, and remark will be preserved without omitting anything.</p>
+              <p style="margin:0;font-size:13px;color:var(--text-secondary);">You can reverse this anytime with <strong>${undoShortcut}</strong> (Undo) or <strong>More → Undo AI Rewrite</strong>.</p>
+              <div style="padding:10px 12px;border-radius:10px;background:var(--accent-soft);border:1px solid var(--accent-container);font-size:12.5px;color:var(--text-secondary);">
+                <strong style="color:var(--accent);">Hint:</strong> You can select a specific part of the conversation to rewrite only that section.
+              </div>
+            </div>
+            <div class="modal-foot">
+              <button class="btn" id="rw-cancel">Cancel</button>
+              <button class="btn primary" id="rw-go">Rewrite Entire Transcript</button>
+            </div>
+          </div>
+        </div>
+      `;
+      const finish = (ok) => { modalLayer.innerHTML = ''; resolve(ok); };
+      document.getElementById('rw-x').addEventListener('click', () => finish(false));
+      document.getElementById('rw-cancel').addEventListener('click', () => finish(false));
+      document.getElementById('rw-go').addEventListener('click', () => finish(true));
+      document.getElementById('bd-rw-warn').addEventListener('click', (e) => { if (e.target.id === 'bd-rw-warn') finish(false); });
+    });
+  }
+
   async function runAiRewrite() {
     const ta = document.getElementById('editor-ta');
     const doc = state.docs[state.activeKey];
     if (!ta || !doc) return;
-    const s = Math.min(ta.selectionStart, ta.selectionEnd);
-    const e = Math.max(ta.selectionStart, ta.selectionEnd);
-    const selected = ta.value.slice(s, e).trim();
-    if (!selected) return toast('Please select a sentence or paragraph first for AI Rewrite.', 'red');
+    let s = Math.min(ta.selectionStart, ta.selectionEnd);
+    let e = Math.max(ta.selectionStart, ta.selectionEnd);
+    let selected = ta.value.slice(s, e).trim();
+    let isFullDoc = false;
+    if (!selected) {
+      if (!ta.value.trim()) return toast('This transcript is empty.', 'red');
+      const ok = await confirmFullRewriteWeb();
+      if (!ok) return;
+      isFullDoc = true;
+      s = 0;
+      e = ta.value.length;
+      selected = ta.value.trim();
+    }
     const overlay = document.getElementById('rewrite-overlay');
     overlay.hidden = false;
     try {
       const lang = getLang();
-      const before = ta.value.slice(Math.max(0, s - 450), s);
-      const after = ta.value.slice(e, e + 250);
-      const prompt = `Rewrite ONLY <<<SELECTED>>> into seamless first-person ${lang.name} book prose.\n- Remove Q&A framing and speaker labels.\n- Preserve every fact, name, place, date, and detail.\n- ${lang.scriptRule}\n- Return ONLY the rewritten ${lang.name} text.\n\nBEFORE: ${before || '(start)'}\n<<<SELECTED>>>\n${selected}\n<<<END>>>\nAFTER: ${after || '(end)'}`;
-      const rewritten = await callGemini([{ text: prompt }], Math.min(4096, Math.max(512, selected.length * 2)));
+      let rewritten = '';
+      if (!isFullDoc) {
+        const before = ta.value.slice(Math.max(0, s - 450), s);
+        const after = ta.value.slice(e, e + 250);
+        const prompt = `Rewrite ONLY <<<SELECTED>>> into seamless first-person ${lang.name} book prose.\n- Remove Q&A framing and speaker labels.\n- Preserve every fact, name, place, date, and detail without omitting anything.\n- ${lang.scriptRule}\n- Return ONLY the rewritten ${lang.name} text.\n\nBEFORE: ${before || '(start)'}\n<<<SELECTED>>>\n${selected}\n<<<END>>>\nAFTER: ${after || '(end)'}`;
+        rewritten = await callGemini([{ text: prompt }], Math.min(8192, Math.max(512, selected.length * 3)));
+      } else {
+        const chunks = splitRewriteChunks(selected, 3200);
+        const parts = [];
+        for (let i = 0; i < chunks.length; i++) {
+          const chunk = chunks[i];
+          const before = i === 0 ? '' : String(parts[i - 1] || chunks[i - 1]).slice(-450);
+          const after = i === chunks.length - 1 ? '' : String(chunks[i + 1]).slice(0, 250);
+          const prompt = `Rewrite ONLY <<<SELECTED>>> into seamless first-person ${lang.name} book prose.\n- CRITICAL — ZERO OMISSION: Preserve 100% of every fact, detail, event, anecdote, name, relationship, place, date, number, quote, and even minor/passing remarks. Do NOT summarize, condense, shorten, skip, or drop ANY information.\n- Remove filler sounds, stutters, speaker labels (**${lang.speaker} 1:**, etc.), and Q&A framing while keeping the full richness and content intact.\n- Match tone and continuity with BEFORE and AFTER without repeating them.\n- ${lang.scriptRule}\n- Return ONLY the rewritten ${lang.name} text.\n\nBEFORE: ${before || '(start)'}\n<<<SELECTED>>>\n${chunk}\n<<<END>>>\nAFTER: ${after || '(end)'}`;
+          const out = await callGemini([{ text: prompt }], Math.min(8192, Math.max(1024, chunk.length * 3)));
+          if (!out || !out.trim()) throw new Error(`Empty response for part ${i + 1} of ${chunks.length}`);
+          parts.push(out.trim());
+        }
+        rewritten = parts.join('\n\n');
+      }
       state.undoText = ta.value;
-      ta.value = ta.value.slice(0, s) + rewritten + ta.value.slice(e);
+      ta.focus({ preventScroll: true });
+      ta.setSelectionRange(s, e);
+      let okExec = false;
+      try { okExec = document.execCommand('insertText', false, rewritten); } catch {}
+      if (!okExec) {
+        ta.value = ta.value.slice(0, s) + rewritten + ta.value.slice(e);
+      }
       ta.selectionStart = s;
-      ta.selectionEnd = s + rewritten.length;
+      ta.selectionEnd = isFullDoc ? s : s + rewritten.length;
       doc.content = ta.value;
       saveDocLater(doc);
-      toast('Rewritten (More → Undo AI Rewrite to revert)', 'green');
+      toast(isFullDoc ? 'Entire transcript rewritten (Ctrl+Z / Undo to revert)' : 'Rewritten (Ctrl+Z / More → Undo AI Rewrite to revert)', 'green');
     } catch (err) {
       toast(err.message || 'AI Rewrite failed', 'red');
     } finally {

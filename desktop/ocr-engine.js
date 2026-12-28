@@ -184,30 +184,54 @@ ${text}`;
   );
 }
 
-async function rewriteSelectionForBook({ selectedText, contextBefore = '', contextAfter = '', lang = null }, onProgress, keyOverrides) {
-  const ctxB = String(contextBefore || '').slice(-450);
-  const ctxA = String(contextAfter || '').slice(0, 250);
-  const langName = lang?.name || 'Malayalam';
-  const speaker = lang?.speaker || 'വ്യക്തി';
-  const scriptRule = lang?.scriptRule || '';
-  const prompt = `Rewrite ONLY <<<SELECTED>>> into seamless first-person ${langName} book prose.
-- Merge Q&A/interview lines into direct first-person narrative. Remove speaker labels (**${speaker} 1:**, etc.) and question framing.
-- Match tone, tense, and continuity with BEFORE and AFTER without repeating them. Fix spelling/fillers.
-- ${scriptRule}
-- Output ONLY the rewritten ${langName} text.
+function splitTextIntoRewriteChunks(text, maxChars = 3200) {
+  const clean = String(text || '').trim();
+  if (clean.length <= maxChars) return [clean];
+  const paras = clean.split(/\n{2,}/);
+  const chunks = [];
+  let cur = '';
+  for (const para of paras) {
+    const p = para.trim();
+    if (!p) continue;
+    if ((cur ? cur.length + 2 : 0) + p.length <= maxChars) {
+      cur = cur ? `${cur}\n\n${p}` : p;
+      continue;
+    }
+    if (cur) {
+      chunks.push(cur);
+      cur = '';
+    }
+    if (p.length <= maxChars) {
+      cur = p;
+    } else {
+      // Split unusually long single paragraph on sentence boundaries so nothing is ever cut off
+      const parts = p.split(/(?<=[.!?।])\s+/);
+      let piece = '';
+      for (const s of parts) {
+        if ((piece ? piece.length + 1 : 0) + s.length <= maxChars) {
+          piece = piece ? `${piece} ${s}` : s;
+        } else {
+          if (piece) chunks.push(piece);
+          if (s.length <= maxChars) {
+            piece = s;
+          } else {
+            for (let i = 0; i < s.length; i += maxChars) {
+              chunks.push(s.slice(i, i + maxChars));
+            }
+            piece = '';
+          }
+        }
+      }
+      if (piece) cur = piece;
+    }
+  }
+  if (cur) chunks.push(cur);
+  return chunks.length ? chunks : [clean];
+}
 
-BEFORE: ${ctxB || '(start)'}
-<<<SELECTED>>>
-${selectedText}
-<<<END>>>
-AFTER: ${ctxA || '(end)'}`;
-
-  onProgress?.('Rewriting selection into book narrative…');
-  const keys = getKeyPool(keyOverrides);
+async function callFastRewritePrompt(prompt, maxOut, keys) {
   const modelOrder = [...new Set([cachedFastTextModel, ...FAST_TEXT_MODELS].filter(Boolean))];
-  const maxOut = Math.min(4096, Math.max(512, selectedText.length * 2));
   let lastError = null;
-
   for (const apiKey of keys) {
     for (const model of modelOrder) {
       try {
@@ -233,6 +257,55 @@ AFTER: ${ctxA || '(end)'}`;
     }
   }
   throw lastError || new Error('AI Assist failed on all keys');
+}
+
+async function rewriteSelectionForBook({ selectedText, contextBefore = '', contextAfter = '', lang = null, fullDocument = false }, onProgress, keyOverrides) {
+  const langName = lang?.name || 'Malayalam';
+  const speaker = lang?.speaker || 'വ്യക്തി';
+  const scriptRule = lang?.scriptRule || '';
+  const keys = getKeyPool(keyOverrides);
+
+  const buildPrompt = (chunk, ctxB, ctxA, isFullChunk) => {
+    const strictRule = isFullChunk
+      ? `- CRITICAL — ZERO OMISSION: Preserve 100% of every fact, detail, event, anecdote, name, relationship, place, date, number, quote, and even minor/passing remarks. Do NOT summarize, condense, shorten, skip, or drop ANY information—even details that seem less important must stay in full.\n- Keep the complete length and richness of the source; only remove filler sounds, stutters, speaker labels (**${speaker} 1:**, etc.), and Q&A framing while converting smoothly into first-person narrative.`
+      : `- Merge Q&A/interview lines into direct first-person narrative. Remove speaker labels (**${speaker} 1:**, etc.) and question framing.\n- Preserve every fact, name, place, date, and detail without omitting anything.`;
+    return `Rewrite ONLY <<<SELECTED>>> into seamless first-person ${langName} book prose.
+${strictRule}
+- Match tone, tense, and continuity with BEFORE and AFTER without repeating them. Fix spelling/fillers.
+- ${scriptRule}
+- Output ONLY the rewritten ${langName} text.
+
+BEFORE: ${ctxB || '(start)'}
+<<<SELECTED>>>
+${chunk}
+<<<END>>>
+AFTER: ${ctxA || '(end)'}`;
+  };
+
+  if (!fullDocument) {
+    const ctxB = String(contextBefore || '').slice(-450);
+    const ctxA = String(contextAfter || '').slice(0, 250);
+    onProgress?.('Rewriting selection into book narrative…');
+    const maxOut = Math.min(8192, Math.max(512, selectedText.length * 3));
+    return await callFastRewritePrompt(buildPrompt(selectedText, ctxB, ctxA, false), maxOut, keys);
+  }
+
+  // Full-document mode: chunk on paragraph boundaries so NOTHING is ever truncated or dropped
+  const chunks = splitTextIntoRewriteChunks(selectedText, 3200);
+  const rewrittenParts = [];
+  for (let i = 0; i < chunks.length; i++) {
+    const chunk = chunks[i];
+    const ctxB = i === 0 ? '' : String(rewrittenParts[i - 1] || chunks[i - 1]).slice(-450);
+    const ctxA = i === chunks.length - 1 ? '' : String(chunks[i + 1]).slice(0, 250);
+    onProgress?.(`Rewriting full transcript (part ${i + 1} of ${chunks.length})…`);
+    const maxOut = Math.min(8192, Math.max(1024, chunk.length * 3));
+    const partOut = await callFastRewritePrompt(buildPrompt(chunk, ctxB, ctxA, true), maxOut, keys);
+    if (!partOut || !partOut.trim()) {
+      throw new Error(`Empty response while rewriting part ${i + 1} of ${chunks.length}`);
+    }
+    rewrittenParts.push(partOut.trim());
+  }
+  return rewrittenParts.join('\n\n');
 }
 
 module.exports = { ocrImages, ocrPdf, cleanTranscriptForBook, rewriteSelectionForBook };

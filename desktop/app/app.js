@@ -91,6 +91,10 @@ const ICON = {
   clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>',
   more: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>',
   globe: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>',
+  scan: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/></svg>',
+  history: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg>',
+  rotateCcw: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>',
+  undo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5v0a5.5 5.5 0 0 1-5.5 5.5H11"/></svg>',
   printer: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>',
 };
 
@@ -368,72 +372,115 @@ async function openSettingsModal() {
   const backdrop = document.createElement('div');
   backdrop.className = 'modal-backdrop';
   backdrop.innerHTML = `
-    <div class="modal-card">
-      <h2>Settings &amp; About</h2>
-      <div class="modal-field">
-        <label>Theme Accent Color</label>
-        <div class="accent-swatches" id="set-accents">
-          ${Object.entries(ACCENT_PALETTES).map(([k, p]) => `
-            <button type="button" class="accent-swatch ${selectedAccent === k ? 'active' : ''}" data-accent="${k}" title="${p.label}" style="background:${p.dark[0]};"></button>
-          `).join('')}
+    <div class="modal-card settings-modal">
+      <div class="settings-head">
+        <div>
+          <h2>Settings</h2>
+          <p class="settings-sub">Appearance, language, Gemini API keys, and cloud sync</p>
         </div>
-      </div>
-      <div class="modal-field">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;">
-          <label style="margin:0;">Gemini API Keys (one per line — auto-rotates on quota)</label>
-          <button class="btn small" id="set-toggle-keys" type="button" style="height:28px;padding:0 10px;font-size:11.5px;">Show</button>
-        </div>
-        <textarea id="set-api-keys" rows="3" placeholder="Paste one Gemini API key per line&#10;(Automatically switches to next key if one runs out of quota)" style="width:100%;box-sizing:border-box;padding:8px 11px;border-radius:8px;border:1px solid var(--outline);background:var(--surface);color:var(--text-primary);font-size:12.5px;font-family:monospace;resize:vertical;-webkit-text-security:disc;">${escapeHtml(existingKeys.join('\n'))}</textarea>
-        <div id="set-key-count" style="font-size:11.5px;color:var(--text-secondary);margin-top:4px;">${existingKeys.length} custom key(s) configured</div>
-      </div>
-      <div class="modal-field">
-        <label>Region &amp; Language</label>
-        <select id="set-language">
-          ${DESKTOP_LANGUAGES.map(l => `<option value="${l.code}" ${(state.settings.language || 'ml') === l.code ? 'selected' : ''}>${escapeHtml(l.name)} — ${escapeHtml(l.nativeName)} (${escapeHtml(l.region)}${l.kbLabel ? ' · ' + escapeHtml(l.kbLabel) : ''})</option>`).join('')}
-        </select>
-      </div>
-      <div class="modal-field">
-        <label>Default Playback Speed</label>
-        <select id="set-speed">
-          ${[0.75, 1, 1.25, 1.5, 2].map(v => `<option value="${v}" ${Number(state.settings.playbackSpeed || 1) === v ? 'selected' : ''}>${v}x</option>`).join('')}
-        </select>
-      </div>
-      <div class="modal-field">
-        <label>Cloud Sync Server URL (optional)</label>
-        <input type="text" id="set-sync-url" value="${escapeHtml(state.settings.syncServerUrl || '')}" placeholder="https://your-server/air-sync">
-      </div>
-      <div class="modal-field">
-        <label>Cloud Sync API Key (optional)</label>
-        <input type="password" id="set-sync-key" value="${escapeHtml(state.settings.syncApiKey || '')}" placeholder="Enter your sync API key">
+        <button type="button" class="settings-close" id="set-close-x" aria-label="Close">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
       </div>
 
-      <div class="modal-divider"></div>
-      <div class="about-box">
-        <div class="about-row">
-          <div>
-            <div style="font-weight:700;color:var(--text-primary);">AI Recorder Companion</div>
-            <div style="font-size:12px;">Version ${escapeHtml(appInfo.version || '1.1.5')} · Silent auto-updates enabled</div>
+      <div class="settings-body">
+        <div class="settings-section">
+          <div class="settings-sec-title">Appearance</div>
+          <div class="settings-inline-row">
+            <div>
+              <div class="settings-row-label">Theme Accent Color</div>
+              <div class="settings-row-hint" id="set-accent-name">${escapeHtml(ACCENT_PALETTES[selectedAccent]?.label || 'Purple')}</div>
+            </div>
+            <div class="accent-swatches" id="set-accents">
+              ${Object.entries(ACCENT_PALETTES).map(([k, p]) => `
+                <button type="button" class="accent-swatch ${selectedAccent === k ? 'active' : ''}" data-accent="${k}" title="${p.label}" style="background:${p.dark[0]};"></button>
+              `).join('')}
+            </div>
           </div>
-          <button class="btn small" id="set-check-update" type="button">${ICON.refresh} Check Updates</button>
         </div>
-        <div id="set-update-status" style="font-size:12px;color:var(--text-secondary);display:none;"></div>
-        <div class="about-links">
-          <button class="btn small" id="set-github" type="button">GitHub · Faith Poovathingal</button>
-          <button class="btn small coffee" id="set-coffee" type="button">☕ Buy Me a Coffee</button>
+
+        <div class="settings-section">
+          <div class="settings-sec-title">Language &amp; Playback</div>
+          <div class="settings-grid-2">
+            <div class="modal-field" style="margin:0;">
+              <label for="set-language">Region &amp; Language</label>
+              <select id="set-language">
+                ${DESKTOP_LANGUAGES.map(l => `<option value="${l.code}" ${(state.settings.language || 'ml') === l.code ? 'selected' : ''}>${escapeHtml(l.name)} — ${escapeHtml(l.nativeName)} (${escapeHtml(l.region)}${l.kbLabel ? ' · ' + escapeHtml(l.kbLabel) : ''})</option>`).join('')}
+              </select>
+            </div>
+            <div class="modal-field" style="margin:0;">
+              <label for="set-speed">Playback Speed</label>
+              <select id="set-speed">
+                ${[0.75, 1, 1.25, 1.5, 2].map(v => `<option value="${v}" ${Number(state.settings.playbackSpeed || 1) === v ? 'selected' : ''}>${v}x</option>`).join('')}
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="settings-section">
+          <div class="settings-sec-head">
+            <div class="settings-sec-title" style="margin:0;">Gemini API Keys</div>
+            <button class="btn small settings-mini-btn" id="set-toggle-keys" type="button">Show</button>
+          </div>
+          <div class="modal-field" style="margin:8px 0 0;">
+            <textarea id="set-api-keys" rows="3" placeholder="Paste one Gemini API key per line&#10;Auto-rotates to the next key if quota runs out" style="-webkit-text-security:disc;">${escapeHtml(existingKeys.join('\n'))}</textarea>
+            <div class="settings-row-hint" id="set-key-count" style="margin-top:6px;">${existingKeys.length} key(s) configured · one per line, auto-rotates on quota</div>
+          </div>
+        </div>
+
+        <div class="settings-section">
+          <div class="settings-sec-title">Cloud Sync <span class="settings-opt">Optional</span></div>
+          <div class="modal-field">
+            <label for="set-sync-url">Server URL</label>
+            <input type="text" id="set-sync-url" value="${escapeHtml(state.settings.syncServerUrl || '')}" placeholder="https://your-server/air-sync">
+          </div>
+          <div class="modal-field" style="margin:0;">
+            <label for="set-sync-key">Sync API Key</label>
+            <input type="password" id="set-sync-key" value="${escapeHtml(state.settings.syncApiKey || '')}" placeholder="Enter your sync API key">
+          </div>
+        </div>
+
+        <div class="settings-section about-section">
+          <div class="about-row">
+            <div>
+              <div class="about-title">AI Recorder Companion <span class="ver-pill">v${escapeHtml(appInfo.version || '1.1.7')}</span></div>
+              <div class="settings-row-hint">Silent auto-updates enabled</div>
+            </div>
+            <button class="btn small settings-mini-btn" id="set-check-update" type="button">${ICON.refresh} Check Updates</button>
+          </div>
+          <div id="set-update-status" class="update-status-note" style="display:none;"></div>
+          <div class="about-links">
+            <button class="btn small settings-mini-btn" id="set-github" type="button">
+              <svg viewBox="0 0 24 24" fill="currentColor" style="width:14px;height:14px;"><path d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.34-3.37-1.34-.45-1.15-1.11-1.46-1.11-1.46-.91-.62.07-.61.07-.61 1 .07 1.53 1.03 1.53 1.03.89 1.52 2.34 1.08 2.91.83.09-.65.35-1.08.63-1.33-2.22-.25-4.56-1.11-4.56-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.64 0 0 .84-.27 2.75 1.02a9.5 9.5 0 0 1 5 0c1.91-1.29 2.75-1.02 2.75-1.02.55 1.37.2 2.39.1 2.64.64.7 1.03 1.59 1.03 2.68 0 3.84-2.34 4.68-4.57 4.93.36.31.68.92.68 1.85v2.74c0 .27.18.58.69.48A10 10 0 0 0 12 2z"/></svg>
+              GitHub · Faith Poovathingal
+            </button>
+            <button class="btn small coffee settings-mini-btn" id="set-coffee" type="button">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px;"><path d="M17 8h1a4 4 0 0 1 0 8h-1M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><line x1="6" y1="2" x2="6" y2="4"/><line x1="10" y1="2" x2="10" y2="4"/><line x1="14" y1="2" x2="14" y2="4"/></svg>
+              Buy Me a Coffee
+            </button>
+          </div>
         </div>
       </div>
 
-      <div class="modal-actions">
+      <div class="settings-foot">
         <button class="btn" id="set-cancel">Cancel</button>
-        <button class="btn primary" id="set-save">Save</button>
+        <button class="btn primary" id="set-save">Save Changes</button>
       </div>
     </div>`;
   document.body.appendChild(backdrop);
+
+  const cancelClose = () => {
+    applyAccent(state.settings.accentColor || 'purple');
+    backdrop.remove();
+  };
+  backdrop.querySelector('#set-close-x').onclick = cancelClose;
 
   backdrop.querySelectorAll('.accent-swatch').forEach(sw => {
     sw.onclick = () => {
       selectedAccent = sw.dataset.accent;
       backdrop.querySelectorAll('.accent-swatch').forEach(el => el.classList.toggle('active', el === sw));
+      const nm = backdrop.querySelector('#set-accent-name');
+      if (nm) nm.textContent = ACCENT_PALETTES[selectedAccent]?.label || selectedAccent;
       applyAccent(selectedAccent);
     };
   });
@@ -1125,7 +1172,7 @@ function renderEditor(text) {
 
   editorPane.innerHTML = `
     <div class="editor-head">
-      <h1>${escapeHtml(base)}</h1>
+      <h1 title="${escapeHtml(base)}">${escapeHtml(base)}</h1>
       <button class="btn small" id="btn-mode" title="Switch between full-text editor and timestamped segments">${state.editorMode === 'segments' ? `${ICON.doc} Text Mode` : `${ICON.clock} Segments`}</button>
       <button class="btn small" id="btn-manglish" style="${initLang.itc ? '' : 'display:none;'}" title="Type English letters, get ${escapeHtml(initLang.name)} words (${modKey}M)">${ICON.edit} ${escapeHtml(kbLbl)}: ${initLang.itc ? 'ON' : 'OFF'}</button>
       <button class="btn small" id="btn-mic" title="Voice dictate ${escapeHtml(initLang.name)} into editor (${altKey}M)">${ICON.mic} Mic</button>
@@ -1134,18 +1181,21 @@ function renderEditor(text) {
       <div class="more-wrap">
         <button class="btn small" id="btn-more" title="Additional tools">${ICON.more} More</button>
         <div class="more-menu" id="more-menu" style="display:none;">
-          <button class="more-item" id="m-ocr-append">📷 Scan & Insert Book Page (OCR)</button>
-          <button class="more-item" id="m-fix-spelling">✨ Fix Spelling & Punctuation</button>
-          <button class="more-item" id="m-book-narrative">📖 Format as Book Narrative</button>
+          <div class="more-label">AI &amp; Document</div>
+          <button class="more-item" id="m-ocr-append" title="Scan &amp; Insert Book Page (OCR)"><span class="mi-ic">${ICON.scan}</span><span>Scan &amp; Insert Page (OCR)</span></button>
+          <button class="more-item" id="m-fix-spelling"><span class="mi-ic">${ICON.sparkle}</span><span>Fix Spelling &amp; Punctuation</span></button>
+          <button class="more-item" id="m-book-narrative"><span class="mi-ic">${ICON.book}</span><span>Format as Book Narrative</span></button>
+          <button class="more-item" id="m-export-dtp" title="Export for Kerala DTP (ML-TT / A5)"><span class="mi-ic">${ICON.printer}</span><span>Export for DTP (A5)</span></button>
           <div class="more-sep"></div>
-          <button class="more-item" id="m-export-dtp">🖨 Export for Kerala DTP (ML-TT / A5)</button>
-          <button class="more-item" id="m-snapshots">🕒 Restore Previous Version</button>
-          <button class="more-item" id="m-undo">↶ Undo all changes</button>
+          <div class="more-label">History</div>
+          <button class="more-item" id="m-snapshots"><span class="mi-ic">${ICON.history}</span><span>Previous Versions</span></button>
+          <button class="more-item" id="m-revert-original"><span class="mi-ic">${ICON.rotateCcw}</span><span>Revert to Original</span></button>
+          <button class="more-item" id="m-undo"><span class="mi-ic">${ICON.undo}</span><span>Undo Session Changes</span></button>
           <div class="more-sep"></div>
-          <button class="more-item danger" id="m-delete">🗑 Delete transcript</button>
+          <button class="more-item danger" id="m-delete"><span class="mi-ic">${ICON.trash}</span><span>Delete Transcript</span></button>
         </div>
       </div>
-      <button class="btn small" id="btn-ai-assist" title="AI Rewrite: rewrite selected lines into first-person book narrative">${ICON.sparkle} AI Rewrite</button>
+      <button class="btn small ai-rewrite-btn" id="btn-ai-assist" title="AI Rewrite: rewrite selected lines into first-person book narrative">${ICON.sparkle} AI Rewrite</button>
       <button class="btn small" id="btn-book-view" title="Visual 3D Book Preview & Self-DTP Layout">${ICON.book} Book View</button>
       <button class="btn small primary" id="btn-export">${ICON.download} Export DOCX + PDF</button>
     </div>
@@ -1738,6 +1788,18 @@ function renderEditor(text) {
   };
   document.addEventListener('click', closeMore, { once: false });
 
+  document.getElementById('m-revert-original').onclick = async () => {
+    closeMore();
+    const res = await window.air.getOriginalSnapshot(state.active.path);
+    const origText = (res?.ok && typeof res.text === 'string') ? res.text : state.active.original;
+    if (origText === ta.value) return toast('Already showing the original transcription');
+    if (!confirm('Revert to the original first transcription?\nAll changes made since then will be replaced (a safety backup will be saved in Restore Previous Version first).')) return;
+    await window.air.saveSnapshot(state.active.path, ta.value);
+    ta.value = origText;
+    if (state.editorMode === 'segments') renderSegmentCards();
+    await saveNow(true);
+    toast('Reverted to original transcription ✓', 'green');
+  };
   document.getElementById('m-undo').onclick = async () => {
     closeMore();
     await window.air.saveSnapshot(state.active.path, ta.value);
@@ -1868,19 +1930,58 @@ function renderEditor(text) {
     };
   };
 
+  function confirmFullRewriteModal() {
+    const isMac = /Mac/i.test(navigator.platform);
+    const undoShortcut = isMac ? '⌘ + Z' : 'Ctrl + Z';
+    return new Promise((resolve) => {
+      const backdrop = document.createElement('div');
+      backdrop.className = 'modal-backdrop';
+      backdrop.innerHTML = `
+        <div class="modal-card" style="width:460px;max-width:92vw;">
+          <h2 style="margin-bottom:8px;">Rewrite entire transcript?</h2>
+          <p style="margin:0 0 12px;color:var(--text-primary);font-size:14px;line-height:1.55;">
+            No text is selected, so the <strong>entire transcription</strong> will be rewritten into smooth book narrative. Every detail, name, date, and remark will be preserved without omitting anything.
+          </p>
+          <p style="margin:0 0 14px;color:var(--text-secondary);font-size:13px;line-height:1.5;">
+            You can reverse this anytime with <strong>${undoShortcut}</strong> (Undo).
+          </p>
+          <div style="padding:10px 12px;border-radius:10px;background:var(--accent-soft);border:1px solid var(--accent-container);font-size:12.5px;color:var(--text-secondary);line-height:1.45;">
+            <strong style="color:var(--accent);">Hint:</strong> You can select a specific part of the conversation to rewrite only that section.
+          </div>
+          <div class="modal-actions" style="margin-top:18px;display:flex;justify-content:flex-end;gap:8px;">
+            <button class="btn small" id="rw-cancel">Cancel</button>
+            <button class="btn small primary" id="rw-confirm">Rewrite Entire Transcript</button>
+          </div>
+        </div>`;
+      const finish = (ok) => { backdrop.remove(); resolve(ok); };
+      backdrop.querySelector('#rw-cancel').onclick = () => finish(false);
+      backdrop.querySelector('#rw-confirm').onclick = () => finish(true);
+      backdrop.onclick = (e) => { if (e.target === backdrop) finish(false); };
+      document.body.appendChild(backdrop);
+    });
+  }
+
   document.getElementById('btn-ai-assist').onclick = async () => {
     if (state.editorMode !== 'text') return toast('Switch to Text Mode and select the lines to rewrite');
-    const start = ta.selectionStart ?? 0;
-    const end = ta.selectionEnd ?? 0;
-    const selectedRaw = ta.value.slice(start, end);
-    const selectedText = selectedRaw.trim();
+    let start = ta.selectionStart ?? 0;
+    let end = ta.selectionEnd ?? 0;
+    let selectedRaw = ta.value.slice(start, end);
+    let selectedText = selectedRaw.trim();
+    let isFullDoc = false;
     if (!selectedText) {
-      return toast('Select the Q&A lines or portion you want AI Rewrite to convert into book story');
+      if (!ta.value.trim()) return toast('This transcript is empty');
+      const confirmed = await confirmFullRewriteModal();
+      if (!confirmed) return;
+      isFullDoc = true;
+      start = 0;
+      end = ta.value.length;
+      selectedRaw = ta.value;
+      selectedText = ta.value.trim();
     }
     const aiBtn = document.getElementById('btn-ai-assist');
     const prevLabel = aiBtn.textContent;
     aiBtn.disabled = true;
-    aiBtn.textContent = '✨ Rewriting…';
+    aiBtn.textContent = isFullDoc ? '✨ Rewriting all…' : '✨ Rewriting…';
 
     // Exact-aligned gradient shimmer overlay over selected passage in textarea
     const editorMain = ta.closest('.editor-main');
@@ -1899,20 +2000,30 @@ function renderEditor(text) {
 
     try {
       await window.air.saveSnapshot(state.active.path, ta.value);
-      const contextBefore = ta.value.slice(Math.max(0, start - 900), start).trim();
-      const contextAfter = ta.value.slice(end, Math.min(ta.value.length, end + 500)).trim();
-      const res = await window.air.rewriteForBook({ selectedText, contextBefore, contextAfter });
+      const contextBefore = isFullDoc ? '' : ta.value.slice(Math.max(0, start - 900), start).trim();
+      const contextAfter = isFullDoc ? '' : ta.value.slice(end, Math.min(ta.value.length, end + 500)).trim();
+      const res = await window.air.rewriteForBook({ selectedText, contextBefore, contextAfter, fullDocument: isFullDoc });
       if (res?.ok && res.text) {
         const prevScroll = ta.scrollTop;
-        const before = ta.value.slice(0, start);
-        const after = ta.value.slice(end);
-        ta.value = before + res.text + after;
+        // Use execCommand('insertText') when possible so native Ctrl+Z / ⌘+Z Undo works cleanly!
         ta.focus({ preventScroll: true });
-        ta.setSelectionRange(start, start + res.text.length);
+        ta.setSelectionRange(start, end);
+        let replaced = false;
+        try { replaced = document.execCommand('insertText', false, res.text); } catch {}
+        if (!replaced) {
+          const before = ta.value.slice(0, start);
+          const after = ta.value.slice(end);
+          ta.value = before + res.text + after;
+        }
+        ta.focus({ preventScroll: true });
+        ta.setSelectionRange(start, isFullDoc ? start : start + res.text.length);
         ta.scrollTop = prevScroll;
         requestAnimationFrame(() => { ta.scrollTop = prevScroll; });
         scheduleSave();
-        toast('Rewritten into book narrative ✓', 'green');
+        const isMac = /Mac/i.test(navigator.platform);
+        toast(isFullDoc
+          ? `Entire transcript rewritten ✓ (${isMac ? '⌘+Z' : 'Ctrl+Z'} to undo)`
+          : `Rewritten into book narrative ✓ (${isMac ? '⌘+Z' : 'Ctrl+Z'} to undo)`, 'green');
       } else {
         toast('AI Rewrite failed: ' + (res?.error || 'unknown error'), 'red');
       }
@@ -2040,7 +2151,7 @@ function openBookStudio(title, rawText, srcPath, opts = {}) {
       <div class="bd-group" title="Writing & Voice Tools">
         <button class="bd-btn" id="bd-manglish" style="${getActiveLang().itc ? '' : 'display:none;'}" title="${escapeHtml(getActiveLang().kbLabel || 'Translit')} phonetic typing: type English letters for ${escapeHtml(getActiveLang().name)} (Ctrl+M)">${escapeHtml(getActiveLang().kbLabel || 'Translit')}: ${getActiveLang().itc ? 'ON' : 'OFF'}</button>
         <button class="bd-btn" id="bd-mic" title="Voice dictate ${escapeHtml(getActiveLang().name)} at cursor (Alt+M)">🎤 Mic</button>
-        <button class="bd-btn" id="bd-ai-assist" title="AI Rewrite: rewrite selected Q&A lines into single-perspective book story with context continuity">✨ AI Rewrite</button>
+        <button class="bd-btn ai-rewrite-btn" id="bd-ai-assist" title="AI Rewrite: rewrite selected Q&A lines into single-perspective book story with context continuity">✨ AI Rewrite</button>
         <button class="bd-btn" id="bd-find" title="Find & Replace across book (Ctrl+F)">🔍 Find</button>
       </div>
       <div class="bd-group" title="Text Formatting">
@@ -4624,18 +4735,76 @@ function openBookStudio(title, rawText, srcPath, opts = {}) {
   overlay.querySelector('#bd-pagebreak').onclick = insertManualPageBreak;
   reflowBtn.onclick = () => commitAndReflowNow();
 
+  function confirmBookFullRewriteModal() {
+    const isMac = /Mac/i.test(navigator.platform);
+    const undoShortcut = isMac ? '⌘ + Z' : 'Ctrl + Z';
+    return new Promise((resolve) => {
+      const backdrop = document.createElement('div');
+      backdrop.className = 'modal-backdrop';
+      backdrop.style.zIndex = '10000';
+      backdrop.innerHTML = `
+        <div class="modal-card" style="width:460px;max-width:92vw;">
+          <h2 style="margin-bottom:8px;">Rewrite entire transcript?</h2>
+          <p style="margin:0 0 12px;color:var(--text-primary);font-size:14px;line-height:1.55;">
+            No text is selected, so the <strong>entire transcription</strong> will be rewritten into smooth book narrative. Every detail, name, date, and remark will be preserved without omitting anything.
+          </p>
+          <p style="margin:0 0 14px;color:var(--text-secondary);font-size:13px;line-height:1.5;">
+            You can reverse this anytime with <strong>${undoShortcut}</strong> (Undo).
+          </p>
+          <div style="padding:10px 12px;border-radius:10px;background:var(--accent-soft);border:1px solid var(--accent-container);font-size:12.5px;color:var(--text-secondary);line-height:1.45;">
+            <strong style="color:var(--accent);">Hint:</strong> You can select a specific part of the conversation to rewrite only that section.
+          </div>
+          <div class="modal-actions" style="margin-top:18px;display:flex;justify-content:flex-end;gap:8px;">
+            <button class="btn small" id="bkrw-cancel">Cancel</button>
+            <button class="btn small primary" id="bkrw-confirm">Rewrite Entire Transcript</button>
+          </div>
+        </div>`;
+      const finish = (ok) => { backdrop.remove(); resolve(ok); };
+      backdrop.querySelector('#bkrw-cancel').onclick = () => finish(false);
+      backdrop.querySelector('#bkrw-confirm').onclick = () => finish(true);
+      backdrop.onclick = (e) => { if (e.target === backdrop) finish(false); };
+      document.body.appendChild(backdrop);
+    });
+  }
+
   overlay.querySelector('#bd-ai-assist').onclick = async () => {
     const bEl = ensureActiveBodyFocused();
-    if (!bEl) return toast('Click or select text on a book page first');
     const s = window.getSelection();
-    if (!s || !s.rangeCount || !bEl.contains(s.anchorNode)) {
-      return toast('Select the Q&A lines or portion you want AI Rewrite to convert');
+    const hasValidSel = Boolean(bEl && s && s.rangeCount && bEl.contains(s.anchorNode) && s.getRangeAt(0).toString().trim());
+
+    if (!hasValidSel) {
+      if (!docText.trim()) return toast('This transcript is empty');
+      const confirmed = await confirmBookFullRewriteModal();
+      if (!confirmed) return;
+      const aiBtn = overlay.querySelector('#bd-ai-assist');
+      const prevLbl = aiBtn.textContent;
+      aiBtn.disabled = true;
+      aiBtn.textContent = '✨ Rewriting all…';
+      try {
+        commitAndReflowNow();
+        const res = await window.air.rewriteForBook({ selectedText: docText.trim(), contextBefore: '', contextAfter: '', fullDocument: true });
+        if (res?.ok && res.text) {
+          pushUndo();
+          docText = res.text;
+          pages = paginateBook(docText, bookCfg);
+          renderSpread();
+          if (typeof onTextChange === 'function') onTextChange(docText, true);
+          const isMac = /Mac/i.test(navigator.platform);
+          toast(`Entire transcript rewritten ✓ (${isMac ? '⌘+Z' : 'Ctrl+Z'} to undo)`, 'green');
+        } else {
+          toast('AI Rewrite failed: ' + (res?.error || 'unknown error'), 'red');
+        }
+      } catch (err) {
+        toast('AI Rewrite failed: ' + (err?.message || err), 'red');
+      } finally {
+        aiBtn.disabled = false;
+        aiBtn.textContent = prevLbl;
+      }
+      return;
     }
+
     const range = s.getRangeAt(0).cloneRange();
     const selectedText = range.toString().trim();
-    if (!selectedText) {
-      return toast('Select the Q&A lines or portion you want AI Rewrite to convert');
-    }
 
     const aiBtn = overlay.querySelector('#bd-ai-assist');
     const prevLbl = aiBtn.textContent;

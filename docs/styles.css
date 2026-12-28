@@ -475,6 +475,42 @@ a { color: inherit; text-decoration: none; }
 }
 
 /* Features */
+/* Global Language Pill Strip */
+.lang-strip {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  max-width: 960px;
+  margin: -18px auto 36px;
+}
+.lang-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  transition: border-color 0.16s ease, transform 0.16s ease;
+}
+.lang-pill:hover {
+  border-color: var(--accent);
+  transform: translateY(-1px);
+}
+.lang-pill em {
+  font-style: normal;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--accent);
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+}
+
 .features-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);

@@ -20,6 +20,7 @@ contextBridge.exposeInMainWorld('air', {
   rewriteForBook: (payload) => ipcRenderer.invoke('rewrite-for-book', payload),
   checkSyncStatus: (txtPath) => ipcRenderer.invoke('check-sync-status', txtPath),
   saveSnapshot: (filePath, text) => ipcRenderer.invoke('save-snapshot', filePath, text),
+  getOriginalSnapshot: (filePath) => ipcRenderer.invoke('get-original-snapshot', filePath),
   listSnapshots: (filePath) => ipcRenderer.invoke('list-snapshots', filePath),
   restoreSnapshot: (snapPath) => ipcRenderer.invoke('restore-snapshot', snapPath),
   mergeTranscripts: (payload) => ipcRenderer.invoke('merge-transcripts', payload),

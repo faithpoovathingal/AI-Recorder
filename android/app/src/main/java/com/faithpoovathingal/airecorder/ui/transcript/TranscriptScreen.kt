@@ -192,6 +192,8 @@ fun TranscriptScreen(
     var showMergeDialog by remember { mutableStateOf(false) }
     var showShareDialog by remember { mutableStateOf(false) }
     var showLinkAudioDialog by remember { mutableStateOf(false) }
+    var showFullRewriteConfirm by remember { mutableStateOf(false) }
+    var showRevertOriginalConfirm by remember { mutableStateOf(false) }
 
     // Preview vs Editor mode + Audio Player state
     var previewMode by remember { mutableStateOf(true) }
@@ -205,6 +207,16 @@ fun TranscriptScreen(
     val cleanTitle = remember(title) { AIRecorderStorage.sanitize(title).ifBlank { "Transcript" } }
     val docsDir = remember {
         File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS), "${AIRecorderStorage.transcripts}").apply { mkdirs() }
+    }
+    val origBackupFile = remember(cleanTitle) {
+        val dir = File(docsDir, ".originals").apply { mkdirs() }
+        File(dir, "$cleanTitle.txt")
+    }
+    LaunchedEffect(state, origBackupFile) {
+        val s = state
+        if (s is TranscriptState.Success && s.transcript.isNotBlank() && !origBackupFile.exists()) {
+            runCatching { origBackupFile.writeText(s.transcript) }
+        }
     }
     val audioLinkPrefs = remember { context.getSharedPreferences("transcript_audio_links", Context.MODE_PRIVATE) }
 
@@ -1087,14 +1099,24 @@ fun TranscriptScreen(
                                     )
                                 }
 
-                                // AI Rewrite chip (requires text selection)
+                                // AI Rewrite chip (USP gradient accent matching text shimmer)
+                                val aiBorderBrush = Brush.linearGradient(
+                                    colors = listOf(Color(0xFF7C5CFC), Color(0xFFEC4899), Color(0xFF38BDF8), Color(0xFF7C5CFC)),
+                                )
+                                val aiBgBrush = Brush.linearGradient(
+                                    colors = if (aiRewriting) {
+                                        listOf(Color(0xFF7C5CFC).copy(alpha = 0.26f), Color(0xFFEC4899).copy(alpha = 0.24f), Color(0xFF38BDF8).copy(alpha = 0.22f))
+                                    } else {
+                                        listOf(Color(0xFF7C5CFC).copy(alpha = 0.14f), Color(0xFFEC4899).copy(alpha = 0.10f), Color(0xFF38BDF8).copy(alpha = 0.10f))
+                                    },
+                                )
                                 Row(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(20.dp))
-                                        .background(if (aiRewriting) Color(0xFF7C5CFC).copy(alpha = 0.22f) else Surface)
+                                        .background(aiBgBrush)
                                         .border(
-                                            1.dp,
-                                            if (aiRewriting) Color(0xFFEC4899) else Outline,
+                                            1.4.dp,
+                                            aiBorderBrush,
                                             RoundedCornerShape(20.dp),
                                         )
                                         .clickable(enabled = !aiRewriting) {
@@ -1102,11 +1124,11 @@ fun TranscriptScreen(
                                             val s = minOf(sel.start, sel.end).coerceIn(0, editorValue.text.length)
                                             val e = maxOf(sel.start, sel.end).coerceIn(0, editorValue.text.length)
                                             if (s == e || editorValue.text.substring(s, e).isBlank()) {
-                                                Toast.makeText(
-                                                    context,
-                                                    "Please select a sentence or paragraph first for AI Rewrite.",
-                                                    Toast.LENGTH_LONG,
-                                                ).show()
+                                                if (editorValue.text.isBlank()) {
+                                                    Toast.makeText(context, "This transcript is empty.", Toast.LENGTH_SHORT).show()
+                                                } else {
+                                                    showFullRewriteConfirm = true
+                                                }
                                                 return@clickable
                                             }
                                             val fullBefore = editorValue.text
@@ -1208,6 +1230,14 @@ fun TranscriptScreen(
                                             showMoreMenu = false
                                             clipboard.setText(AnnotatedString(editorValue.text))
                                             Toast.makeText(context, "Transcript copied to clipboard", Toast.LENGTH_SHORT).show()
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Revert to Original") },
+                                        leadingIcon = { Icon(Icons.Outlined.Undo, null) },
+                                        onClick = {
+                                            showMoreMenu = false
+                                            showRevertOriginalConfirm = true
                                         },
                                     )
                                     DropdownMenuItem(
@@ -1475,6 +1505,113 @@ fun TranscriptScreen(
                     confirmButton = {},
                     dismissButton = {
                         TextButton(onClick = { showShareDialog = false }) { Text("Cancel") }
+                    },
+                )
+            }
+
+            if (showRevertOriginalConfirm) {
+                AlertDialog(
+                    onDismissRequest = { showRevertOriginalConfirm = false },
+                    title = { Text("Revert to original?") },
+                    text = {
+                        Text(
+                            "This will restore the very first transcription content and replace all changes made since then. You can tap Undo right after if needed.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = TextPrimary,
+                        )
+                    },
+                    confirmButton = {
+                        TextButton(
+                            onClick = {
+                                showRevertOriginalConfirm = false
+                                val orig = runCatching { origBackupFile.takeIf { it.exists() }?.readText() }.getOrNull()
+                                    ?: (state as? TranscriptState.Success)?.transcript
+                                if (orig.isNullOrBlank()) {
+                                    Toast.makeText(context, "No original transcription saved yet.", Toast.LENGTH_SHORT).show()
+                                } else if (orig == editorValue.text) {
+                                    Toast.makeText(context, "Already showing the original transcription.", Toast.LENGTH_SHORT).show()
+                                } else {
+                                    undoRewriteText = editorValue.text
+                                    editorValue = TextFieldValue(orig, TextRange(0))
+                                    hasPendingEdit = true
+                                    Toast.makeText(context, "Reverted to original ✓ (tap Undo to restore)", Toast.LENGTH_LONG).show()
+                                }
+                            },
+                        ) { Text("Revert to Original", color = accent.base) }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showRevertOriginalConfirm = false }) { Text("Cancel") }
+                    },
+                )
+            }
+
+            if (showFullRewriteConfirm) {
+                AlertDialog(
+                    onDismissRequest = { showFullRewriteConfirm = false },
+                    title = { Text("Rewrite entire transcript?") },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text(
+                                "No text is selected, so the entire transcription will be rewritten into smooth book narrative. Every detail, name, date, and remark will be preserved without omitting anything.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = TextPrimary,
+                            )
+                            Text(
+                                "You can reverse this anytime using the Undo button.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = TextSecondary,
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(accent.base.copy(alpha = 0.12f))
+                                    .border(1.dp, accent.base.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
+                                    .padding(10.dp),
+                            ) {
+                                Text(
+                                    "Hint: You can select a specific part of the conversation to rewrite only that section.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = TextPrimary,
+                                )
+                            }
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(
+                            onClick = {
+                                showFullRewriteConfirm = false
+                                val fullBefore = editorValue.text
+                                rewritingRange = 0..fullBefore.length
+                                aiRewriting = true
+                                scope.launch {
+                                    val keys = runCatching { SettingsStore(context).geminiApiKeys.first() }
+                                        .getOrDefault(emptyList())
+                                    val res = GeminiTranscriber.rewriteAsBookNarrative(
+                                        selectedText = fullBefore.trim(),
+                                        apiKeys = keys,
+                                        language = appLanguage,
+                                        fullDocument = true,
+                                    )
+                                    aiRewriting = false
+                                    rewritingRange = null
+                                    res.fold(
+                                        onSuccess = { rewritten ->
+                                            undoRewriteText = fullBefore
+                                            editorValue = TextFieldValue(rewritten, TextRange(0))
+                                            hasPendingEdit = true
+                                            Toast.makeText(context, "Entire transcript rewritten ✓ (tap Undo to revert)", Toast.LENGTH_LONG).show()
+                                        },
+                                        onFailure = { err ->
+                                            Toast.makeText(context, err.message ?: "AI Rewrite failed", Toast.LENGTH_LONG).show()
+                                        },
+                                    )
+                                }
+                            },
+                        ) { Text("Rewrite Entire Transcript", color = accent.base) }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showFullRewriteConfirm = false }) { Text("Cancel") }
                     },
                 )
             }

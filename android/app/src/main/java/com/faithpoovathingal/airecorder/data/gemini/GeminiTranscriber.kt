@@ -588,50 +588,51 @@ Strict Rules:
      * Rewrites the selected Malayalam/Manglish sentence or paragraph into clean, flowing
      * first-person Malayalam book narrative using the configured Gemini API keys.
      */
+    private fun splitForRewriteChunks(text: String, maxChars: Int = 3200): List<String> {
+        val clean = text.trim()
+        if (clean.length <= maxChars) return listOf(clean)
+        val paras = clean.split(Regex("\\n{2,}"))
+        val chunks = mutableListOf<String>()
+        val cur = StringBuilder()
+        for (raw in paras) {
+            val p = raw.trim()
+            if (p.isEmpty()) continue
+            val addLen = if (cur.isNotEmpty()) p.length + 2 else p.length
+            if (cur.length + addLen <= maxChars) {
+                if (cur.isNotEmpty()) cur.append("\n\n")
+                cur.append(p)
+                continue
+            }
+            if (cur.isNotEmpty()) {
+                chunks.add(cur.toString())
+                cur.clear()
+            }
+            if (p.length <= maxChars) {
+                cur.append(p)
+            } else {
+                var i = 0
+                while (i < p.length) {
+                    val end = minOf(i + maxChars, p.length)
+                    chunks.add(p.substring(i, end))
+                    i = end
+                }
+            }
+        }
+        if (cur.isNotEmpty()) chunks.add(cur.toString())
+        return if (chunks.isEmpty()) listOf(clean) else chunks
+    }
+
     suspend fun rewriteAsBookNarrative(
         selectedText: String,
         apiKeys: List<String>,
         contextBefore: String = "",
         contextAfter: String = "",
         language: com.faithpoovathingal.airecorder.data.settings.AppLanguage = com.faithpoovathingal.airecorder.data.settings.AppLanguage.MALAYALAM,
+        fullDocument: Boolean = false,
     ): Result<String> = withContext(Dispatchers.IO) {
         runCatching {
             val keys = apiKeys.map { it.trim() }.filter { it.isNotBlank() }.distinct()
             if (keys.isEmpty()) error("No Gemini API key configured. Add one in Settings.")
-            val ctxBlock = buildString {
-                if (contextBefore.isNotBlank()) {
-                    append("BEFORE: ")
-                    append(contextBefore.takeLast(450))
-                    append("\n")
-                }
-                append("<<<SELECTED>>>\n")
-                append(selectedText)
-                append("\n<<<END>>>\n")
-                if (contextAfter.isNotBlank()) {
-                    append("AFTER: ")
-                    append(contextAfter.take(250))
-                }
-            }
-            val prompt = """
-                Rewrite ONLY <<<SELECTED>>> into seamless first-person ${language.name} book prose.
-                - Merge Q&A/interview lines into direct first-person narrative. Remove speaker labels (**${language.speakerLabel} 1:**, etc.) and question framing.
-                - Preserve every fact, name, place, date, and emotional detail accurately.
-                - Match tone, tense, and continuity with BEFORE and AFTER without repeating them. Fix spelling/fillers.
-                - ${language.scriptRule}
-                - Output ONLY the rewritten ${language.name} text with no extra commentary.
-
-                $ctxBlock
-            """.trimIndent()
-
-            val payload = JSONObject().apply {
-                put("contents", JSONArray().put(
-                    JSONObject().put("parts", JSONArray().put(JSONObject().put("text", prompt)))
-                ))
-                put("generationConfig", JSONObject().apply {
-                    put("temperature", 0.1)
-                    put("maxOutputTokens", (selectedText.length * 2).coerceIn(512, 4096))
-                })
-            }.toString()
 
             val models = listOf(
                 "gemini-3.6-flash",
@@ -642,60 +643,114 @@ Strict Rules:
                 "gemini-2.5-flash-lite",
             )
 
-            var lastErr: Throwable? = null
-            for (key in keys) {
-                for (model in models) {
-                    var conn: HttpURLConnection? = null
-                    try {
-                        val url = "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$key"
-                        conn = (URL(url).openConnection() as HttpURLConnection).apply {
-                            requestMethod = "POST"
-                            doOutput = true
-                            connectTimeout = 15000
-                            readTimeout = 90000
-                            setRequestProperty("Content-Type", "application/json")
-                        }
-                        conn.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
-                        val code = conn.responseCode
-                        if (code !in 200..299) {
-                            val errBody = conn.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
-                            val shortErr = runCatching {
-                                JSONObject(errBody).optJSONObject("error")?.optString("message", "").orEmpty()
-                            }.getOrDefault("").ifBlank { errBody.take(180) }
-                            android.util.Log.w("GeminiRewrite", "$model HTTP $code: $shortErr")
-                            val quota = parseQuotaError(code, errBody)
-                            if (quota != null || code == 403 || code == 401) {
-                                lastErr = RuntimeException("API key error ($model HTTP $code): $shortErr")
-                                break // try next API key
-                            }
-                            lastErr = RuntimeException("$model HTTP $code: $shortErr")
-                            continue // try next model
-                        }
-                        val resp = conn.inputStream.bufferedReader().use { it.readText() }
-                        val root = JSONObject(resp)
-                        val out = root.optJSONArray("candidates")
-                            ?.optJSONObject(0)
-                            ?.optJSONObject("content")
-                            ?.optJSONArray("parts")
-                            ?.optJSONObject(0)
-                            ?.optString("text", "")
-                            ?.trim()
-                            .orEmpty()
-                        if (out.isBlank()) {
-                            lastErr = RuntimeException("Empty response from $model")
-                            continue
-                        }
-                        android.util.Log.i("GeminiRewrite", "Rewrote selection using $model")
-                        return@runCatching out
-                    } catch (t: Throwable) {
-                        android.util.Log.w("GeminiRewrite", "$model failed: ${t.message}")
-                        lastErr = t
-                    } finally {
-                        try { conn?.disconnect() } catch (_: Throwable) {}
+            fun rewriteChunk(chunk: String, ctxB: String, ctxA: String): String {
+                val ctxBlock = buildString {
+                    if (ctxB.isNotBlank()) {
+                        append("BEFORE: ")
+                        append(ctxB.takeLast(450))
+                        append("\n")
+                    }
+                    append("<<<SELECTED>>>\n")
+                    append(chunk)
+                    append("\n<<<END>>>\n")
+                    if (ctxA.isNotBlank()) {
+                        append("AFTER: ")
+                        append(ctxA.take(250))
                     }
                 }
+                val strictRule = if (fullDocument) {
+                    "- CRITICAL — ZERO OMISSION: Preserve 100% of every fact, detail, event, anecdote, name, relationship, place, date, number, quote, and even minor/passing remarks. Do NOT summarize, condense, shorten, skip, or drop ANY information—even details that seem less important must remain in full.\n- Keep the complete richness of the source; only remove filler sounds, stutters, speaker labels (**${language.speakerLabel} 1:**, etc.), and Q&A framing while converting smoothly into first-person narrative."
+                } else {
+                    "- Merge Q&A/interview lines into direct first-person narrative. Remove speaker labels (**${language.speakerLabel} 1:**, etc.) and question framing.\n- Preserve every fact, name, place, date, and emotional detail accurately."
+                }
+                val prompt = """
+                    Rewrite ONLY <<<SELECTED>>> into seamless first-person ${language.name} book prose.
+                    $strictRule
+                    - Match tone, tense, and continuity with BEFORE and AFTER without repeating them. Fix spelling/fillers.
+                    - ${language.scriptRule}
+                    - Output ONLY the rewritten ${language.name} text with no extra commentary.
+
+                    $ctxBlock
+                """.trimIndent()
+
+                val payload = JSONObject().apply {
+                    put("contents", JSONArray().put(
+                        JSONObject().put("parts", JSONArray().put(JSONObject().put("text", prompt)))
+                    ))
+                    put("generationConfig", JSONObject().apply {
+                        put("temperature", 0.1)
+                        put("maxOutputTokens", (chunk.length * 3).coerceIn(1024, 8192))
+                    })
+                }.toString()
+
+                var lastErr: Throwable? = null
+                for (key in keys) {
+                    for (model in models) {
+                        var conn: HttpURLConnection? = null
+                        try {
+                            val url = "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$key"
+                            conn = (URL(url).openConnection() as HttpURLConnection).apply {
+                                requestMethod = "POST"
+                                doOutput = true
+                                connectTimeout = 15000
+                                readTimeout = 90000
+                                setRequestProperty("Content-Type", "application/json")
+                            }
+                            conn.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
+                            val code = conn.responseCode
+                            if (code !in 200..299) {
+                                val errBody = conn.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                                val shortErr = runCatching {
+                                    JSONObject(errBody).optJSONObject("error")?.optString("message", "").orEmpty()
+                                }.getOrDefault("").ifBlank { errBody.take(180) }
+                                android.util.Log.w("GeminiRewrite", "$model HTTP $code: $shortErr")
+                                val quota = parseQuotaError(code, errBody)
+                                if (quota != null || code == 403 || code == 401) {
+                                    lastErr = RuntimeException("API key error ($model HTTP $code): $shortErr")
+                                    break // try next API key
+                                }
+                                lastErr = RuntimeException("$model HTTP $code: $shortErr")
+                                continue // try next model
+                            }
+                            val resp = conn.inputStream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                            val root = JSONObject(resp)
+                            val out = root.optJSONArray("candidates")
+                                ?.optJSONObject(0)
+                                ?.optJSONObject("content")
+                                ?.optJSONArray("parts")
+                                ?.optJSONObject(0)
+                                ?.optString("text", "")
+                                ?.trim()
+                                .orEmpty()
+                            if (out.isBlank()) {
+                                lastErr = RuntimeException("Empty response from $model")
+                                continue
+                            }
+                            android.util.Log.i("GeminiRewrite", "Rewrote chunk using $model")
+                            return out
+                        } catch (t: Throwable) {
+                            android.util.Log.w("GeminiRewrite", "$model failed: ${t.message}")
+                            lastErr = t
+                        } finally {
+                            try { conn?.disconnect() } catch (_: Throwable) {}
+                        }
+                    }
+                }
+                throw lastErr ?: RuntimeException("AI Rewrite failed")
             }
-            throw lastErr ?: RuntimeException("AI Rewrite failed")
+
+            if (!fullDocument) {
+                return@runCatching rewriteChunk(selectedText, contextBefore, contextAfter)
+            }
+            val chunks = splitForRewriteChunks(selectedText, 3200)
+            val outputs = mutableListOf<String>()
+            for (i in chunks.indices) {
+                val c = chunks[i]
+                val ctxB = if (i == 0) "" else outputs[i - 1].takeLast(450)
+                val ctxA = if (i == chunks.lastIndex) "" else chunks[i + 1].take(250)
+                outputs.add(rewriteChunk(c, ctxB, ctxA))
+            }
+            return@runCatching outputs.joinToString("\n\n")
         }
     }
 }

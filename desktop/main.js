@@ -767,6 +767,7 @@ ipcMain.handle('transcribe-audio', async (_e, audioPath, title) => {
     const base = path.basename(audioPath).replace(/\.[^.]+$/, '');
     const txtPath = path.join(TRANSCRIPT_DIR, `${base}.txt`);
     fs.writeFileSync(txtPath, text, 'utf-8');
+    saveOriginalSnapshot(txtPath, text);
     if (segments.length) {
       const segPath = path.join(TRANSCRIPT_DIR, `${base}_segments.json`);
       fs.writeFileSync(segPath, JSON.stringify(segments, null, 2), 'utf-8');
@@ -832,6 +833,7 @@ ipcMain.handle('transcribe-audio-offline', async (_e, audioPath, title) => {
     if (!text) return { ok: false, error: 'No speech recognized' };
     const txtPath = path.join(TRANSCRIPT_DIR, `${base}.txt`);
     fs.writeFileSync(txtPath, text, 'utf-8');
+    saveOriginalSnapshot(txtPath, text);
     if (segments.length) {
       fs.writeFileSync(path.join(TRANSCRIPT_DIR, `${base}_segments.json`), JSON.stringify(segments, null, 2), 'utf-8');
     }
@@ -975,14 +977,14 @@ ipcMain.handle('clean-transcript', async (_e, { text, mode }) => {
   }
 });
 
-ipcMain.handle('rewrite-for-book', async (_e, { selectedText, contextBefore, contextAfter }) => {
+ipcMain.handle('rewrite-for-book', async (_e, { selectedText, contextBefore, contextAfter, fullDocument = false }) => {
   try {
     const { rewriteSelectionForBook } = require('./ocr-engine.js');
     const { getLanguage } = require('./languages.js');
     const settings = loadSettings();
     const lang = getLanguage(settings.language);
     const rewritten = await rewriteSelectionForBook(
-      { selectedText, contextBefore, contextAfter, lang },
+      { selectedText, contextBefore, contextAfter, lang, fullDocument: Boolean(fullDocument) },
       null,
       getConfiguredKeys(settings)
     );
@@ -1000,11 +1002,22 @@ function getSnapFolder(filePath) {
   fs.mkdirSync(dir, { recursive: true });
   return dir;
 }
+function saveOriginalSnapshot(filePath, text) {
+  try {
+    if (!filePath || typeof text !== 'string' || !text.length) return;
+    const dir = getSnapFolder(filePath);
+    const origPath = path.join(dir, '__original.txt');
+    if (!fs.existsSync(origPath)) {
+      fs.writeFileSync(origPath, text, 'utf-8');
+    }
+  } catch {}
+}
 ipcMain.handle('save-snapshot', async (_e, filePath, text) => {
   try {
     if (!filePath || !text) return { ok: false };
+    saveOriginalSnapshot(filePath, text);
     const dir = getSnapFolder(filePath);
-    const files = fs.readdirSync(dir).filter(f => f.endsWith('.txt')).sort();
+    const files = fs.readdirSync(dir).filter(f => f.endsWith('.txt') && f !== '__original.txt').sort();
     // Skip if identical to latest snapshot
     if (files.length) {
       const latest = fs.readFileSync(path.join(dir, files[files.length - 1]), 'utf-8');
@@ -1012,7 +1025,7 @@ ipcMain.handle('save-snapshot', async (_e, filePath, text) => {
     }
     const stamp = new Date().toISOString().replace(/[:.]/g, '-');
     fs.writeFileSync(path.join(dir, `${stamp}.txt`), text, 'utf-8');
-    // Keep last 15 snapshots
+    // Keep last 15 snapshots (never delete __original.txt)
     while (files.length >= 15) {
       const oldest = files.shift();
       try { fs.unlinkSync(path.join(dir, oldest)); } catch {}
@@ -1020,10 +1033,30 @@ ipcMain.handle('save-snapshot', async (_e, filePath, text) => {
     return { ok: true };
   } catch { return { ok: false }; }
 });
+ipcMain.handle('get-original-snapshot', async (_e, filePath) => {
+  try {
+    if (!filePath) return { ok: false };
+    const dir = getSnapFolder(filePath);
+    const origPath = path.join(dir, '__original.txt');
+    if (fs.existsSync(origPath)) {
+      return { ok: true, text: fs.readFileSync(origPath, 'utf-8'), source: 'original' };
+    }
+    const files = fs.readdirSync(dir).filter(f => f.endsWith('.txt') && f !== '__original.txt').sort();
+    if (files.length) {
+      const oldestPath = path.join(dir, files[0]);
+      const oldestText = fs.readFileSync(oldestPath, 'utf-8');
+      fs.writeFileSync(origPath, oldestText, 'utf-8');
+      return { ok: true, text: oldestText, source: 'oldest-snapshot' };
+    }
+    return { ok: false, error: 'No original transcription saved yet' };
+  } catch (err) {
+    return { ok: false, error: String(err.message || err) };
+  }
+});
 ipcMain.handle('list-snapshots', async (_e, filePath) => {
   try {
     const dir = getSnapFolder(filePath);
-    const files = fs.readdirSync(dir).filter(f => f.endsWith('.txt')).sort().reverse();
+    const files = fs.readdirSync(dir).filter(f => f.endsWith('.txt') && f !== '__original.txt').sort().reverse();
     return files.map(f => {
       const full = path.join(dir, f);
       const st = fs.statSync(full);
