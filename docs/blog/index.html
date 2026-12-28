@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Recorder Blog &amp; Complete Feature Guide</title>
+  <meta name="description" content="End-to-end documentation and feature walkthrough for AI Recorder across Android, Windows, macOS, and the Web App — covering recording, Gemini failover, Manglish, AI Rewrite, OCR, merging, 3D Book View, sync, auto-updates, and accessibility." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Malayalam:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Crect x='4' y='4' width='248' height='248' rx='58' fill='%23111116'/%3E%3Crect x='44' y='90' width='24' height='76' rx='12' fill='%23A78BFA'/%3E%3Crect x='80' y='62' width='24' height='132' rx='12' fill='%238B5CF6'/%3E%3Crect x='116' y='40' width='24' height='176' rx='12' fill='%23A78BFA'/%3E%3Crect x='152' y='70' width='24' height='116' rx='12' fill='%238B5CF6'/%3E%3Crect x='188' y='98' width='24' height='60' rx='12' fill='%23A78BFA'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="../styles.css" />
+  <link rel="stylesheet" href="blog.css" />
+</head>
+<body>
+  <div class="ambient-glow ambient-glow-1" aria-hidden="true"></div>
+  <div class="ambient-glow ambient-glow-2" aria-hidden="true"></div>
+
+  <!-- Navbar -->
+  <header class="navbar" id="top">
+    <div class="container nav-inner">
+      <a href="../" class="brand" aria-label="AI Recorder Home">
+        <svg class="app-logo-mark" width="32" height="32" viewBox="0 0 256 256" aria-hidden="true">
+          <defs>
+            <linearGradient id="air-blog-grad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" class="logo-stop-top" />
+              <stop offset="100%" class="logo-stop-bot" />
+            </linearGradient>
+          </defs>
+          <rect class="logo-bg" x="4" y="4" width="248" height="248" rx="58" />
+          <rect x="44" y="90" width="24" height="76" rx="12" fill="url(#air-blog-grad)" />
+          <rect x="80" y="62" width="24" height="132" rx="12" fill="url(#air-blog-grad)" />
+          <rect x="116" y="40" width="24" height="176" rx="12" fill="url(#air-blog-grad)" />
+          <rect x="152" y="70" width="24" height="116" rx="12" fill="url(#air-blog-grad)" />
+          <rect x="188" y="98" width="24" height="60" rx="12" fill="url(#air-blog-grad)" />
+        </svg>
+        <span class="brand-name">AI Recorder</span>
+        <span class="version-pill" id="nav-version">v1.1.6</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Primary navigation">
+        <a href="../#features">Features</a>
+        <a href="../#showcase">Showcase</a>
+        <a href="../#downloads">Downloads</a>
+        <a href="./" style="color:var(--text);font-weight:600;">Blog</a>
+        <a href="../#setup">Setup</a>
+        <a href="../#faq">FAQ</a>
+      </nav>
+
+      <div class="nav-actions">
+        <button class="icon-btn" id="theme-toggle" title="Toggle light / dark theme" aria-label="Toggle theme"></button>
+        <a href="../app/" class="btn btn-secondary btn-sm">Web App</a>
+        <a href="../#downloads" class="btn btn-primary btn-sm">Download</a>
+        <button class="icon-btn mobile-menu-btn" id="mobile-menu-btn" aria-label="Open menu" aria-expanded="false">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="mobile-nav" id="mobile-nav" hidden>
+      <a href="../#features">Features</a>
+      <a href="../#showcase">Showcase</a>
+      <a href="../#downloads">Downloads</a>
+      <a href="./">Blog</a>
+      <a href="../app/">Web App</a>
+      <a href="../#setup">Setup</a>
+      <a href="../#faq">FAQ</a>
+    </div>
+  </header>
+
+  <main>
+    <section class="blog-hero">
+      <div class="container">
+        <div class="eyebrow">
+          <span class="pulse-dot"></span>
+          <span>Complete Feature Deep-Dive &amp; User Guide</span>
+        </div>
+        <h1>Inside AI Recorder: <span class="gradient-text">Every Feature Explained End-to-End</span></h1>
+        <p>From capturing a noisy room interview on Android to multi-key Gemini transcription, Manglish editing, OCR book scanning, merging chapters, 3D Book View typesetting, private cloud sync, silent auto-updates, and accessibility.</p>
+        <div class="blog-meta-row">
+          <span class="trust-chip">Android · Windows · macOS · Web</span>
+          <span class="trust-chip">15 Feature Areas</span>
+          <span class="trust-chip">Malayalam &amp; English Workflow</span>
+        </div>
+      </div>
+    </section>
+
+    <div class="container blog-layout">
+      <!-- Sticky Table of Contents -->
+      <aside class="blog-toc" aria-label="Guide sections">
+        <p class="toc-title">On This Page</p>
+        <ul class="toc-list" id="toc-list">
+          <li><a href="#overview">1. Overview &amp; Workflow</a></li>
+          <li><a href="#recording">2. Recording &amp; Share-to-Import</a></li>
+          <li><a href="#transcription">3. Multi-Key Gemini Transcription</a></li>
+          <li><a href="#audio-sync">4. Audio-Synced Preview &amp; Segments</a></li>
+          <li><a href="#manglish-voice">5. Manglish &amp; Voice Typing</a></li>
+          <li><a href="#ai-rewrite">6. AI Rewrite &amp; Narrative Polish</a></li>
+          <li><a href="#scan-ocr">7. Scan &amp; OCR (Photos &amp; PDFs)</a></li>
+          <li><a href="#merge">8. Merging Documents &amp; Chapters</a></li>
+          <li><a href="#book-view">9. 3D Book View &amp; Designer Mode</a></li>
+          <li><a href="#export">10. Export: PDF, DOCX &amp; Text</a></li>
+          <li><a href="#youtube-audio">11. YouTube, Splitting &amp; Vocals</a></li>
+          <li><a href="#cloud-sync">12. Cloud Sync, Privacy &amp; Security</a></li>
+          <li><a href="#auto-updates">13. Auto-Updates &amp; Data Safety</a></li>
+          <li><a href="#accessibility">14. Accessibility &amp; Shortcuts</a></li>
+          <li><a href="#web-app">15. Web App Companion</a></li>
+        </ul>
+      </aside>
+
+      <!-- Main Long-Form Content -->
+      <article class="blog-article">
+        <!-- 1 -->
+        <section class="guide-section" id="overview">
+          <span class="section-index">Section 01</span>
+          <h2>Overview &amp; End-to-End Workflow</h2>
+          <p>AI Recorder was built for authors, biographers, journalists, and families who record long spoken interviews—especially in Malayalam and mixed Malayalam-English—and want a reliable path from raw voice recording to a finished, print-ready book without losing data or fighting clunky formatting tools.</p>
+          <div class="flow-strip" aria-label="End-to-end workflow">
+            <span class="flow-step">Record / Import</span><span class="flow-arrow">→</span>
+            <span class="flow-step">Transcribe (Gemini)</span><span class="flow-arrow">→</span>
+            <span class="flow-step">Edit (Manglish / Voice)</span><span class="flow-arrow">→</span>
+            <span class="flow-step">AI Rewrite</span><span class="flow-arrow">→</span>
+            <span class="flow-step">Merge Chapters</span><span class="flow-arrow">→</span>
+            <span class="flow-step">3D Book View</span><span class="flow-arrow">→</span>
+            <span class="flow-step">Print-Ready PDF</span>
+          </div>
+          <div class="detail-grid">
+            <div class="detail-card">
+              <h4>Android App</h4>
+              <p>Portable recording studio, Share-to-Import receiver, multi-key Gemini transcriber, Preview/Editor modes, Manglish keyboard, Voice Typing, Scan &amp; OCR, Merge Docs, YouTube Transcriber with history, and audio splitter.</p>
+            </div>
+            <div class="detail-card">
+              <h4>Windows &amp; macOS Companion</h4>
+              <p>Full editing desk with audio-synced segments, keyboard shortcuts, Manglish typing, AI Rewrite, OCR for book scans &amp; PDFs, chapter merging, and the live two-page 3D Book View &amp; Designer Mode.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2 -->
+        <section class="guide-section" id="recording">
+          <span class="section-index">Section 02</span>
+          <h2>Interview Recording &amp; Share-to-Import</h2>
+          <p>Long interviews demand stability first. On Android, the recording service runs in the foreground so Android does not kill the microphone mid-conversation when the screen locks.</p>
+          <ul>
+            <li><strong>Distance / Room Mode:</strong> Choose normal close-mic capture or distance mode for wider room interviews where the speaker sits further from the phone.</li>
+            <li><strong>Auto-Pause on Calls:</strong> Monitors phone state so incoming calls pause capture cleanly instead of corrupting the file or losing the session.</li>
+            <li><strong>Share-to-Import:</strong> Share any audio file directly from your Files app, WhatsApp, or default system voice recorder (e.g., MIUI Sound Recorder) and pick <strong>Import to AI Recorder</strong> to bring it straight in for transcription or splitting.</li>
+            <li><strong>Legacy Folder Discovery:</strong> On Android, with <strong>All files access</strong> granted, AI Recorder automatically detects existing recordings in <code>Documents/AI Recorder/Recordings/</code>, <code>MIUI/sound_recorder/</code>, and older <code>Documents/AI Recorder/Transcripts/</code> files—including filenames containing zero-width spaces.</li>
+          </ul>
+        </section>
+
+        <!-- 3 -->
+        <section class="guide-section" id="transcription">
+          <span class="section-index">Section 03</span>
+          <h2>Multi-Key Gemini Transcription &amp; Failover</h2>
+          <p>Long interviews (30–90+ minutes) can easily hit a single free-tier API key's rate or quota limit. Instead of failing halfway through, AI Recorder maintains a user-configured pool of Gemini API keys.</p>
+          <ul>
+            <li><strong>Ordered Key Rotation:</strong> Paste one key per line in <strong>Settings → Gemini API keys</strong>. Whenever a key returns <code>429</code> (rate limit), <code>RESOURCE_EXHAUSTED</code>, or quota errors, the engine automatically switches to the next key without losing your work.</li>
+            <li><strong>Multi-Model Fallback:</strong> Both transcription and AI Rewrite automatically fall back across supported Gemini Flash models (<code>gemini-3.6-flash</code>, <code>gemini-3.8-flash</code>, <code>gemini-3-flash-preview</code>, <code>gemini-flash-latest</code>, <code>gemini-2.5-flash</code>, and <code>gemini-2.5-flash-lite</code>) so temporary outages or model retirements never break the app.</li>
+            <li><strong>Verbatim Malayalam Output:</strong> Prompts specifically instruct proper Malayalam Unicode chillus (<code>ൻ</code>, <code>ർ</code>, <code>ൽ</code>, <code>ൾ</code>, <code>ൺ</code>), punctuation, speaker labels, and paragraph timestamps.</li>
+          </ul>
+          <div class="callout">
+            <strong>Security guarantee:</strong> Public installers on GitHub contain zero bundled API keys. Every key you add in Settings is stored strictly on your local device and survives app updates intact.
+          </div>
+        </section>
+
+        <!-- 4 -->
+        <section class="guide-section" id="audio-sync">
+          <span class="section-index">Section 04</span>
+          <h2>Audio-Synced Preview &amp; Segments Mode</h2>
+          <p>Proofreading a transcript is dramatically faster when you can listen to the speaker while following the exact paragraph being spoken. Both mobile and desktop separate <strong>listening/review</strong> from <strong>editing</strong> so each view has maximum breathing room.</p>
+          <ul>
+            <li><strong>Preview / Editor Toggle (Android):</strong> Preview mode displays timestamped segment cards and a compact audio player; Editor mode hides the player and segments so the text box fills the entire screen.</li>
+            <li><strong>Real-Time Segment Highlighting:</strong> As audio plays, the active segment highlights automatically—matching <code>[MM:SS]</code> or <code>[HH:MM:SS]</code> timestamps, or smoothly estimating position proportionally when timestamps are absent.</li>
+            <li><strong>Tap-to-Seek &amp; Speed Control:</strong> Tap any segment card to jump playback directly to that moment, and adjust playback speed (<code>0.75×</code>–<code>2×</code>) for faster proofreading.</li>
+            <li><strong>Linked Audio Detection:</strong> If an audio file with a matching title exists locally or in Cloud Sync, it links automatically. You can also manually link any recording from the <strong>Link Audio</strong> dialog on Android.</li>
+          </ul>
+        </section>
+
+        <!-- 5 -->
+        <section class="guide-section" id="manglish-voice">
+          <span class="section-index">Section 05</span>
+          <h2>Manglish Keyboard &amp; Malayalam Voice Typing</h2>
+          <p>Editing Malayalam text on a phone or laptop shouldn't require switching system keyboards every few seconds. AI Recorder includes built-in phonetic transliteration and live dictation directly inside the editor.</p>
+          <div class="detail-grid">
+            <div class="detail-card">
+              <h4>Phonetic Manglish Typing</h4>
+              <p>Enabled by default on Android (toggleable anytime). Type Latin letters such as <code>namaskaram</code> to see instant Malayalam candidates powered by Google Input Tools with in-memory caching. Pressing <strong>Space</strong> converts the word automatically—even when mobile keyboards like Gboard commit multiple characters at once.</p>
+            </div>
+            <div class="detail-card">
+              <h4>Live Voice Typing (<code>ml-IN</code>)</h4>
+              <p>Tap <strong>Voice Type</strong> (Android) or <strong>Mic</strong> (Desktop / Web) to dictate Malayalam directly at the cursor position. On Android, explicit <code>&lt;queries&gt;</code> support Android 12+ speech services with automatic fallback from <code>GoogleTTSRecognitionService</code> to <code>GoogleRecognitionService</code> and clear error notices if offline.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- 6 -->
+        <section class="guide-section" id="ai-rewrite">
+          <span class="section-index">Section 06</span>
+          <h2>AI Rewrite &amp; Narrative Polish</h2>
+          <p>Raw interviews are full of spoken fillers, repeated phrases, and back-and-forth interviewer questions. <strong>AI Rewrite</strong> converts only the text you highlight into smooth, authentic, first-person Malayalam book prose.</p>
+          <ol>
+            <li><strong>Select a sentence or paragraph:</strong> If nothing is selected when you tap <strong>AI Rewrite</strong>, the app displays a friendly warning reminding you to select text first.</li>
+            <li><strong>Context-aware rewrite:</strong> Surrounding text before (<code>BEFORE</code>) and after (<code>AFTER</code>) is sent as continuity context only, so tense, tone, names, places, and facts stay consistent without repeating adjacent sentences.</li>
+            <li><strong>Visual feedback:</strong> While Gemini rewrites the selection, an animated gradient shimmer plays across the highlighted region on Android, Desktop, and Web.</li>
+            <li><strong>Safe 1-Tap Undo:</strong> The previous text is always preserved so a single tap on <strong>Undo</strong> reverts the rewrite immediately.</li>
+          </ol>
+        </section>
+
+        <!-- 7 -->
+        <section class="guide-section" id="scan-ocr">
+          <span class="section-index">Section 07</span>
+          <h2>Scan &amp; OCR (Books, Photos &amp; Scanned PDFs)</h2>
+          <p>Many authors also need text from older printed books, handwritten notes, or legacy-font PDFs that break normal copy-paste. AI Recorder uses Gemini vision tuned specifically for Malayalam Unicode extraction.</p>
+          <ul>
+            <li><strong>Android Camera Multi-Page Queue:</strong> Tap <strong>Scan &amp; OCR → Camera</strong> repeatedly to queue multiple book pages in order, remove or clear pages before scanning, or pick multiple images from the gallery.</li>
+            <li><strong>EXIF-Aware Smart Resizing:</strong> Large phone photos are automatically rotated according to EXIF orientation and scaled cleanly (up to <code>2200px</code>, JPEG quality <code>88</code>) to keep Malayalam letters sharp while uploading fast without running out of memory.</li>
+            <li><strong>Small &amp; Large PDF Handling:</strong> PDFs under <code>12 MB</code> are sent inline; larger PDFs automatically upload through the Gemini File API and are cleaned up on the remote server once extracted.</li>
+            <li><strong>Direct Editor Flow:</strong> Extracted text is saved immediately as <code>.txt</code>, <code>.docx</code>, and <code>.pdf</code> inside <code>Documents/AI Recorder/Transcripts/</code>, pushed to Cloud Sync, and opened straight in the editor.</li>
+          </ul>
+        </section>
+
+        <!-- 8 -->
+        <section class="guide-section" id="merge">
+          <span class="section-index">Section 08</span>
+          <h2>Merging Documents &amp; Building Chapters</h2>
+          <p>Long biographies are typically recorded across multiple sessions. <strong>Merge Docs</strong> combines any number of saved transcripts into one unified chapter document in the exact order you choose.</p>
+          <ul>
+            <li><strong>Accessible Everywhere:</strong> Open <strong>Merge Docs</strong> directly from the Android Home screen, from the editor's <strong>More</strong> menu, from the Desktop Companion sidebar, or from the Web App sidebar.</li>
+            <li><strong>Search &amp; Tap-Order Numbering:</strong> Filter through 50+ transcripts quickly with the search box, then tap files in order to see <code>#1</code>, <code>#2</code>, <code>#3</code> badges confirming the final sequence.</li>
+            <li><strong>Instant Multi-Format Output:</strong> Merging automatically generates the combined <code>.txt</code>, <code>.docx</code>, and <code>.pdf</code> files, syncs the new chapter to Cloud Sync, and opens it for final review or AI Rewrite.</li>
+          </ul>
+        </section>
+
+        <!-- 9 -->
+        <section class="guide-section" id="book-view">
+          <span class="section-index">Section 09</span>
+          <h2>3D Book View &amp; Designer Mode</h2>
+          <p>The Desktop Companion transforms raw transcripts into a live, interactive two-page book preview so authors can see exactly how their printed book will look before sending it to a press.</p>
+          <div class="media-frame">
+            <img src="../assets/screenshots/desktop-book.jpg" alt="AI Recorder 3D Book View showing Demy 1/8 Malayalam manuscript spread" />
+            <div class="media-caption">Real 3D Book View spread on Desktop Companion displaying a Demy 1/8 Malayalam manuscript with live typography, margin, and spacing controls.</div>
+          </div>
+          <ul>
+            <li><strong>Standard Book Trim Sizes:</strong> Preview in real book sizes such as <strong>Demy 1/8</strong> or <strong>A5</strong> with accurate pagination counts.</li>
+            <li><strong>Typography &amp; Layout Controls:</strong> Adjust font size, line spacing (<em>Compact</em>, <em>Normal</em>, <em>Airy</em>), and page margins (<em>Tight</em>, <em>Book</em>, <em>Wide</em>) with instant reflow across pages.</li>
+            <li><strong>Designer Mode:</strong> Drag and drop images directly into book pages, adjust margin guides interactively, edit captions inline, and save print-ready PDFs with Malayalam fonts properly shaped and locked.</li>
+          </ul>
+        </section>
+
+        <!-- 10 -->
+        <section class="guide-section" id="export">
+          <span class="section-index">Section 10</span>
+          <h2>Export &amp; Sharing (PDF, DOCX &amp; Plain Text)</h2>
+          <p>On Android, separate share buttons were consolidated into a single clean <strong>Share</strong> action so the editor stays uncluttered while offering every format needed:</p>
+          <ul>
+            <li><strong>Print-Ready PDF:</strong> Renders proper Malayalam conjuncts and chillus with locked fonts so documents never distort when printed or forwarded on WhatsApp.</li>
+            <li><strong>Editable DOCX / Word:</strong> Opens directly in Microsoft Word or Google Docs for collaborative editing or publisher submission.</li>
+            <li><strong>Plain Text (<code>.txt</code>):</strong> Lightweight UTF-8 backup ideal for archiving, searching, or copying into any other writing app.</li>
+          </ul>
+        </section>
+
+        <!-- 11 -->
+        <section class="guide-section" id="youtube-audio">
+          <span class="section-index">Section 11</span>
+          <h2>YouTube Transcriber, Splitter &amp; Vocal Separation</h2>
+          <p>Beyond live interviews, AI Recorder includes a practical audio toolkit for sermons, lectures, archival videos, and long recordings:</p>
+          <ul>
+            <li><strong>YouTube Transcriber with History:</strong> Paste a YouTube link to extract audio and transcribe it. Completed YouTube transcripts are saved permanently alongside recorded transcripts so you can reopen, edit, merge, or export them as PDF/DOCX anytime.</li>
+            <li><strong>Audio Splitting &amp; Trimming:</strong> Slice oversized recordings into clean equal clips saved under <code>Music/AI Recorder/Audio Splits/</code>, or trim exact start/end ranges before transcribing.</li>
+            <li><strong>On-Device Vocal Separation:</strong> Separate vocals and background music locally on Android without uploading audio to third-party stem services.</li>
+          </ul>
+        </section>
+
+        <!-- 12 -->
+        <section class="guide-section" id="cloud-sync">
+          <span class="section-index">Section 12</span>
+          <h2>Cloud Sync, Privacy &amp; Security</h2>
+          <p>AI Recorder separates <strong>public open-source builds</strong> from <strong>private personal builds</strong> so your personal API keys and sync server credentials are never exposed on GitHub.</p>
+          <ul>
+            <li><strong>Bi-Directional Transcript &amp; Audio Sync:</strong> When configured with your private sync server, Android automatically pulls newer cloud files and pushes all existing local <code>.txt</code> transcripts (deduplicating <code>\u200B</code> zero-width characters and always keeping the newest copy). Desktop polls automatically and pulls edits back and forth.</li>
+            <li><strong>Zero Secrets in Public Releases:</strong> GitHub Actions strips all private config files using <code>-PpublicBuild=true</code> on Android and clean packaging on Desktop. Public releases ship empty key fields ready for each user's own keys.</li>
+            <li><strong>HTTPS &amp; CORS Ready:</strong> The Web App enforces <code>https://</code> sync URLs from HTTPS origins and saves credentials solely in browser <code>localStorage</code> with a 1-click <strong>Clear Keys</strong> button for shared computers.</li>
+            <li><strong>XSS-Safe Rendering:</strong> All cloud titles and transcript text rendered into HTML previews inside the Web App are escaped cleanly.</li>
+          </ul>
+        </section>
+
+        <!-- 13 -->
+        <section class="guide-section" id="auto-updates">
+          <span class="section-index">Section 13</span>
+          <h2>Auto-Updates &amp; Local Data Preservation</h2>
+          <p>Designed for non-technical family members who shouldn't have to hunt for new installers, every platform updates cleanly while keeping existing recordings, transcripts, and API keys untouched:</p>
+          <ul>
+            <li><strong>Android:</strong> Built-in updater checks GitHub Releases and installs the signed APK in place—never clearing app DataStore preferences or shared <code>Documents/AI Recorder/</code> files.</li>
+            <li><strong>Windows:</strong> Powered by <code>electron-updater</code> with NSIS silent install and SHA-512 verification against <code>latest.yml</code>.</li>
+            <li><strong>macOS (Unsigned Auto-Updater):</strong> Because Squirrel.Mac requires an Apple Developer ID certificate, AI Recorder includes a custom macOS updater that fetches <code>latest-mac.yml</code>, verifies the <strong>SHA-512 checksum</strong> of the downloaded <code>-mac.zip</code>, extracts via <code>ditto</code>, safely swaps the <code>.app</code> bundle (with an admin prompt fallback if originally installed as <code>root</code> via <code>.pkg</code>), clears quarantine, and relaunches automatically.</li>
+          </ul>
+        </section>
+
+        <!-- 14 -->
+        <section class="guide-section" id="accessibility">
+          <span class="section-index">Section 14</span>
+          <h2>Accessibility, Readability &amp; Ergonomics</h2>
+          <p>Comfort during hours of reading and proofreading Malayalam script is central to the design across every platform:</p>
+          <ul>
+            <li><strong>13&quot; Laptop-Friendly Scaling:</strong> Desktop button heights, text sizes, and alignment were tuned specifically for crisp legibility on compact 13-inch displays without cramped labels or inconsistent export button sizes.</li>
+            <li><strong>Light &amp; Dark Modes + 6 Theme Accents:</strong> Choose Purple, Blue, Teal, Emerald, Amber, or Rose inside the app Settings; the app logo, active controls, and highlights sync instantly.</li>
+            <li><strong>Dynamic Font Sizing:</strong> Quick <code>A−</code> / <code>A+</code> controls in the editor footer adjust Malayalam reading size smoothly without changing export formatting.</li>
+            <li><strong>High-Contrast Focus &amp; Clear Feedback:</strong> Toasts and inline status pills communicate save state, sync state, quota rotation, speech errors, and missing text selection clearly instead of failing silently.</li>
+          </ul>
+          <div class="table-wrap">
+            <table class="guide-table">
+              <thead>
+                <tr><th>Shortcut (Desktop / Web)</th><th>Action</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><code>Space</code> (after Latin word)</td><td>Auto-convert Manglish word to top Malayalam suggestion</td></tr>
+                <tr><td><code>Ctrl+Space</code></td><td>Play / Pause linked audio in Segments Mode</td></tr>
+                <tr><td><code>Ctrl+Left / Right</code></td><td>Seek backward / forward in audio</td></tr>
+                <tr><td><code>Ctrl+M</code></td><td>Toggle Manglish keyboard ON / OFF</td></tr>
+                <tr><td><code>Alt+M</code></td><td>Toggle Malayalam Voice Typing (Mic)</td></tr>
+                <tr><td><code>Ctrl+S</code></td><td>Save / Export transcript</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- 15 -->
+        <section class="guide-section" id="web-app">
+          <span class="section-index">Section 15</span>
+          <h2>Web App Companion</h2>
+          <p>Need to check or edit a transcript from a Chromebook, borrowed laptop, or browser without installing anything? The <a href="../app/" style="color:var(--accent);text-decoration:underline;">AI Recorder Web App</a> mirrors the exact Desktop Companion Material 3 interface right over HTTPS.</p>
+          <ul>
+            <li><strong>Identical Layout, Zero Clutter:</strong> Same topbar (<code>Sync</code>, <code>Settings</code>, theme toggle), same <code>Recordings</code> / <code>Transcripts</code> sidebar, and same single-row editor toolbar (<code>Segments Mode</code>, <code>Manglish</code>, <code>Mic</code>, <code>Find</code>, <code>More</code>, <code>AI Rewrite</code>, <code>Book View</code>, <code>Export</code>).</li>
+            <li><strong>Browser Capabilities:</strong> Supports audio uploads &amp; cloud audio transcription (up to <code>18 MB</code> inline browser limit), image/PDF OCR, document merging, print-ready PDF, Word (<code>.doc</code>), and <code>.txt</code> exports.</li>
+            <li><strong>Shared-Computer Safety:</strong> All keys live only inside <code>localStorage</code>. Click <strong>Settings → Clear Keys</strong> when finished on a public or shared device.</li>
+          </ul>
+          <div class="callout">
+            <strong>Ready to try it?</strong> Download the latest installer from the <a href="../#downloads" style="color:var(--accent);text-decoration:underline;">Downloads section</a> or launch the <a href="../app/" style="color:var(--accent);text-decoration:underline;">Web App</a> directly in your browser.
+          </div>
+        </section>
+      </article>
+    </div>
+  </main>
+
+  <!-- Footer -->
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <span class="brand-name">AI Recorder</span>
+        <p>Built by <a href="https://github.com/faithpoovathingal" target="_blank" rel="noopener">Faith Poovathingal</a> for Malayalam writers, interviewers, and storytellers.</p>
+      </div>
+      <div class="footer-links">
+        <a href="../">Home</a>
+        <a href="../app/">Web App</a>
+        <a href="https://github.com/faithpoovathingal/AI-Recorder" target="_blank" rel="noopener">GitHub Repo</a>
+        <a href="https://github.com/faithpoovathingal/AI-Recorder/releases" target="_blank" rel="noopener">Releases</a>
+        <a href="https://buymeacoffee.com/faithpoovathingal" target="_blank" rel="noopener" class="bmac-link">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><line x1="6" y1="2" x2="6" y2="4"/><line x1="10" y1="2" x2="10" y2="4"/><line x1="14" y1="2" x2="14" y2="4"/></svg>
+          Buy Me a Coffee
+        </a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="../app.js"></script>
+  <script>
+    // Highlight active section in the sticky Table of Contents while scrolling
+    (function () {
+      const links = Array.from(document.querySelectorAll('#toc-list a'));
+      const sections = links.map(a => document.querySelector(a.getAttribute('href'))).filter(Boolean);
+      if (!('IntersectionObserver' in window) || !sections.length) return;
+      const obs = new IntersectionObserver((entries) => {
+        const visible = entries.filter(e => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+        if (!visible.length) return;
+        const id = '#' + visible[0].target.id;
+        links.forEach(a => a.classList.toggle('active', a.getAttribute('href') === id));
+      }, { rootMargin: '-18% 0px -65% 0px', threshold: 0 });
+      sections.forEach(sec => obs.observe(sec));
+    })();
+  </script>
+</body>
+</html>
