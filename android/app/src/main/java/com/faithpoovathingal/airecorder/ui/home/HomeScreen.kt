@@ -31,9 +31,11 @@ import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.ContentCut
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.DocumentScanner
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.GraphicEq
+import androidx.compose.material.icons.outlined.LibraryBooks
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.MoreVert
@@ -90,6 +92,8 @@ fun HomeScreen(
     onChooseFile: () -> Unit = {},
     onYouTubeUrl: () -> Unit = {},
     onYouTubeTranscribe: () -> Unit = {},
+    onScanOcr: () -> Unit = {},
+    onMergeDocs: () -> Unit = {},
     onOpenLibrary: () -> Unit = {},
     onOpenSplits: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
@@ -175,6 +179,21 @@ fun HomeScreen(
                         icon = Icons.Outlined.Description,
                         title = "YT Transcriber",
                         onClick = onYouTubeTranscribe,
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SecondaryToolCard(
+                        modifier = Modifier.weight(1f),
+                        icon = Icons.Outlined.DocumentScanner,
+                        title = "Scan & OCR",
+                        onClick = onScanOcr,
+                    )
+                    SecondaryToolCard(
+                        modifier = Modifier.weight(1f),
+                        icon = Icons.Outlined.LibraryBooks,
+                        title = "Merge Docs",
+                        onClick = onMergeDocs,
                     )
                 }
 

@@ -89,6 +89,7 @@ fun SettingsScreen(
     onToggleAutoPause: (Boolean) -> Unit = {},
     onSaveApiKeys: (String) -> Unit = {},
     onSaveCloudSync: (String, String) -> Unit = { _, _ -> },
+    onSelectLanguage: (com.faithpoovathingal.airecorder.data.settings.AppLanguage) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -99,6 +100,7 @@ fun SettingsScreen(
     var showQualityDialog by remember { mutableStateOf(false) }
     var showApiKeyDialog by remember { mutableStateOf(false) }
     var showCloudSyncDialog by remember { mutableStateOf(false) }
+    var showLanguageDialog by remember { mutableStateOf(false) }
 
     Column(
         modifier
@@ -160,6 +162,16 @@ fun SettingsScreen(
             )
 
             // 3. AI Transcription
+            Spacer(Modifier.height(24.dp))
+            GroupLabel("Region & Language")
+            SettingRow(
+                icon = Icons.Outlined.GraphicEq,
+                iconTint = accent.base,
+                title = "Language & region",
+                subtitle = "Transcription, keyboard, voice mic, AI Rewrite & OCR",
+                value = "${uiState.appLanguage.name} (${uiState.appLanguage.speechLocale})",
+                onClick = { showLanguageDialog = true },
+            )
             Spacer(Modifier.height(24.dp))
             GroupLabel("AI Transcription")
             val keyCount = uiState.geminiApiKeys.size
@@ -327,6 +339,60 @@ fun SettingsScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showQualityDialog = false }) {
+                    Text("Close", color = accent.base)
+                }
+            },
+        )
+    }
+
+    if (showLanguageDialog) {
+        AlertDialog(
+            onDismissRequest = { showLanguageDialog = false },
+            containerColor = Surface,
+            title = { Text("Region & Language", color = TextPrimary) },
+            text = {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(340.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    com.faithpoovathingal.airecorder.data.settings.AppLanguage.ALL.forEach { lang ->
+                        val selected = uiState.appLanguage.code == lang.code
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(if (selected) accent.base.copy(alpha = 0.14f) else SurfaceElevated)
+                                .clickable {
+                                    onSelectLanguage(lang)
+                                    showLanguageDialog = false
+                                }
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    "${lang.name} — ${lang.nativeName}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = TextPrimary,
+                                )
+                                Text(
+                                    "${lang.region} · ${lang.speechLocale}${lang.keyboardLabel?.let { " · $it" } ?: ""}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = TextSecondary,
+                                )
+                            }
+                            if (selected) {
+                                Icon(Icons.Outlined.Check, null, tint = accent.base, modifier = Modifier.size(18.dp))
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showLanguageDialog = false }) {
                     Text("Close", color = accent.base)
                 }
             },

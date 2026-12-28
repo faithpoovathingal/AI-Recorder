@@ -318,6 +318,33 @@ async function openSettingsModal() {
         <div id="set-key-count" style="font-size:11.5px;color:var(--text-secondary);margin-top:4px;">${existingKeys.length} custom key(s) configured</div>
       </div>
       <div class="modal-field">
+        <label>Region &amp; Language</label>
+        <select id="set-language">
+          ${[
+            ['ml','Malayalam — മലയാളം (India · Manglish)'],
+            ['en','English (Global)'],
+            ['hi','Hindi — हिन्दी (India · Hinglish)'],
+            ['ta','Tamil — தமிழ் (India · Tanglish)'],
+            ['kn','Kannada — ಕನ್ನಡ (India · Kanglish)'],
+            ['te','Telugu — తెలుగు (India · Tenglish)'],
+            ['bn','Bengali — বাংলা (India · Banglish)'],
+            ['mr','Marathi — मराठी (India)'],
+            ['gu','Gujarati — ગુજરાતી (India · Gujlish)'],
+            ['pa','Punjabi — ਪੰਜਾਬੀ (India)'],
+            ['zh','Chinese — 简体中文 (China · Pinyin)'],
+            ['ja','Japanese — 日本語 (Japan · Romaji)'],
+            ['ko','Korean — 한국어 (Korea)'],
+            ['ar','Arabic — العربية (Arabizi)'],
+            ['fr','French — Français (France)'],
+            ['es','Spanish — Español'],
+            ['de','German — Deutsch'],
+            ['pt','Portuguese — Português'],
+            ['it','Italian — Italiano'],
+            ['ru','Russian — Русский'],
+          ].map(([c, label]) => `<option value="${c}" ${(state.settings.language || 'ml') === c ? 'selected' : ''}>${label}</option>`).join('')}
+        </select>
+      </div>
+      <div class="modal-field">
         <label>Default Playback Speed</label>
         <select id="set-speed">
           ${[0.75, 1, 1.25, 1.5, 2].map(v => `<option value="${v}" ${Number(state.settings.playbackSpeed || 1) === v ? 'selected' : ''}>${v}x</option>`).join('')}
@@ -411,9 +438,10 @@ async function openSettingsModal() {
     const geminiApiKeys = [...new Set(taKeys.value.split(/[\r\n,]+/).map(s => s.trim()).filter(Boolean))];
     const geminiApiKey = geminiApiKeys[0] || '';
     const playbackSpeed = parseFloat(backdrop.querySelector('#set-speed').value) || 1;
+    const language = backdrop.querySelector('#set-language').value || 'ml';
     const syncServerUrl = backdrop.querySelector('#set-sync-url').value.trim();
     const syncApiKey = backdrop.querySelector('#set-sync-key').value.trim();
-    const res = await window.air.saveSettings({ geminiApiKeys, geminiApiKey, playbackSpeed, syncServerUrl, syncApiKey, accentColor: selectedAccent });
+    const res = await window.air.saveSettings({ geminiApiKeys, geminiApiKey, playbackSpeed, language, syncServerUrl, syncApiKey, accentColor: selectedAccent });
     if (res.ok) {
       state.settings = res.settings;
       applyAccent(selectedAccent);

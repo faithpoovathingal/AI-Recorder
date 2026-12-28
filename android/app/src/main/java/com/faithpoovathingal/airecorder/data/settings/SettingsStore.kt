@@ -49,6 +49,7 @@ class SettingsStore(private val context: Context) {
     private val cloudSyncEnabledPref = booleanPreferencesKey("cloud_sync_enabled")
     private val syncServerUrlPref = stringPreferencesKey("sync_server_url")
     private val syncApiKeyPref = stringPreferencesKey("sync_api_key")
+    private val appLanguagePref = stringPreferencesKey("app_language")
 
     val vocalFormat: Flow<StemFormat> = context.settingsDataStore.data.map { StemFormat.from(it[vocalKey]) }
     val accentColor: Flow<String?> = context.settingsDataStore.data.map { it[accentKey] }
@@ -77,6 +78,9 @@ class SettingsStore(private val context: Context) {
     }
     val syncApiKey: Flow<String> = context.settingsDataStore.data.map {
         (it[syncApiKeyPref] ?: BuildConfig.DEFAULT_SYNC_API_KEY).trim()
+    }
+    val appLanguage: Flow<AppLanguage> = context.settingsDataStore.data.map {
+        AppLanguage.fromCode(it[appLanguagePref])
     }
 
     /**
@@ -153,5 +157,9 @@ class SettingsStore(private val context: Context) {
 
     suspend fun setSyncApiKey(key: String) {
         context.settingsDataStore.edit { it[syncApiKeyPref] = key.trim() }
+    }
+
+    suspend fun setAppLanguage(code: String) {
+        context.settingsDataStore.edit { it[appLanguagePref] = AppLanguage.fromCode(code).code }
     }
 }

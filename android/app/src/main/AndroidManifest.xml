@@ -20,6 +20,15 @@
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="28" />
 
+    <!-- Required on Android 11+ (targetSdk 36) so SpeechRecognizer can see installed speech services -->
+    <queries>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+        <package android:name="com.google.android.tts" />
+        <package android:name="com.google.android.googlequicksearchbox" />
+    </queries>
+
     <application
         android:usesCleartextTraffic="true"
         android:requestLegacyExternalStorage="true"

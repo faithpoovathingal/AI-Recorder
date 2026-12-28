@@ -1,5 +1,6 @@
 package com.faithpoovathingal.airecorder.data.stt
 
+import android.util.Log
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
@@ -14,27 +15,36 @@ import org.json.JSONArray
  */
 object ManglishTransliterator {
 
+    private const val TAG = "Manglish"
     private val cache = ConcurrentHashMap<String, List<String>>()
 
-    suspend fun suggest(word: String): List<String> = withContext(Dispatchers.IO) {
+    fun getCached(word: String, itc: String = "ml-t-i0-und"): List<String>? =
+        cache["$itc|${word.trim().lowercase()}"]
+
+    suspend fun suggest(word: String, itc: String = "ml-t-i0-und"): List<String> = withContext(Dispatchers.IO) {
         val clean = word.trim()
-        if (clean.isEmpty() || !clean.all { it.isLetter() && it.code < 128 }) {
+        if (itc.isBlank() || clean.isEmpty() || !clean.all { it.isLetter() && it.code < 128 }) {
             return@withContext emptyList()
         }
-        val key = clean.lowercase()
+        val key = "$itc|${clean.lowercase()}"
         cache[key]?.let { return@withContext it }
 
         val suggestions = runCatching {
             val url = URL(
                 "https://inputtools.google.com/request?text=${URLEncoder.encode(clean, "UTF-8")}" +
-                    "&itc=ml-t-i0-und&num=5&cp=0&cs=1&ie=utf-8&oe=utf-8&app=airecorder"
+                    "&itc=${URLEncoder.encode(itc, "UTF-8")}&num=5&cp=0&cs=1&ie=utf-8&oe=utf-8&app=airecorder"
             )
             val conn = (url.openConnection() as HttpURLConnection).apply {
-                connectTimeout = 3000
-                readTimeout = 3000
-                setRequestProperty("User-Agent", "AIRecorder-Android")
+                connectTimeout = 4000
+                readTimeout = 4000
+                setRequestProperty("User-Agent", "Mozilla/5.0 AIRecorder-Android")
             }
-            if (conn.responseCode !in 200..299) return@runCatching emptyList()
+            val code = conn.responseCode
+            if (code !in 200..299) {
+                Log.w(TAG, "inputtools HTTP $code for '$clean'")
+                conn.disconnect()
+                return@runCatching emptyList()
+            }
             val body = conn.inputStream.bufferedReader().use { it.readText() }
             conn.disconnect()
 
@@ -48,6 +58,8 @@ object ManglishTransliterator {
                     if (c.isNotEmpty() && c !in this) add(c)
                 }
             }
+        }.onFailure { err ->
+            Log.w(TAG, "Transliteration failed for '$clean': ${err.message}")
         }.getOrDefault(emptyList())
 
         if (suggestions.isNotEmpty()) {

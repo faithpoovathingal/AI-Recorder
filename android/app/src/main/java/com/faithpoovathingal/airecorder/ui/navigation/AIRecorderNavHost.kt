@@ -42,8 +42,14 @@ import com.faithpoovathingal.airecorder.ui.settings.SettingFormatScreen
 import com.faithpoovathingal.airecorder.ui.settings.SettingThemeScreen
 import com.faithpoovathingal.airecorder.ui.settings.SettingsScreen
 import com.faithpoovathingal.airecorder.ui.settings.SettingsViewModel
+import androidx.compose.runtime.setValue
+import com.faithpoovathingal.airecorder.ui.ocr.ScanOcrScreen
+import com.faithpoovathingal.airecorder.ui.transcript.MergeTranscriptsDialog
 import com.faithpoovathingal.airecorder.ui.update.UpdateDialog
 import com.faithpoovathingal.airecorder.ui.update.UpdateViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.faithpoovathingal.airecorder.ui.split.SplitScreen
 import com.faithpoovathingal.airecorder.ui.split.SplitViewModel
 import com.faithpoovathingal.airecorder.ui.trim.TrimAudioScreen
@@ -58,6 +64,7 @@ private object Routes {
     const val RECORD = "record"
     const val RECORDINGS_HISTORY = "recordings_history"
     const val SPLIT_FILES = "split_files"
+    const val SCAN_OCR = "scan_ocr"
     const val TRANSCRIPT = "transcript/{name}/{source}"
     const val LIBRARY = "library"
     const val SETTINGS = "settings"
@@ -143,6 +150,14 @@ fun AIRecorderNavHost(
             }
             val updateViewModel: UpdateViewModel = viewModel(factory = UpdateViewModel.Factory)
             val updateState by updateViewModel.state.collectAsStateWithLifecycle()
+            val homeScope = androidx.compose.runtime.rememberCoroutineScope()
+            var showHomeMergeDialog by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+            val docsDir = androidx.compose.runtime.remember {
+                java.io.File(
+                    android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOCUMENTS),
+                    com.faithpoovathingal.airecorder.data.audio.AIRecorderStorage.transcripts,
+                ).apply { mkdirs() }
+            }
             LaunchedEffect(Unit) { updateViewModel.autoCheck() }
             Box {
                 HomeScreen(
@@ -151,12 +166,42 @@ fun AIRecorderNavHost(
                     onChooseFile = { picker.launch("audio/*") },
                     onYouTubeUrl = { navController.navigate(Routes.youtube(mode = "split")) },
                     onYouTubeTranscribe = { navController.navigate(Routes.youtube(mode = "transcribe")) },
+                    onScanOcr = { navController.navigate(Routes.SCAN_OCR) },
+                    onMergeDocs = { showHomeMergeDialog = true },
                     onOpenLibrary = { navController.navigate(Routes.recordingsHistory()) },
                     onOpenSplits = { navController.navigate(Routes.splitFiles()) },
                     onOpenSettings = { navController.navigate(Routes.SETTINGS) },
                     onRecentClick = { openLibraryItem(navController, it) },
                     onRecentDelete = { homeViewModel.delete(it.id) },
                 )
+                if (showHomeMergeDialog) {
+                    MergeTranscriptsDialog(
+                        docsDir = docsDir,
+                        onDismiss = { showHomeMergeDialog = false },
+                        onMerge = { selectedFiles, mergedTitle ->
+                            showHomeMergeDialog = false
+                            homeScope.launch {
+                                val (safeName, mTxt) = withContext(Dispatchers.IO) {
+                                    val combined = selectedFiles.joinToString("\n\n---\n\n") { f ->
+                                        "## ${f.nameWithoutExtension}\n\n${f.readText().trim()}"
+                                    }
+                                    val name = com.faithpoovathingal.airecorder.data.audio.AIRecorderStorage
+                                        .sanitize(mergedTitle).ifBlank { "Merged_Transcript" }
+                                    val txt = java.io.File(docsDir, "$name.txt").apply { writeText(combined) }
+                                    val docx = java.io.File(docsDir, "$name.docx")
+                                    val pdf = java.io.File(docsDir, "$name.pdf")
+                                    com.faithpoovathingal.airecorder.data.docx.DocxWriter.write(combined, docx, mergedTitle)
+                                    com.faithpoovathingal.airecorder.data.pdf.PdfDocumentExporter.exportToPdf(name, "", combined, pdf)
+                                    com.faithpoovathingal.airecorder.data.cloudsync.CloudSyncManager.autoUploadTranscript(context, txt, name)
+                                    Pair(name, txt)
+                                }
+                                android.widget.Toast.makeText(context, "Merged ${selectedFiles.size} documents ✓", android.widget.Toast.LENGTH_SHORT).show()
+                                homeViewModel.refresh()
+                                navController.navigate(Routes.transcript(safeName, mTxt.absolutePath))
+                            }
+                        },
+                    )
+                }
                 UpdateDialog(
                     state = updateState,
                     onUpdate = updateViewModel::update,
@@ -167,6 +212,15 @@ fun AIRecorderNavHost(
                     onDismiss = updateViewModel::dismiss,
                 )
             }
+        }
+        composable(Routes.SCAN_OCR) {
+            ScanOcrScreen(
+                onBack = navController::popBackStack,
+                onExtracted = { title, txtPath ->
+                    navController.popBackStack()
+                    navController.navigate(Routes.transcript(title, txtPath))
+                },
+            )
         }
         composable(Routes.SETTINGS) {
             val viewModel: SettingsViewModel = viewModel(factory = SettingsViewModel.Factory)
@@ -181,6 +235,7 @@ fun AIRecorderNavHost(
                 onToggleAutoPause = viewModel::setAutoPauseOnCall,
                 onSaveApiKeys = viewModel::setGeminiApiKeys,
                 onSaveCloudSync = viewModel::setCloudSyncConfig,
+                onSelectLanguage = viewModel::setAppLanguage,
             )
         }
         composable(Routes.SETTINGS_ABOUT) {

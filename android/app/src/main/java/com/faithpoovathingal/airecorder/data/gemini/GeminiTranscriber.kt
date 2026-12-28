@@ -35,6 +35,7 @@ object GeminiTranscriber {
         context: Context,
         source: String,
         apiKeys: List<String> = listOf(DEFAULT_API_KEY),
+        language: com.faithpoovathingal.airecorder.data.settings.AppLanguage = com.faithpoovathingal.airecorder.data.settings.AppLanguage.MALAYALAM,
         onProgress: (status: String, partialText: String?) -> Unit = { _, _ -> },
     ): Result<String> = withContext(Dispatchers.IO) {
         runCatching {
@@ -67,9 +68,9 @@ object GeminiTranscriber {
             val up = uploaded ?: throw (lastQuota ?: RuntimeException("Audio upload failed"))
             try {
                 if (durationMs > WINDOW_THRESHOLD_MS) {
-                    transcribeLongAudioInWindows(up, keys, durationMs, onProgress)
+                    transcribeLongAudioInWindows(up, keys, durationMs, language, onProgress)
                 } else {
-                    transcribeSingleAudio(up, keys, onProgress)
+                    transcribeSingleAudio(up, keys, language, onProgress)
                 }
             } finally {
                 uploadKey?.let { deleteFile(up.name, it) }
@@ -80,13 +81,14 @@ object GeminiTranscriber {
     private fun transcribeSingleAudio(
         uploaded: UploadedFile,
         keys: List<String>,
+        language: com.faithpoovathingal.airecorder.data.settings.AppLanguage,
         onProgress: (status: String, partialText: String?) -> Unit,
     ): String {
         onProgress("Audio uploaded. Starting full transcription...", null)
         val firstResult = generateTranscriptStream(
             uploaded = uploaded,
             apiKeys = keys,
-            prompt = buildSinglePassPrompt(),
+            prompt = buildSinglePassPrompt(language),
             prefixText = null,
             onStream = { status, partial -> onProgress(status, partial) },
             onRetryWait = { msg -> onProgress(msg, null) },
@@ -122,6 +124,7 @@ object GeminiTranscriber {
         uploaded: UploadedFile,
         keys: List<String>,
         durationMs: Long,
+        language: com.faithpoovathingal.airecorder.data.settings.AppLanguage,
         onProgress: (status: String, partialText: String?) -> Unit,
     ): String {
         val windows = mutableListOf<Pair<Long, Long>>()
@@ -150,7 +153,7 @@ object GeminiTranscriber {
                 fullTranscript.toString().lines().filter { it.isNotBlank() }.takeLast(4).joinToString("\n")
             } else ""
 
-            val prompt = if (i == 0) buildFirstWindowPrompt(startTag, endTag) else buildNextWindowPrompt(startTag, endTag, previousTail)
+            val prompt = if (i == 0) buildFirstWindowPrompt(startTag, endTag, language) else buildNextWindowPrompt(startTag, endTag, previousTail, language)
 
             val prefix = fullTranscript.toString().ifBlank { null }
             onProgress("$label: Starting...", prefix)
@@ -206,43 +209,43 @@ object GeminiTranscriber {
         return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%02d:%02d".format(m, s)
     }
 
-    private fun buildSinglePassPrompt(): String =
-        """You are an expert Malayalam transcriber. Transcribe the ENTIRE interview recording verbatim into Malayalam from the first second to the very last second.
+    private fun buildSinglePassPrompt(lang: com.faithpoovathingal.airecorder.data.settings.AppLanguage): String =
+        """You are an expert ${lang.name} transcriber. Transcribe the ENTIRE interview recording verbatim into ${lang.name} from the first second to the very last second.
 Strict Rules:
 1. Transcribe the complete discussion word-for-word without skipping, summarizing, or shortening anything.
-2. Identify speakers consistently as 'വ്യക്തി 1:', 'വ്യക്തി 2:' (or specific names if introduced in the conversation).
+2. Identify speakers consistently as '${lang.speakerLabel} 1:', '${lang.speakerLabel} 2:' (or specific names if introduced in the conversation).
 3. Start the document with:
-   # [A short descriptive heading in Malayalam reflecting the discussion topic]
-   <u>[A one-line subtitle in Malayalam describing the context of the conversation]</u>
+   # [A short descriptive heading in ${lang.name} reflecting the discussion topic]
+   <u>[A one-line subtitle in ${lang.name} describing the context of the conversation]</u>
 4. Format every dialogue turn on its own paragraph with bold speaker label:
-   **വ്യക്തി 1:** [Text in Malayalam]
-   **വ്യക്തി 2:** [Text in Malayalam]
-5. Capture laughter or pauses parenthetically in Malayalam, e.g. (ചിരിക്കുന്നു).
-6. Use standard Malayalam punctuation and spelling."""
+   **${lang.speakerLabel} 1:** [Text in ${lang.name}]
+   **${lang.speakerLabel} 2:** [Text in ${lang.name}]
+5. Capture laughter or pauses parenthetically in ${lang.name}.
+6. ${lang.scriptRule}"""
 
-    private fun buildFirstWindowPrompt(startTag: String, endTag: String): String =
-        """You are an expert Malayalam transcriber. Transcribe ONLY the time portion from $startTag to $endTag of this audio recording verbatim in Malayalam.
+    private fun buildFirstWindowPrompt(startTag: String, endTag: String, lang: com.faithpoovathingal.airecorder.data.settings.AppLanguage): String =
+        """You are an expert ${lang.name} transcriber. Transcribe ONLY the time portion from $startTag to $endTag of this audio recording verbatim in ${lang.name}.
 Strict Rules:
 1. Transcribe every single spoken word between $startTag and $endTag word-for-word without skipping, summarizing, or compressing anything. Do NOT transcribe past $endTag.
-2. Identify speakers consistently as 'വ്യക്തി 1:', 'വ്യക്തി 2:' (or specific names if introduced).
+2. Identify speakers consistently as '${lang.speakerLabel} 1:', '${lang.speakerLabel} 2:' (or specific names if introduced).
 3. Start the document with:
-   # [A short descriptive heading in Malayalam reflecting the discussion topic]
-   <u>[A one-line subtitle in Malayalam describing the context of the conversation]</u>
+   # [A short descriptive heading in ${lang.name} reflecting the discussion topic]
+   <u>[A one-line subtitle in ${lang.name} describing the context of the conversation]</u>
 4. Format every dialogue turn on its own paragraph with bold speaker label:
-   **വ്യക്തി 1:** [Text in Malayalam]
-   **വ്യക്തി 2:** [Text in Malayalam]
-5. Capture laughter or pauses parenthetically in Malayalam, e.g. (ചിരിക്കുന്നു).
-6. Use standard Malayalam punctuation and spelling."""
+   **${lang.speakerLabel} 1:** [Text in ${lang.name}]
+   **${lang.speakerLabel} 2:** [Text in ${lang.name}]
+5. Capture laughter or pauses parenthetically in ${lang.name}.
+6. ${lang.scriptRule}"""
 
-    private fun buildNextWindowPrompt(startTag: String, endTag: String, previousTail: String): String {
+    private fun buildNextWindowPrompt(startTag: String, endTag: String, previousTail: String, lang: com.faithpoovathingal.airecorder.data.settings.AppLanguage): String {
         val ctx = if (previousTail.isNotBlank()) {
             "\nThe previous segment (ending around $startTag) finished with:\n\"\"\"\n$previousTail\n\"\"\"\nContinue seamlessly from right after those words.\n"
         } else ""
-        return """You are an expert Malayalam transcriber. Transcribe ONLY the time portion from $startTag to $endTag of this audio recording verbatim in Malayalam.$ctx
+        return """You are an expert ${lang.name} transcriber. Transcribe ONLY the time portion from $startTag to $endTag of this audio recording verbatim in ${lang.name}.$ctx
 Strict Rules:
 1. Do NOT repeat any title, heading, subtitle, or lines already transcribed before $startTag.
 2. Transcribe every single spoken word between $startTag and $endTag word-for-word without skipping, summarizing, or compressing anything.
-3. Keep the same speaker labels ('വ്യക്തി 1:', 'വ്യക്തി 2:', or names used previously).
+3. Keep the same speaker labels ('${lang.speakerLabel} 1:', '${lang.speakerLabel} 2:', or names used previously).
 4. Format every dialogue turn on its own paragraph with bold speaker label:
    **വ്യക്തി 1:** [Text in Malayalam]
    **വ്യക്തി 2:** [Text in Malayalam]
@@ -590,75 +593,106 @@ Strict Rules:
         apiKeys: List<String>,
         contextBefore: String = "",
         contextAfter: String = "",
+        language: com.faithpoovathingal.airecorder.data.settings.AppLanguage = com.faithpoovathingal.airecorder.data.settings.AppLanguage.MALAYALAM,
     ): Result<String> = withContext(Dispatchers.IO) {
         runCatching {
             val keys = apiKeys.map { it.trim() }.filter { it.isNotBlank() }.distinct()
             if (keys.isEmpty()) error("No Gemini API key configured. Add one in Settings.")
             val ctxBlock = buildString {
                 if (contextBefore.isNotBlank()) {
-                    append("Preceding context (for continuity only, do NOT include in output):\n")
-                    append(contextBefore.takeLast(400))
-                    append("\n\n")
+                    append("BEFORE: ")
+                    append(contextBefore.takeLast(450))
+                    append("\n")
                 }
+                append("<<<SELECTED>>>\n")
+                append(selectedText)
+                append("\n<<<END>>>\n")
                 if (contextAfter.isNotBlank()) {
-                    append("Following context (for continuity only, do NOT include in output):\n")
-                    append(contextAfter.take(300))
-                    append("\n\n")
+                    append("AFTER: ")
+                    append(contextAfter.take(250))
                 }
             }
             val prompt = """
-                Rewrite ONLY the selected Malayalam text below into clean, natural, well-punctuated first-person Malayalam book narrative prose.
+                Rewrite ONLY <<<SELECTED>>> into seamless first-person ${language.name} book prose.
+                - Merge Q&A/interview lines into direct first-person narrative. Remove speaker labels (**${language.speakerLabel} 1:**, etc.) and question framing.
                 - Preserve every fact, name, place, date, and emotional detail accurately.
-                - Remove filler words, stutters, and Q&A interviewer labels unless needed for context.
-                - Keep the author's authentic Malayalam voice and ensure it flows naturally with any surrounding context.
-                - Return ONLY the rewritten Malayalam text for the selected part, with no extra commentary.
+                - Match tone, tense, and continuity with BEFORE and AFTER without repeating them. Fix spelling/fillers.
+                - ${language.scriptRule}
+                - Output ONLY the rewritten ${language.name} text with no extra commentary.
 
-                ${ctxBlock}Selected text to rewrite:
-                $selectedText
+                $ctxBlock
             """.trimIndent()
 
             val payload = JSONObject().apply {
                 put("contents", JSONArray().put(
                     JSONObject().put("parts", JSONArray().put(JSONObject().put("text", prompt)))
                 ))
+                put("generationConfig", JSONObject().apply {
+                    put("temperature", 0.1)
+                    put("maxOutputTokens", (selectedText.length * 2).coerceIn(512, 4096))
+                })
             }.toString()
+
+            val models = listOf(
+                "gemini-3.6-flash",
+                "gemini-3.8-flash",
+                "gemini-3-flash-preview",
+                "gemini-flash-latest",
+                "gemini-2.5-flash",
+                "gemini-2.5-flash-lite",
+            )
 
             var lastErr: Throwable? = null
             for (key in keys) {
-                try {
-                    val url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=$key"
-                    val conn = (URL(url).openConnection() as HttpURLConnection).apply {
-                        requestMethod = "POST"
-                        doOutput = true
-                        connectTimeout = 15000
-                        readTimeout = 90000
-                        setRequestProperty("Content-Type", "application/json")
-                    }
-                    conn.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
-                    val code = conn.responseCode
-                    if (code !in 200..299) {
-                        val errBody = conn.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
-                        val quota = parseQuotaError(code, errBody)
-                        if (quota != null) {
-                            lastErr = quota
+                for (model in models) {
+                    var conn: HttpURLConnection? = null
+                    try {
+                        val url = "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$key"
+                        conn = (URL(url).openConnection() as HttpURLConnection).apply {
+                            requestMethod = "POST"
+                            doOutput = true
+                            connectTimeout = 15000
+                            readTimeout = 90000
+                            setRequestProperty("Content-Type", "application/json")
+                        }
+                        conn.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
+                        val code = conn.responseCode
+                        if (code !in 200..299) {
+                            val errBody = conn.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                            val shortErr = runCatching {
+                                JSONObject(errBody).optJSONObject("error")?.optString("message", "").orEmpty()
+                            }.getOrDefault("").ifBlank { errBody.take(180) }
+                            android.util.Log.w("GeminiRewrite", "$model HTTP $code: $shortErr")
+                            val quota = parseQuotaError(code, errBody)
+                            if (quota != null || code == 403 || code == 401) {
+                                lastErr = RuntimeException("API key error ($model HTTP $code): $shortErr")
+                                break // try next API key
+                            }
+                            lastErr = RuntimeException("$model HTTP $code: $shortErr")
+                            continue // try next model
+                        }
+                        val resp = conn.inputStream.bufferedReader().use { it.readText() }
+                        val root = JSONObject(resp)
+                        val out = root.optJSONArray("candidates")
+                            ?.optJSONObject(0)
+                            ?.optJSONObject("content")
+                            ?.optJSONArray("parts")
+                            ?.optJSONObject(0)
+                            ?.optString("text", "")
+                            ?.trim()
+                            .orEmpty()
+                        if (out.isBlank()) {
+                            lastErr = RuntimeException("Empty response from $model")
                             continue
                         }
-                        error("HTTP $code: $errBody")
+                        android.util.Log.i("GeminiRewrite", "Rewrote selection using $model")
+                        return@runCatching out
+                    } catch (t: Throwable) {
+                        android.util.Log.w("GeminiRewrite", "$model failed: ${t.message}")
+                        lastErr = t
+                    } finally {
+                        try { conn?.disconnect() } catch (_: Throwable) {}
                     }
-                    val resp = conn.inputStream.bufferedReader().use { it.readText() }
-                    val root = JSONObject(resp)
-                    val out = root.optJSONArray("candidates")
-                        ?.optJSONObject(0)
-                        ?.optJSONObject("content")
-                        ?.optJSONArray("parts")
-                        ?.optJSONObject(0)
-                        ?.optString("text", "")
-                        ?.trim()
-                        .orEmpty()
-                    if (out.isBlank()) error("Empty response from Gemini")
-                    return@runCatching out
-                } catch (t: Throwable) {
-                    lastErr = t
                 }
             }
             throw lastErr ?: RuntimeException("AI Rewrite failed")

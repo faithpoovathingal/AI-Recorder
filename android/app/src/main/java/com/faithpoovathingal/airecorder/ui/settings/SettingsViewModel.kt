@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.faithpoovathingal.airecorder.data.gemini.GeminiTranscriber
+import com.faithpoovathingal.airecorder.data.settings.AppLanguage
 import com.faithpoovathingal.airecorder.data.settings.RecordQuality
 import com.faithpoovathingal.airecorder.data.settings.SettingsStore
 import com.faithpoovathingal.airecorder.data.settings.StemFormat
@@ -29,6 +30,7 @@ data class SettingsUiState(
     val geminiApiKeys: List<String> = emptyList(),
     val syncServerUrl: String = "",
     val syncApiKey: String = "",
+    val appLanguage: AppLanguage = AppLanguage.MALAYALAM,
 )
 
 class SettingsViewModel(application: Application) : AndroidViewModel(application) {
@@ -45,6 +47,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             store.geminiApiKeys,
             store.syncServerUrl,
             store.syncApiKey,
+            store.appLanguage,
         ) { values ->
             @Suppress("UNCHECKED_CAST")
             SettingsUiState(
@@ -56,6 +59,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                 geminiApiKeys = values[5] as List<String>,
                 syncServerUrl = values[6] as String,
                 syncApiKey = values[7] as String,
+                appLanguage = values[8] as AppLanguage,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState())
 
@@ -76,6 +80,10 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         store.setSyncServerUrl(serverUrl)
         store.setSyncApiKey(apiKey)
         store.setCloudSyncEnabled(serverUrl.isNotBlank() && apiKey.isNotBlank())
+    }
+
+    fun setAppLanguage(language: AppLanguage) = viewModelScope.launch {
+        store.setAppLanguage(language.code)
     }
 
     companion object {

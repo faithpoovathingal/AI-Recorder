@@ -1,5 +1,6 @@
 package com.faithpoovathingal.airecorder.data.stt
 
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -29,6 +30,8 @@ class LiveSpeechRecognizer(
     private val onSegment: (LiveSegment) -> Unit,
     private val onPartial: (String) -> Unit,
     private val onStateChange: (State) -> Unit,
+    private val onError: (String) -> Unit = {},
+    private val languageProvider: () -> String = { "ml-IN" },
 ) {
     enum class State { IDLE, LISTENING, RESTARTING, ERROR }
 
@@ -43,6 +46,7 @@ class LiveSpeechRecognizer(
     private var listening = false
     private var restartCount = 0
     private var sessionStartMs = 0L
+    private var useFallbackService = false
     private val segments = mutableListOf<LiveSegment>()
     private var currentSpeaker = "വ്യക്തി 1"
 
@@ -51,26 +55,46 @@ class LiveSpeechRecognizer(
 
     fun start() {
         if (listening) return
-        if (!SpeechRecognizer.isRecognitionAvailable(context)) {
-            Log.w(TAG, "SpeechRecognizer not available on this device")
-            onStateChange(State.ERROR)
-            return
+        useFallbackService = false
+        val available = SpeechRecognizer.isRecognitionAvailable(context)
+        if (!available) {
+            // Even if default check returns false on MIUI/Android 12, try explicit Google service once
+            Log.w(TAG, "isRecognitionAvailable=false; attempting Google speech service fallback")
+            useFallbackService = true
         }
         sessionStartMs = System.currentTimeMillis()
         listening = true
-        startRecognizer()
+        try {
+            startRecognizer()
+        } catch (t: Throwable) {
+            Log.e(TAG, "Failed to start SpeechRecognizer", t)
+            listening = false
+            onStateChange(State.ERROR)
+            onError("Voice typing unavailable: ${t.message ?: "speech service error"}")
+        }
     }
 
     private fun startRecognizer() {
         try {
             recognizer?.destroy()
         } catch (_: Throwable) {}
-        recognizer = SpeechRecognizer.createSpeechRecognizer(context).apply {
+        recognizer = if (useFallbackService) {
+            SpeechRecognizer.createSpeechRecognizer(
+                context,
+                ComponentName(
+                    "com.google.android.googlequicksearchbox",
+                    "com.google.android.voicesearch.serviceapi.GoogleRecognitionService",
+                ),
+            )
+        } else {
+            SpeechRecognizer.createSpeechRecognizer(context)
+        }.apply {
             setRecognitionListener(listener)
             val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                val langTag = languageProvider().ifBlank { "ml-IN" }
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ml-IN")
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "ml-IN")
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, langTag)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, langTag)
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
                 // Prefer online (Gboard-quality); auto-falls back to offline pack if network drops
                 putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, false)
@@ -82,7 +106,9 @@ class LiveSpeechRecognizer(
     }
 
     private val listener = object : RecognitionListener {
-        override fun onReadyForSpeech(params: Bundle?) {}
+        override fun onReadyForSpeech(params: Bundle?) {
+            Log.d(TAG, "onReadyForSpeech (fallback=$useFallbackService)")
+        }
         override fun onBeginningOfSpeech() {}
         override fun onRmsChanged(rmsdB: Float) {}
         override fun onBufferReceived(buffer: ByteArray?) {}
@@ -91,17 +117,41 @@ class LiveSpeechRecognizer(
 
         override fun onError(error: Int) {
             if (!listening) return
-            // No match / speech timeout → immediately restart to keep the session alive
+            Log.w(TAG, "SpeechRecognizer onError=$error (fallback=$useFallbackService)")
             when (error) {
                 SpeechRecognizer.ERROR_NO_MATCH,
                 SpeechRecognizer.ERROR_SPEECH_TIMEOUT,
                 SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> {
-                    scheduleRestart(100)
+                    scheduleRestart(150)
                 }
-                SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> scheduleRestart(300)
+                SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> scheduleRestart(350)
                 SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> {
                     listening = false
                     onStateChange(State.ERROR)
+                    onError("Microphone permission denied for voice typing.")
+                }
+                SpeechRecognizer.ERROR_NETWORK -> {
+                    listening = false
+                    onStateChange(State.ERROR)
+                    onError("No internet connection for Malayalam voice typing.")
+                }
+                SpeechRecognizer.ERROR_AUDIO -> {
+                    listening = false
+                    onStateChange(State.ERROR)
+                    onError("Microphone error while starting voice typing.")
+                }
+                SpeechRecognizer.ERROR_CLIENT,
+                12, // ERROR_LANGUAGE_NOT_SUPPORTED (API 31+)
+                13 -> { // ERROR_LANGUAGE_UNAVAILABLE (API 31+)
+                    if (!useFallbackService) {
+                        Log.i(TAG, "Switching to GoogleRecognitionService fallback after error=$error")
+                        useFallbackService = true
+                        scheduleRestart(200)
+                    } else {
+                        listening = false
+                        onStateChange(State.ERROR)
+                        onError("Malayalam speech recognition error (code $error). Check Google app & Speech Services.")
+                    }
                 }
                 else -> scheduleRestart(500)
             }

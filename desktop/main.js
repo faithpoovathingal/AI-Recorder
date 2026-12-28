@@ -970,9 +970,11 @@ ipcMain.handle('clean-transcript', async (_e, { text, mode }) => {
 ipcMain.handle('rewrite-for-book', async (_e, { selectedText, contextBefore, contextAfter }) => {
   try {
     const { rewriteSelectionForBook } = require('./ocr-engine.js');
+    const { getLanguage } = require('./languages.js');
     const settings = loadSettings();
+    const lang = getLanguage(settings.language);
     const rewritten = await rewriteSelectionForBook(
-      { selectedText, contextBefore, contextAfter },
+      { selectedText, contextBefore, contextAfter, lang },
       null,
       getConfiguredKeys(settings)
     );
@@ -1530,12 +1532,15 @@ ipcMain.handle('save-segments', async (_e, txtPath, segments) => {
   }
 });
 
-// Smart Manglish candidate lookup via Google Input Tools (fast ~50ms, falls back cleanly when offline)
+// Smart phonetic transliteration lookup via Google Input Tools (uses selected Region & Language)
 ipcMain.handle('manglish-suggest', async (_e, word) => {
   if (!word || !/^[A-Za-z]{1,40}$/.test(word)) return { ok: false, candidates: [] };
+  const { getLanguage } = require('./languages.js');
+  const lang = getLanguage(loadSettings().language);
+  if (!lang.itc) return { ok: false, candidates: [] };
   return new Promise((resolve) => {
     const https = require('https');
-    const url = `https://inputtools.google.com/request?text=${encodeURIComponent(word)}&itc=ml-t-i0-und&num=5&cp=0&cs=1&ie=utf-8&oe=utf-8&app=demopage`;
+    const url = `https://inputtools.google.com/request?text=${encodeURIComponent(word)}&itc=${encodeURIComponent(lang.itc)}&num=5&cp=0&cs=1&ie=utf-8&oe=utf-8&app=demopage`;
     const req = https.get(url, { timeout: 900 }, (res) => {
       const chunks = [];
       res.on('data', c => chunks.push(c));

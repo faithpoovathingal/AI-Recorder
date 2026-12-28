@@ -53,7 +53,8 @@ object CloudSyncManager {
             FileInputStream(file).use { input -> conn.outputStream.use { out -> input.copyTo(out) } }
 
             val code = conn.responseCode
-            val body = conn.inputStream.bufferedReader().use { it.readText() }
+            val stream = if (code in 200..299) conn.inputStream else (conn.errorStream ?: conn.inputStream)
+            val body = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
             conn.disconnect()
 
             if (code !in 200..299) throw Exception("Upload failed HTTP $code: $body")
@@ -180,17 +181,35 @@ object CloudSyncManager {
                 com.faithpoovathingal.airecorder.data.audio.AIRecorderStorage.recordings,
             ).apply { mkdirs() }
 
+            val sanitize = { s: String ->
+                com.faithpoovathingal.airecorder.data.audio.AIRecorderStorage.sanitize(s)
+            }
+            val localTxtByKey = docsDir.listFiles()
+                .orEmpty()
+                .filter { it.isFile && it.extension.equals("txt", ignoreCase = true) }
+                .sortedBy { it.lastModified() }
+                .associateBy { sanitize(it.nameWithoutExtension).lowercase() }
+
             var pulled = 0
+            val cloudTxtUpdatedAt = mutableMapOf<String, Long>()
             for (rf in remote) {
                 val kind = rf.kind.lowercase()
                 val isTxt = kind == "txt"
                 val isAudio = kind in AUDIO_KINDS
                 if (!isTxt && !isAudio) continue
 
-                val cleanTitle = com.faithpoovathingal.airecorder.data.audio.AIRecorderStorage
-                    .sanitize(rf.title).ifBlank { if (isTxt) "Transcript" else "Recording" }
-                val targetFile = if (isTxt) File(docsDir, "$cleanTitle.txt") else File(audioDir, "$cleanTitle.$kind")
+                val cleanTitle = sanitize(rf.title).ifBlank { if (isTxt) "Transcript" else "Recording" }
+                val cleanKey = cleanTitle.lowercase()
                 val serverMs = if (rf.updatedAt > 1_000_000_000_000L) rf.updatedAt else rf.updatedAt * 1000L
+                if (isTxt) {
+                    val prev = cloudTxtUpdatedAt[cleanKey] ?: 0L
+                    if (serverMs > prev) cloudTxtUpdatedAt[cleanKey] = serverMs
+                }
+                val targetFile = if (isTxt) {
+                    localTxtByKey[cleanKey] ?: File(docsDir, "$cleanTitle.txt")
+                } else {
+                    File(audioDir, "$cleanTitle.$kind")
+                }
                 val needsPull = !targetFile.exists() || (serverMs > targetFile.lastModified() + 3000L)
                 if (!needsPull) continue
 
@@ -202,27 +221,41 @@ object CloudSyncManager {
                 }
             }
 
+            // Push any local transcripts in Documents/AI Recorder/Transcripts/ missing or newer than Oracle Cloud
+            var pushedTxt = 0
+            for ((cleanKey, file) in localTxtByKey) {
+                if (!file.isFile || file.length() == 0L) continue
+                val cleanTitle = sanitize(file.nameWithoutExtension).ifBlank { "Transcript" }
+                val cloudMs = cloudTxtUpdatedAt[cleanKey]
+                val needsPush = cloudMs == null || (file.lastModified() > cloudMs + 5000L)
+                if (needsPush) {
+                    val res = upload(context, file, cleanTitle, "txt", "phone")
+                    if (res.isSuccess) pushedTxt++
+                }
+            }
+
             // Also push any local recordings in Documents/AI Recorder/Recordings/ not yet on Oracle Cloud
             val cloudAudioKeys = remote
                 .filter { it.kind.lowercase() in AUDIO_KINDS }
                 .map {
-                    val t = com.faithpoovathingal.airecorder.data.audio.AIRecorderStorage
-                        .sanitize(it.title).lowercase()
+                    val t = sanitize(it.title).lowercase()
                     "$t|${it.kind.lowercase()}"
                 }
                 .toSet()
 
+            var pushedAudio = 0
             for (file in audioDir.listFiles().orEmpty()) {
                 if (!file.isFile || file.length() == 0L) continue
                 val ext = file.extension.lowercase()
                 if (ext !in AUDIO_KINDS) continue
-                val cleanTitle = com.faithpoovathingal.airecorder.data.audio.AIRecorderStorage
-                    .sanitize(file.nameWithoutExtension).ifBlank { "Recording" }
+                val cleanTitle = sanitize(file.nameWithoutExtension).ifBlank { "Recording" }
                 if ("${cleanTitle.lowercase()}|$ext" !in cloudAudioKeys) {
-                    upload(context, file, cleanTitle, ext, "phone")
+                    val res = upload(context, file, cleanTitle, ext, "phone")
+                    if (res.isSuccess) pushedAudio++
                 }
             }
 
+            Log.i(TAG, "Cloud sync finished: pulled=$pulled, pushedTxt=$pushedTxt, pushedAudio=$pushedAudio (remote=${remote.size})")
             pulled
         } catch (t: Throwable) {
             Log.w(TAG, "Cloud pull skipped: ${t.message}")

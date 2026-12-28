@@ -111,7 +111,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     companion object {
-        private const val RECENTS_MAX = 15
+        private const val RECENTS_MAX = 100
         val Factory = viewModelFactory {
             initializer { HomeViewModel(this[APPLICATION_KEY]!!) }
         }

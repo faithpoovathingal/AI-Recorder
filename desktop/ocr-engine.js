@@ -174,13 +174,17 @@ ${text}`;
   );
 }
 
-async function rewriteSelectionForBook({ selectedText, contextBefore = '', contextAfter = '' }, onProgress, keyOverrides) {
+async function rewriteSelectionForBook({ selectedText, contextBefore = '', contextAfter = '', lang = null }, onProgress, keyOverrides) {
   const ctxB = String(contextBefore || '').slice(-450);
   const ctxA = String(contextAfter || '').slice(0, 250);
-  const prompt = `Rewrite ONLY <<<SELECTED>>> into seamless first-person Malayalam book prose.
-- Merge Q&A/interview lines into direct first-person narrative (e.g. Q: "What is your relation with X?" A: "He is my brother" -> "X എന്റെ സഹോദരനാണ്."). Remove speaker labels (**വ്യക്തി 1:**, etc.) and question framing.
+  const langName = lang?.name || 'Malayalam';
+  const speaker = lang?.speaker || 'വ്യക്തി';
+  const scriptRule = lang?.scriptRule || '';
+  const prompt = `Rewrite ONLY <<<SELECTED>>> into seamless first-person ${langName} book prose.
+- Merge Q&A/interview lines into direct first-person narrative. Remove speaker labels (**${speaker} 1:**, etc.) and question framing.
 - Match tone, tense, and continuity with BEFORE and AFTER without repeating them. Fix spelling/fillers.
-- Output ONLY the rewritten Malayalam text.
+- ${scriptRule}
+- Output ONLY the rewritten ${langName} text.
 
 BEFORE: ${ctxB || '(start)'}
 <<<SELECTED>>>

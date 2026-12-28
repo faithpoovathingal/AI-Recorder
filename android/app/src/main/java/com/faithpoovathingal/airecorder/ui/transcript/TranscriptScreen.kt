@@ -80,6 +80,7 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -171,11 +172,16 @@ fun TranscriptScreen(
     var saveStatus by remember { mutableStateOf("") }
     var hasPendingEdit by remember { mutableStateOf(false) }
 
-    // Manglish & Mic editor state (Manglish ON by default)
+    // Manglish / Phonetic keyboard & Mic editor state (ON by default for transliteration languages)
+    val appLanguage by remember { SettingsStore(context).appLanguage }
+        .collectAsState(initial = com.faithpoovathingal.airecorder.data.settings.AppLanguage.MALAYALAM)
+    val activeItc = appLanguage.inputToolsCode
+    val activeKbLabel = appLanguage.keyboardLabel ?: "Translit"
     var manglishOn by remember { mutableStateOf(true) }
     var manglishWord by remember { mutableStateOf("") }
     var manglishWordRange by remember { mutableStateOf<IntRange?>(null) }
     var manglishSuggestions by remember { mutableStateOf<List<String>>(emptyList()) }
+    var manglishSuggestionsForWord by remember { mutableStateOf("") }
 
     var micListening by remember { mutableStateOf(false) }
     var micPartial by remember { mutableStateOf("") }
@@ -294,6 +300,12 @@ fun TranscriptScreen(
             onStateChange = { st ->
                 micListening = st == LiveSpeechRecognizer.State.LISTENING || st == LiveSpeechRecognizer.State.RESTARTING
             },
+            onError = { errMsg ->
+                micListening = false
+                micPartial = ""
+                Toast.makeText(context, errMsg, Toast.LENGTH_LONG).show()
+            },
+            languageProvider = { appLanguage.speechLocale },
         )
     }
     DisposableEffect(Unit) {
@@ -330,14 +342,27 @@ fun TranscriptScreen(
         }
     }
 
-    // Fetch Manglish suggestions when typing a Latin word with Manglish ON
-    LaunchedEffect(manglishOn, manglishWord) {
-        if (!manglishOn || manglishWord.isBlank()) {
+    // Fetch phonetic transliteration suggestions for selected language
+    LaunchedEffect(manglishOn, manglishWord, activeItc) {
+        val itc = activeItc
+        if (!manglishOn || itc.isNullOrBlank() || manglishWord.isBlank()) {
             manglishSuggestions = emptyList()
+            manglishSuggestionsForWord = ""
             return@LaunchedEffect
         }
-        delay(120)
-        manglishSuggestions = ManglishTransliterator.suggest(manglishWord)
+        val query = manglishWord
+        val cached = ManglishTransliterator.getCached(query, itc)
+        if (cached != null) {
+            manglishSuggestions = cached
+            manglishSuggestionsForWord = query.lowercase()
+            return@LaunchedEffect
+        }
+        delay(40)
+        val fetched = ManglishTransliterator.suggest(query, itc)
+        if (manglishWord.equals(query, ignoreCase = true)) {
+            manglishSuggestions = fetched
+            manglishSuggestionsForWord = if (fetched.isNotEmpty()) query.lowercase() else ""
+        }
     }
 
     LaunchedEffect(sourcePath, retryTrigger) {
@@ -370,6 +395,7 @@ fun TranscriptScreen(
                 context = context,
                 source = sourcePath,
                 apiKeys = apiKeys,
+                language = appLanguage,
                 onProgress = { msg, partial ->
                     state = TranscriptState.Loading(msg, partial)
                 },
@@ -969,8 +995,8 @@ fun TranscriptScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
-                                // Manglish toggle chip (ON by default)
-                                Row(
+                                // Phonetic keyboard toggle chip (shown when selected language supports transliteration)
+                                if (activeItc != null) Row(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(20.dp))
                                         .background(if (manglishOn) accent.base.copy(alpha = 0.16f) else Surface)
@@ -998,7 +1024,7 @@ fun TranscriptScreen(
                                     )
                                     Spacer(Modifier.width(5.dp))
                                     Text(
-                                        if (manglishOn) "Manglish ON" else "Manglish",
+                                        if (manglishOn) "$activeKbLabel ON" else activeKbLabel,
                                         style = MaterialTheme.typography.labelMedium,
                                         color = if (manglishOn) accent.base else TextSecondary,
                                     )
@@ -1083,6 +1109,7 @@ fun TranscriptScreen(
                                                     apiKeys = keys,
                                                     contextBefore = ctxBefore,
                                                     contextAfter = ctxAfter,
+                                                    language = appLanguage,
                                                 )
                                                 aiRewriting = false
                                                 rewritingRange = null
@@ -1235,23 +1262,66 @@ fun TranscriptScreen(
                             value = editorValue,
                             onValueChange = { next ->
                                 val prevText = editorValue.text
-                                val cursor = next.selection.start
-                                if (manglishOn &&
-                                    next.text.length == prevText.length + 1 &&
-                                    cursor > 0 &&
+                                val cursor = next.selection.start.coerceIn(0, next.text.length)
+
+                                // Handle Space after a Latin word (works even with Gboard multi-char commit or before async fetch completes)
+                                val insertedSpace = manglishOn &&
+                                    activeItc != null &&
+                                    next.selection.collapsed &&
+                                    next.text.length > prevText.length &&
+                                    cursor >= 2 &&
                                     next.text[cursor - 1] == ' ' &&
-                                    manglishSuggestions.isNotEmpty() &&
-                                    manglishWordRange != null
-                                ) {
-                                    val range = manglishWordRange!!
-                                    val top = manglishSuggestions.first()
-                                    if (range.first >= 0 && range.last < prevText.length) {
-                                        val replaced = prevText.replaceRange(range.first, range.last + 1, "$top ")
-                                        editorValue = TextFieldValue(replaced, TextRange(range.first + top.length + 1))
+                                    (next.text[cursor - 2] in 'a'..'z' || next.text[cursor - 2] in 'A'..'Z')
+
+                                if (insertedSpace) {
+                                    val itc = activeItc
+                                    val wordEnd = cursor - 1
+                                    var wStart = wordEnd
+                                    while (wStart > 0 && (next.text[wStart - 1] in 'a'..'z' || next.text[wStart - 1] in 'A'..'Z')) {
+                                        wStart--
+                                    }
+                                    val latinWord = next.text.substring(wStart, wordEnd)
+                                    val cachedTop = when {
+                                        manglishSuggestionsForWord == latinWord.lowercase() && manglishSuggestions.isNotEmpty() ->
+                                            manglishSuggestions.first()
+                                        else -> ManglishTransliterator.getCached(latinWord, itc)?.firstOrNull()
+                                    }
+                                    if (cachedTop != null) {
+                                        val replaced = next.text.replaceRange(wStart, wordEnd, cachedTop)
+                                        val nextPos = wStart + cachedTop.length + 1
+                                        editorValue = TextFieldValue(replaced, TextRange(nextPos.coerceAtMost(replaced.length)))
                                         hasPendingEdit = true
                                         manglishWord = ""
                                         manglishWordRange = null
                                         manglishSuggestions = emptyList()
+                                        manglishSuggestionsForWord = ""
+                                        return@OutlinedTextField
+                                    } else if (latinWord.isNotEmpty()) {
+                                        // Commit the space now and replace in-place as soon as transliteration returns
+                                        editorValue = next
+                                        hasPendingEdit = true
+                                        manglishWord = ""
+                                        manglishWordRange = null
+                                        manglishSuggestions = emptyList()
+                                        manglishSuggestionsForWord = ""
+                                        val capturedStart = wStart
+                                        val capturedEnd = wordEnd
+                                        scope.launch {
+                                            val top = ManglishTransliterator.suggest(latinWord, itc).firstOrNull()
+                                            if (top != null) {
+                                                val cur = editorValue
+                                                if (capturedEnd <= cur.text.length &&
+                                                    cur.text.substring(capturedStart, capturedEnd) == latinWord
+                                                ) {
+                                                    val delta = top.length - latinWord.length
+                                                    val updated = cur.text.replaceRange(capturedStart, capturedEnd, top)
+                                                    val adjCursor = (cur.selection.start + if (cur.selection.start >= capturedEnd) delta else 0)
+                                                        .coerceIn(0, updated.length)
+                                                    editorValue = TextFieldValue(updated, TextRange(adjCursor))
+                                                    hasPendingEdit = true
+                                                }
+                                            }
+                                        }
                                         return@OutlinedTextField
                                     }
                                 }
@@ -1275,6 +1345,7 @@ fun TranscriptScreen(
                                         manglishWord = ""
                                         manglishWordRange = null
                                         manglishSuggestions = emptyList()
+                                        manglishSuggestionsForWord = ""
                                     }
                                 }
                             },
@@ -1479,22 +1550,29 @@ fun TranscriptScreen(
 }
 
 @Composable
-private fun MergeTranscriptsDialog(
+fun MergeTranscriptsDialog(
     docsDir: File,
     onDismiss: () -> Unit,
     onMerge: (List<File>, String) -> Unit,
 ) {
-    val files = remember {
+    val accent = LocalAccent.current
+    val allFiles = remember {
         docsDir.listFiles { f -> f.isFile && f.extension.equals("txt", ignoreCase = true) }
             ?.sortedByDescending { it.lastModified() }
             ?: emptyList()
     }
-    var selected by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var search by remember { mutableStateOf("") }
+    var selectedOrder by remember { mutableStateOf<List<String>>(emptyList()) }
     var mergedTitle by remember { mutableStateOf("Merged_${java.time.LocalDate.now()}") }
+
+    val visibleFiles = remember(allFiles, search) {
+        val q = search.trim()
+        if (q.isEmpty()) allFiles else allFiles.filter { it.nameWithoutExtension.contains(q, ignoreCase = true) }
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Merge Transcripts") },
+        title = { Text("Merge Documents") },
         text = {
             Column(Modifier.fillMaxWidth()) {
                 OutlinedTextField(
@@ -1504,27 +1582,42 @@ private fun MergeTranscriptsDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Spacer(Modifier.height(10.dp))
-                if (files.size < 2) {
+                Spacer(Modifier.height(8.dp))
+                if (allFiles.size < 2) {
                     Text(
                         "Need at least 2 saved transcripts to merge.",
                         style = MaterialTheme.typography.bodySmall,
                         color = TextSecondary,
                     )
                 } else {
+                    OutlinedTextField(
+                        value = search,
+                        onValueChange = { search = it },
+                        placeholder = { Text("Search transcripts…") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "Tap in the order you want to combine them:",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = TextSecondary,
+                    )
+                    Spacer(Modifier.height(4.dp))
                     Column(
                         Modifier
                             .fillMaxWidth()
                             .height(220.dp)
                             .verticalScroll(rememberScrollState()),
                     ) {
-                        files.forEach { file ->
-                            val isChecked = file.absolutePath in selected
+                        visibleFiles.forEach { file ->
+                            val orderIdx = selectedOrder.indexOf(file.absolutePath)
+                            val isChecked = orderIdx >= 0
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clickable {
-                                        selected = if (isChecked) selected - file.absolutePath else selected + file.absolutePath
+                                        selectedOrder = if (isChecked) selectedOrder - file.absolutePath else selectedOrder + file.absolutePath
                                     }
                                     .padding(vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -1532,7 +1625,11 @@ private fun MergeTranscriptsDialog(
                                 Checkbox(
                                     checked = isChecked,
                                     onCheckedChange = { checked ->
-                                        selected = if (checked) selected + file.absolutePath else selected - file.absolutePath
+                                        selectedOrder = if (checked) {
+                                            if (file.absolutePath in selectedOrder) selectedOrder else selectedOrder + file.absolutePath
+                                        } else {
+                                            selectedOrder - file.absolutePath
+                                        }
                                     },
                                 )
                                 Text(
@@ -1540,7 +1637,16 @@ private fun MergeTranscriptsDialog(
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = TextPrimary,
                                     maxLines = 1,
+                                    modifier = Modifier.weight(1f),
                                 )
+                                if (isChecked) {
+                                    Text(
+                                        "#${orderIdx + 1}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = accent.base,
+                                        modifier = Modifier.padding(start = 6.dp),
+                                    )
+                                }
                             }
                         }
                     }
@@ -1549,13 +1655,14 @@ private fun MergeTranscriptsDialog(
         },
         confirmButton = {
             TextButton(
-                enabled = selected.size >= 2 && mergedTitle.isNotBlank(),
+                enabled = selectedOrder.size >= 2 && mergedTitle.isNotBlank(),
                 onClick = {
-                    val chosen = files.filter { it.absolutePath in selected }
+                    val byPath = allFiles.associateBy { it.absolutePath }
+                    val chosen = selectedOrder.mapNotNull { byPath[it] }
                     onMerge(chosen, mergedTitle.trim())
                 },
             ) {
-                Text("Merge (${selected.size})")
+                Text("Merge (${selectedOrder.size})")
             }
         },
         dismissButton = {
