@@ -290,6 +290,9 @@ a { color: inherit; text-decoration: none; }
   gap: 8px;
 }
 .trust-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font-size: 0.8rem;
   color: var(--text-muted);
   padding: 5px 11px;
@@ -297,6 +300,7 @@ a { color: inherit; text-decoration: none; }
   background: var(--surface);
   border: 1px solid var(--outline);
 }
+.trust-chip svg { color: var(--accent); flex-shrink: 0; }
 
 .hero-card {
   border-radius: 22px;
@@ -379,10 +383,10 @@ a { color: inherit; text-decoration: none; }
   height: 44px;
   border-radius: 13px;
   background: var(--accent-soft);
+  color: var(--accent);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 1.28rem;
   margin-bottom: 14px;
 }
 .feature-card h3 {
@@ -528,10 +532,11 @@ a { color: inherit; text-decoration: none; }
   height: 48px;
   border-radius: 14px;
   background: var(--accent-soft);
+  color: var(--accent);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 1.45rem;
+  flex-shrink: 0;
 }
 .dl-os h3 { margin: 0; font-size: 1.18rem; }
 .dl-req { font-size: 0.8rem; color: var(--text-muted); }
@@ -656,6 +661,9 @@ a { color: inherit; text-decoration: none; }
 }
 .footer-links a:hover { color: var(--text); }
 .bmac-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
   padding: 7px 14px;
   border-radius: 10px;
   background: var(--surface);

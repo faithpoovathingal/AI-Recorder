@@ -1,8 +1,8 @@
-/* AI Recorder Web Companion — strictly zero hardcoded secrets or server URLs */
+/* AI Recorder Companion — Web Edition (Exact Desktop Companion UI, zero hardcoded secrets) */
 (function () {
   const LS = {
-    theme: 'air-site-theme',
-    accent: 'air-site-accent',
+    theme: 'theme',
+    accent: 'accentColor',
     settings: 'air-web-settings',
     docs: 'air-web-docs',
     fontSize: 'air-web-font-size',
@@ -19,45 +19,31 @@
 
   const AUDIO_KINDS = new Set(['mp3', 'm4a', 'wav', 'ogg', 'aac', 'flac', '3gp', 'webm', 'opus']);
 
-  const ACCENTS = {
-    purple:  { dark: ['#B69DFF', '#8B5CF6', '#2C214A', 'rgba(182, 157, 255, 0.16)'], light: ['#6D3FD1', '#5B21B6', '#EDE9FE', 'rgba(109, 63, 209, 0.12)'] },
-    blue:    { dark: ['#60A5FA', '#3B82F6', '#1E3A5F', 'rgba(96, 165, 250, 0.16)'],  light: ['#2563EB', '#1D4ED8', '#DBEAFE', 'rgba(37, 99, 235, 0.12)'] },
-    teal:    { dark: ['#2DD4BF', '#14B8A6', '#134E4A', 'rgba(45, 212, 191, 0.16)'],  light: ['#0D9488', '#0F766E', '#CCFBF1', 'rgba(13, 148, 136, 0.12)'] },
-    emerald: { dark: ['#34D399', '#10B981', '#14532D', 'rgba(52, 211, 153, 0.16)'],  light: ['#059669', '#047857', '#D1FAE5', 'rgba(5, 150, 105, 0.12)'] },
-    amber:   { dark: ['#FBBF24', '#F59E0B', '#583B0B', 'rgba(251, 191, 36, 0.16)'],  light: ['#D97706', '#B45309', '#FEF3C7', 'rgba(217, 119, 6, 0.12)'] },
-    rose:    { dark: ['#FB7185', '#F43F5E', '#5C1B29', 'rgba(251, 113, 133, 0.16)'], light: ['#E11D48', '#BE123C', '#FFE4E6', 'rgba(225, 29, 72, 0.12)'] },
+  const ACCENT_PALETTES = {
+    purple:  { label: 'Purple',  dark: ['#B69DFF', '#9A7EF7', '#4B3A78', 'rgba(182, 157, 255, 0.13)'], light: ['#6D3FD1', '#5B32B8', '#EBDDFF', 'rgba(109, 63, 209, 0.10)'] },
+    blue:    { label: 'Blue',    dark: ['#60A5FA', '#3B82F6', '#1E3A5F', 'rgba(96, 165, 250, 0.14)'],  light: ['#2563EB', '#1D4ED8', '#DBEAFE', 'rgba(37, 99, 235, 0.10)'] },
+    teal:    { label: 'Teal',    dark: ['#2DD4BF', '#14B8A6', '#134E4A', 'rgba(45, 212, 191, 0.14)'],  light: ['#0D9488', '#0F766E', '#CCFBF1', 'rgba(13, 148, 136, 0.10)'] },
+    emerald: { label: 'Emerald', dark: ['#34D399', '#10B981', '#14532D', 'rgba(52, 211, 153, 0.14)'],  light: ['#059669', '#047857', '#D1FAE5', 'rgba(5, 150, 105, 0.10)'] },
+    amber:   { label: 'Amber',   dark: ['#FBBF24', '#F59E0B', '#583B0B', 'rgba(251, 191, 36, 0.14)'],  light: ['#D97706', '#B45309', '#FEF3C7', 'rgba(217, 119, 6, 0.10)'] },
+    rose:    { label: 'Rose',    dark: ['#FB7185', '#F43F5E', '#5C1B29', 'rgba(251, 113, 133, 0.14)'], light: ['#E11D48', '#BE123C', '#FFE4E6', 'rgba(225, 29, 72, 0.10)'] },
   };
 
-  const SUN_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5 5l1.6 1.6M17.4 17.4L19 19M19 5l-1.6 1.6M6.6 17.4L5 19"/></svg>';
-  const MOON_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a7 7 0 0 0 11 11z"/></svg>';
-
-  const state = {
-    settings: loadJson(LS.settings, { geminiKeys: [], syncUrl: '', syncKey: '' }),
-    docs: loadJson(LS.docs, {}), // key -> { id, title, content, updatedAt, synced, cloudId }
-    remoteAudio: [], // [{ id, title, kind, size, updated_at }]
-    tab: 'transcripts',
-    activeTitle: null,
-    viewMode: 'editor',
-    manglishOn: true,
-    manglishWord: '',
-    manglishWordRange: null,
-    manglishSuggestions: [],
-    manglishCache: new Map(),
-    undoText: null,
-    voiceRec: null,
-    voiceListening: false,
-    mediaRecorder: null,
-    recChunks: [],
-    recTimer: null,
-    recStartMs: 0,
-    audioObjectUrl: null,
-    fontSize: parseInt(localStorage.getItem(LS.fontSize) || '17', 10) || 17,
-    saveTimer: null,
-    mergeOrder: [],
-    segments: [],
+  const ICON = {
+    mic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>',
+    doc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>',
+    refresh: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>',
+    settings: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>',
+    search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>',
+    book: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>',
+    clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>',
+    more: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>',
+    sparkle: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg>',
+    download: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>',
+    menu: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>',
+    pen: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
+    sun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5 5l1.6 1.6M17.4 17.4L19 19M19 5l-1.6 1.6M6.6 17.4L5 19"/></svg>',
+    moon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a7 7 0 0 0 11 11z"/></svg>',
   };
-
-  const $ = (id) => document.getElementById(id);
 
   function loadJson(key, fallback) {
     try {
@@ -78,96 +64,149 @@
   function cleanTitle(str) {
     return String(str || '').replace(/\u200B/g, '').replace(/[\\/:*?"<>|]/g, '_').trim().slice(0, 120) || 'Untitled';
   }
-  function toast(msg, kind = '') {
+  function fmtSize(bytes) {
+    if (!bytes) return '0 KB';
+    if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+    return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  }
+  function fmtDate(ms) {
+    if (!ms) return '';
+    return new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  }
+  function toast(text, color = 'accent') {
+    const stack = document.getElementById('toast-stack');
     const el = document.createElement('div');
-    el.className = `toast ${kind}`;
-    el.textContent = msg;
-    $('toast-stack').appendChild(el);
-    setTimeout(() => el.remove(), 3800);
+    el.className = `toast ${color}`;
+    el.textContent = text;
+    stack.appendChild(el);
+    setTimeout(() => el.remove(), 3600);
   }
-  function setBusy(text) {
-    if (text) {
-      $('busy-text').textContent = text;
-      $('modal-busy').removeAttribute('hidden');
-    } else {
-      $('modal-busy').setAttribute('hidden', '');
-    }
-  }
-  function openModal(id) { $(id).removeAttribute('hidden'); }
-  function closeModal(id) { $(id).setAttribute('hidden', ''); }
-  document.querySelectorAll('[data-close]').forEach(btn => {
-    btn.addEventListener('click', () => closeModal(btn.dataset.close));
-  });
-  document.querySelectorAll('.modal-backdrop').forEach(bd => {
-    bd.addEventListener('click', (e) => {
-      if (e.target === bd && bd.id !== 'modal-busy') bd.setAttribute('hidden', '');
-    });
-  });
 
-  // Theme & Accent
-  function applyAccent(name) {
-    const key = ACCENTS[name] ? name : 'purple';
+  const state = {
+    settings: loadJson(LS.settings, { geminiKeys: [], syncUrl: '', syncKey: '' }),
+    docs: loadJson(LS.docs, {}), // lowerTitle -> { title, content, size, updatedAt, synced, cloudId, loaded }
+    remoteAudio: [], // [{ id, title, kind, size, updated_at }]
+    view: 'transcripts', // 'recordings' | 'transcripts'
+    search: '',
+    activeType: null, // 'transcript' | 'recording'
+    activeKey: null,
+    segmentsMode: false,
+    bookView: false,
+    manglishOn: true,
+    manglishWord: '',
+    manglishRange: null,
+    manglishSuggestions: [],
+    manglishCache: new Map(),
+    findOpen: false,
+    moreOpen: false,
+    undoText: null,
+    micListening: false,
+    voiceRec: null,
+    fontSize: parseInt(localStorage.getItem(LS.fontSize) || '17', 10) || 17,
+    audioUrl: null,
+    saveTimer: null,
+    segments: [],
+  };
+
+  // Build exact Desktop Companion shell
+  const root = document.getElementById('root');
+  root.innerHTML = `
+    <div class="topbar">
+      <button class="btn small mobile-menu-btn" id="btn-menu" aria-label="Toggle library">${ICON.menu}</button>
+      <a href="../" class="logo" title="AI Recorder Homepage">
+        <svg class="app-logo-mark" width="28" height="28" viewBox="0 0 256 256" aria-hidden="true">
+          <defs>
+            <linearGradient id="air-bar-grad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" class="logo-stop-top"/>
+              <stop offset="100%" class="logo-stop-bot"/>
+            </linearGradient>
+          </defs>
+          <rect class="logo-bg" x="4" y="4" width="248" height="248" rx="58"/>
+          <rect x="44"  y="90" width="24" height="76"  rx="12" fill="url(#air-bar-grad)"/>
+          <rect x="80"  y="62" width="24" height="132" rx="12" fill="url(#air-bar-grad)"/>
+          <rect x="116" y="40" width="24" height="176" rx="12" fill="url(#air-bar-grad)"/>
+          <rect x="152" y="70" width="24" height="116" rx="12" fill="url(#air-bar-grad)"/>
+          <rect x="188" y="98" width="24" height="60"  rx="12" fill="url(#air-bar-grad)"/>
+        </svg>
+        <span><b>AI</b> Recorder Companion</span>
+      </a>
+      <div class="cloud-badge" id="cloud-badge">not connected</div>
+      <button class="btn small" id="btn-sync">${ICON.refresh} Sync</button>
+      <button class="btn small" id="btn-settings" title="Settings">${ICON.settings} Settings</button>
+      <div class="topbar-spacer"></div>
+      <button class="theme-toggle" id="theme-toggle" title="Toggle light / dark mode" aria-label="Toggle theme"></button>
+    </div>
+    <div class="body-row">
+      <div class="library" id="library">
+        <div class="lib-tabs">
+          <button class="tab" data-view="recordings">Recordings</button>
+          <button class="tab active" data-view="transcripts">Transcripts</button>
+        </div>
+        <div class="lib-search">
+          <input type="text" id="lib-search" placeholder="Search files…">
+        </div>
+        <div class="lib-actions">
+          <button class="btn small" id="btn-import" style="flex:1;justify-content:center;" title="Import audio, PDF, TXT, or book photo(s) with Malayalam OCR">${ICON.doc} Import / Scan</button>
+          <button class="btn small" id="btn-merge" title="Combine multiple transcripts into one chapter">Merge</button>
+        </div>
+        <div class="file-list" id="file-list"></div>
+      </div>
+      <div class="editor" id="editor-pane"></div>
+    </div>
+  `;
+
+  const fileListEl = document.getElementById('file-list');
+  const editorPane = document.getElementById('editor-pane');
+  const cloudBadge = document.getElementById('cloud-badge');
+  const modalLayer = document.getElementById('modal-layer');
+
+  // Theme & Accent (identical to Desktop Companion)
+  function applyAccent(key) {
+    const k = ACCENT_PALETTES[key] ? key : 'purple';
     const mode = document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
-    const [accent, deep, container, soft] = ACCENTS[key][mode];
+    const [accent, deep, container, soft] = ACCENT_PALETTES[k][mode];
     const st = document.documentElement.style;
-    document.documentElement.setAttribute('data-accent', key);
     st.setProperty('--accent', accent);
     st.setProperty('--accent-deep', deep);
     st.setProperty('--accent-container', container);
     st.setProperty('--accent-soft', soft);
-    document.querySelectorAll('.accent-swatch').forEach(s => s.classList.toggle('active', s.dataset.accent === key));
-    try { localStorage.setItem(LS.accent, key); } catch {}
+    try { localStorage.setItem(LS.accent, k); } catch {}
   }
   function applyTheme(mode) {
     const next = mode === 'light' ? 'light' : 'dark';
     document.documentElement.setAttribute('data-theme', next);
-    $('btn-theme').innerHTML = next === 'dark' ? SUN_SVG : MOON_SVG;
-    let acc = 'purple';
-    try { acc = localStorage.getItem(LS.accent) || 'purple'; } catch {}
-    applyAccent(acc);
+    document.getElementById('theme-toggle').innerHTML = next === 'dark' ? ICON.sun : ICON.moon;
+    applyAccent(localStorage.getItem(LS.accent) || 'purple');
     try { localStorage.setItem(LS.theme, next); } catch {}
   }
   applyTheme(localStorage.getItem(LS.theme) || 'dark');
-  $('btn-theme').addEventListener('click', () => {
+
+  document.getElementById('theme-toggle').addEventListener('click', () => {
     applyTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
   });
-  document.querySelectorAll('.accent-swatch').forEach(s => {
-    s.addEventListener('click', () => applyAccent(s.dataset.accent));
+  document.getElementById('btn-menu').addEventListener('click', () => {
+    document.getElementById('library').classList.toggle('open');
   });
 
-  // Sidebar mobile toggle
-  $('btn-sidebar-toggle').addEventListener('click', () => $('sidebar').classList.toggle('open'));
-
-  // Font size
-  function applyFontSize() {
-    state.fontSize = Math.max(13, Math.min(28, state.fontSize));
-    $('editor-textarea').style.fontSize = `${state.fontSize}px`;
-    try { localStorage.setItem(LS.fontSize, String(state.fontSize)); } catch {}
-  }
-  applyFontSize();
-  $('btn-font-dec').addEventListener('click', () => { state.fontSize -= 1; applyFontSize(); });
-  $('btn-font-inc').addEventListener('click', () => { state.fontSize += 1; applyFontSize(); });
-
-  // Cloud Sync helpers
+  // Cloud Sync
   function hasSync() {
     return Boolean((state.settings.syncUrl || '').trim() && (state.settings.syncKey || '').trim());
   }
   function syncBase() {
     return String(state.settings.syncUrl || '').trim().replace(/\/+$/, '');
   }
-  function setSyncBadge(text, cls = '') {
-    const el = $('sync-status');
-    el.textContent = text;
-    el.className = `sync-status ${cls}`;
+  function setCloudBadge(text, cls = '') {
+    cloudBadge.textContent = text;
+    cloudBadge.className = `cloud-badge ${cls}`;
   }
 
-  async function syncPullAll(silent = false) {
+  async function syncNow(silent = false) {
     if (!hasSync()) {
-      setSyncBadge('Not connected', '');
+      setCloudBadge('not connected', '');
       if (!silent) openSettings();
       return;
     }
-    setSyncBadge('Syncing…', '');
+    setCloudBadge('syncing…', '');
     try {
       const resp = await fetch(`${syncBase()}/list?since=0`, {
         headers: { 'X-API-Key': state.settings.syncKey },
@@ -176,9 +215,8 @@
       const data = await resp.json();
       const files = Array.isArray(data.files) ? data.files : [];
       state.remoteAudio = files.filter(f => AUDIO_KINDS.has(String(f.kind || '').toLowerCase()));
-
-      let pulled = 0;
       const remoteTxt = files.filter(f => String(f.kind || '').toLowerCase() === 'txt');
+
       for (const rf of remoteTxt) {
         const title = cleanTitle(rf.title);
         const key = title.toLowerCase();
@@ -192,59 +230,129 @@
             size: rf.size,
             updatedAt: serverMs,
             synced: true,
-            loaded: local?.loaded && local?.updatedAt >= serverMs,
+            loaded: Boolean(local?.loaded && local?.updatedAt >= serverMs),
             content: local?.content || '',
           };
-          pulled++;
         } else if (!local.cloudId) {
           local.cloudId = rf.id;
         }
       }
       saveJson(LS.docs, state.docs);
       const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-      setSyncBadge(`Synced ${t}`, 'ok');
-      renderSidebar();
-      if (!silent) toast(`Synced ✓ (${remoteTxt.length} transcripts, ${state.remoteAudio.length} audio)`, 'ok');
-      if (state.activeTitle && state.docs[state.activeTitle.toLowerCase()] && !state.docs[state.activeTitle.toLowerCase()].loaded) {
-        await loadDocContent(state.activeTitle);
-      }
-      if (pulled > 0 && state.viewMode === 'preview') renderPreview();
-    } catch (e) {
-      setSyncBadge('Sync error', 'err');
-      if (!silent) toast(`Sync failed: ${e.message}`, 'err');
+      setCloudBadge(`synced ${t}`, 'ok');
+      renderLibrary();
+      if (!silent) toast(`Synced ${remoteTxt.length} transcripts & ${state.remoteAudio.length} recordings`, 'green');
+    } catch (err) {
+      setCloudBadge('sync error', 'err');
+      if (!silent) toast(`Sync failed: ${err.message}`, 'red');
     }
   }
 
-  async function pushDocToCloud(doc) {
+  async function pushDoc(doc) {
     if (!hasSync()) return false;
     try {
-      const url = `${syncBase()}/upload?title=${encodeURIComponent(doc.title)}&kind=txt&origin=web`;
-      const resp = await fetch(url, {
+      const resp = await fetch(`${syncBase()}/upload?title=${encodeURIComponent(doc.title)}&kind=txt&origin=web`, {
         method: 'POST',
         headers: { 'X-API-Key': state.settings.syncKey, 'Content-Type': 'text/plain; charset=utf-8' },
         body: new Blob([doc.content || ''], { type: 'text/plain;charset=utf-8' }),
       });
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-      const res = await resp.json();
-      doc.cloudId = res.id || doc.cloudId;
-      doc.updatedAt = res.updated_at || Date.now();
-      doc.size = res.size || (doc.content || '').length;
+      const out = await resp.json();
+      doc.cloudId = out.id || doc.cloudId;
+      doc.updatedAt = out.updated_at || Date.now();
+      doc.size = out.size || (doc.content || '').length;
       doc.synced = true;
       saveJson(LS.docs, state.docs);
-      renderSidebar();
+      renderLibrary();
       return true;
-    } catch (e) {
-      toast(`Cloud upload failed: ${e.message}`, 'err');
+    } catch (err) {
+      toast(`Upload failed: ${err.message}`, 'red');
       return false;
     }
   }
 
-  async function loadDocContent(title) {
-    const key = title.toLowerCase();
+  // Library Rendering
+  function renderLibrary() {
+    document.querySelectorAll('.lib-tabs .tab').forEach(t => {
+      t.classList.toggle('active', t.dataset.view === state.view);
+    });
+    const q = state.search.trim().toLowerCase();
+    if (state.view === 'transcripts') {
+      const items = Object.entries(state.docs)
+        .filter(([, d]) => !q || d.title.toLowerCase().includes(q))
+        .sort((a, b) => (b[1].updatedAt || 0) - (a[1].updatedAt || 0));
+      if (!items.length) {
+        fileListEl.innerHTML = `<div class="lib-empty">${q ? 'No matching transcripts.' : 'No transcripts yet. Click Sync or Import / Scan.'}</div>`;
+        return;
+      }
+      fileListEl.innerHTML = items.map(([k, d]) => {
+        const active = state.activeType === 'transcript' && state.activeKey === k;
+        return `<button class="file-item ${active ? 'active' : ''}" data-kind="transcript" data-key="${esc(k)}">
+          <div class="file-item-title">${esc(d.title)}</div>
+          <div class="file-item-meta">
+            <span class="${d.synced ? 'meta-tag' : 'meta-local'}">${d.synced ? 'editable' : 'local'}</span>
+            <span>${fmtSize(d.size || (d.content || '').length)}</span>
+            <span>${esc(fmtDate(d.updatedAt))}</span>
+          </div>
+        </button>`;
+      }).join('');
+    } else {
+      const items = state.remoteAudio
+        .filter(a => !q || String(a.title || '').toLowerCase().includes(q))
+        .sort((a, b) => (b.updated_at || 0) - (a.updated_at || 0));
+      if (!items.length) {
+        fileListEl.innerHTML = `<div class="lib-empty">${q ? 'No matching recordings.' : 'No synced recordings yet.'}</div>`;
+        return;
+      }
+      fileListEl.innerHTML = items.map(a => {
+        const active = state.activeType === 'recording' && state.activeKey === a.id;
+        return `<button class="file-item ${active ? 'active' : ''}" data-kind="recording" data-key="${esc(a.id)}">
+          <div class="file-item-title">${esc(a.title)}</div>
+          <div class="file-item-meta">
+            <span>${esc(String(a.kind || '').toUpperCase())}</span>
+            <span>${fmtSize(a.size)}</span>
+            <span>${esc(fmtDate(a.updated_at))}</span>
+          </div>
+        </button>`;
+      }).join('');
+    }
+    fileListEl.querySelectorAll('.file-item').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (btn.dataset.kind === 'transcript') openTranscript(btn.dataset.key);
+        else openRecording(btn.dataset.key);
+        document.getElementById('library').classList.remove('open');
+      });
+    });
+  }
+
+  document.querySelectorAll('.lib-tabs .tab').forEach(t => {
+    t.addEventListener('click', () => { state.view = t.dataset.view; renderLibrary(); });
+  });
+  document.getElementById('lib-search').addEventListener('input', (e) => {
+    state.search = e.target.value;
+    renderLibrary();
+  });
+  document.getElementById('btn-sync').addEventListener('click', () => syncNow(false));
+  document.getElementById('btn-settings').addEventListener('click', openSettings);
+  document.getElementById('btn-import').addEventListener('click', () => document.getElementById('import-input').click());
+  document.getElementById('btn-merge').addEventListener('click', openMergeModal);
+
+  // Empty State
+  function renderEmpty() {
+    editorPane.innerHTML = `
+      <div class="empty-state">
+        <div class="empty-tile">${ICON.mic}</div>
+        <p>Select an item on the left, or sync from your server.<br/>Configure your Gemini &amp; Sync keys in Settings — saved only in this browser.</p>
+      </div>
+    `;
+  }
+
+  // Open Transcript
+  async function openTranscript(key) {
     const doc = state.docs[key];
     if (!doc) return;
     if (doc.cloudId && !doc.loaded && hasSync()) {
-      setBusy(`Loading "${doc.title}"…`);
+      showBusy(`Loading "${doc.title}"…`);
       try {
         const resp = await fetch(`${syncBase()}/file?id=${encodeURIComponent(doc.cloudId)}`, {
           headers: { 'X-API-Key': state.settings.syncKey },
@@ -253,228 +361,24 @@
         doc.content = await resp.text();
         doc.loaded = true;
         saveJson(LS.docs, state.docs);
-      } catch (e) {
-        toast(`Could not load transcript: ${e.message}`, 'err');
+      } catch (err) {
+        toast(`Failed to load transcript: ${err.message}`, 'red');
       } finally {
-        setBusy('');
+        hideBusy();
       }
     }
-    state.activeTitle = doc.title;
+    state.activeType = 'transcript';
+    state.activeKey = key;
     state.undoText = null;
-    $('chip-undo').setAttribute('hidden', '');
-    $('empty-stage').setAttribute('hidden', '');
-    $('doc-stage').removeAttribute('hidden');
-    $('doc-title').value = doc.title;
-    $('editor-textarea').value = doc.content || '';
-    $('save-badge').textContent = doc.synced ? 'Synced' : 'Local';
-    updateStats();
-    renderSidebar();
-    attachMatchingAudio(doc.title);
-    if (state.viewMode === 'preview') renderPreview();
-    $('sidebar').classList.remove('open');
+    state.moreOpen = false;
+    state.findOpen = false;
+    state.segmentsMode = false;
+    state.bookView = false;
+    if (state.audioUrl) { URL.revokeObjectURL(state.audioUrl); state.audioUrl = null; }
+    renderLibrary();
+    renderTranscriptPane();
   }
 
-  async function attachMatchingAudio(title) {
-    const norm = cleanTitle(title).toLowerCase();
-    const match = state.remoteAudio.find(a => cleanTitle(a.title).toLowerCase() === norm);
-    const bar = $('audio-bar');
-    const audioEl = $('audio-el');
-    if (state.audioObjectUrl) {
-      URL.revokeObjectURL(state.audioObjectUrl);
-      state.audioObjectUrl = null;
-    }
-    if (!match || !hasSync() || state.viewMode !== 'preview') {
-      bar.setAttribute('hidden', '');
-      audioEl.removeAttribute('src');
-      return;
-    }
-    try {
-      const resp = await fetch(`${syncBase()}/file?id=${encodeURIComponent(match.id)}`, {
-        headers: { 'X-API-Key': state.settings.syncKey },
-      });
-      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-      const blob = await resp.blob();
-      state.audioObjectUrl = URL.createObjectURL(blob);
-      audioEl.src = state.audioObjectUrl;
-      audioEl.playbackRate = parseFloat($('audio-speed').value || '1');
-      bar.removeAttribute('hidden');
-    } catch {
-      bar.setAttribute('hidden', '');
-    }
-  }
-  $('audio-speed').addEventListener('change', () => {
-    $('audio-el').playbackRate = parseFloat($('audio-speed').value || '1');
-  });
-
-  // Render Sidebar
-  function renderSidebar() {
-    const list = $('file-list');
-    const q = ($('search-input').value || '').trim().toLowerCase();
-    if (state.tab === 'transcripts') {
-      const items = Object.values(state.docs)
-        .filter(d => !q || d.title.toLowerCase().includes(q))
-        .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
-      if (!items.length) {
-        list.innerHTML = `<div class="empty-list">${q ? 'No matching transcripts.' : 'No transcripts yet. Sync with your server or create one.'}</div>`;
-        return;
-      }
-      list.innerHTML = items.map(d => {
-        const active = state.activeTitle && d.title.toLowerCase() === state.activeTitle.toLowerCase();
-        const kb = Math.max(1, Math.round((d.size || (d.content || '').length) / 1024));
-        const when = d.updatedAt ? new Date(d.updatedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
-        return `<button class="file-item ${active ? 'active' : ''}" data-title="${esc(d.title)}">
-          <div class="file-item-title">${esc(d.title)}</div>
-          <div class="file-item-meta">
-            <span class="${d.synced ? 'badge-cloud' : 'badge-local'}">${d.synced ? '☁ synced' : '● local'}</span>
-            <span>${kb} KB</span>
-            <span>${esc(when)}</span>
-          </div>
-        </button>`;
-      }).join('');
-      list.querySelectorAll('.file-item').forEach(btn => {
-        btn.addEventListener('click', () => loadDocContent(btn.dataset.title));
-      });
-    } else {
-      const items = state.remoteAudio
-        .filter(a => !q || String(a.title || '').toLowerCase().includes(q))
-        .sort((a, b) => (b.updated_at || 0) - (a.updated_at || 0));
-      if (!items.length) {
-        list.innerHTML = `<div class="empty-list">${q ? 'No matching audio files.' : 'No synced audio files yet.'}</div>`;
-        return;
-      }
-      list.innerHTML = items.map(a => {
-        const mb = ((a.size || 0) / (1024 * 1024)).toFixed(1);
-        return `<button class="file-item" data-audio-id="${esc(a.id)}" data-audio-title="${esc(a.title)}" data-audio-kind="${esc(a.kind)}">
-          <div class="file-item-title">🎧 ${esc(a.title)}</div>
-          <div class="file-item-meta">
-            <span>${esc(String(a.kind || '').toUpperCase())}</span>
-            <span>${mb} MB</span>
-            <span class="badge-cloud">Transcribe →</span>
-          </div>
-        </button>`;
-      }).join('');
-      list.querySelectorAll('.file-item').forEach(btn => {
-        btn.addEventListener('click', () => transcribeRemoteAudio(btn.dataset.audioId, btn.dataset.audioTitle, btn.dataset.audioKind));
-      });
-    }
-  }
-
-  document.querySelectorAll('.tab-pill').forEach(pill => {
-    pill.addEventListener('click', () => {
-      state.tab = pill.dataset.tab;
-      document.querySelectorAll('.tab-pill').forEach(p => p.classList.toggle('active', p === pill));
-      renderSidebar();
-    });
-  });
-  $('search-input').addEventListener('input', renderSidebar);
-
-  // Create new doc
-  function createDoc(title, content = '', pushNow = false) {
-    const clean = cleanTitle(title);
-    const key = clean.toLowerCase();
-    state.docs[key] = {
-      title: clean,
-      content,
-      updatedAt: Date.now(),
-      size: content.length,
-      synced: false,
-      loaded: true,
-      cloudId: state.docs[key]?.cloudId || null,
-    };
-    saveJson(LS.docs, state.docs);
-    loadDocContent(clean);
-    if (pushNow && hasSync()) pushDocToCloud(state.docs[key]);
-  }
-  $('btn-new-doc').addEventListener('click', () => {
-    const name = prompt('New transcript title:', `Note_${new Date().toISOString().slice(0, 10)}`);
-    if (name && name.trim()) createDoc(name.trim(), '');
-  });
-  $('btn-empty-new').addEventListener('click', () => $('btn-new-doc').click());
-
-  // Autosave on edit
-  function updateStats() {
-    const txt = $('editor-textarea').value || '';
-    const words = txt.trim() ? txt.trim().split(/\s+/).length : 0;
-    $('word-stats').textContent = `${words} words · ${txt.length} chars`;
-  }
-  function scheduleSave() {
-    if (!state.activeTitle) return;
-    const key = state.activeTitle.toLowerCase();
-    const doc = state.docs[key];
-    if (!doc) return;
-    doc.content = $('editor-textarea').value;
-    doc.size = doc.content.length;
-    doc.updatedAt = Date.now();
-    doc.synced = false;
-    $('save-badge').textContent = 'Saving…';
-    updateStats();
-    clearTimeout(state.saveTimer);
-    state.saveTimer = setTimeout(async () => {
-      saveJson(LS.docs, state.docs);
-      renderSidebar();
-      if (hasSync()) {
-        const ok = await pushDocToCloud(doc);
-        $('save-badge').textContent = ok ? 'Synced' : 'Local';
-      } else {
-        $('save-badge').textContent = 'Saved locally';
-      }
-    }, 900);
-  }
-
-  $('doc-title').addEventListener('change', () => {
-    if (!state.activeTitle) return;
-    const oldKey = state.activeTitle.toLowerCase();
-    const nextTitle = cleanTitle($('doc-title').value);
-    const nextKey = nextTitle.toLowerCase();
-    if (oldKey === nextKey) return;
-    const doc = state.docs[oldKey];
-    if (!doc) return;
-    delete state.docs[oldKey];
-    doc.title = nextTitle;
-    doc.updatedAt = Date.now();
-    doc.synced = false;
-    state.docs[nextKey] = doc;
-    state.activeTitle = nextTitle;
-    saveJson(LS.docs, state.docs);
-    renderSidebar();
-  });
-
-  $('btn-push').addEventListener('click', async () => {
-    if (!state.activeTitle) return;
-    if (!hasSync()) return openSettings();
-    const doc = state.docs[state.activeTitle.toLowerCase()];
-    doc.content = $('editor-textarea').value;
-    doc.updatedAt = Date.now();
-    const ok = await pushDocToCloud(doc);
-    if (ok) {
-      $('save-badge').textContent = 'Synced';
-      toast('Synced to cloud ✓', 'ok');
-    }
-  });
-
-  $('btn-delete-doc').addEventListener('click', async () => {
-    if (!state.activeTitle) return;
-    const key = state.activeTitle.toLowerCase();
-    const doc = state.docs[key];
-    if (!confirm(`Delete "${doc.title}"?${doc.cloudId && hasSync() ? ' (Also removes from Cloud Sync server.)' : ''}`)) return;
-    if (doc.cloudId && hasSync()) {
-      try {
-        await fetch(`${syncBase()}/file?id=${encodeURIComponent(doc.cloudId)}`, {
-          method: 'DELETE',
-          headers: { 'X-API-Key': state.settings.syncKey },
-        });
-      } catch {}
-    }
-    delete state.docs[key];
-    saveJson(LS.docs, state.docs);
-    state.activeTitle = null;
-    $('doc-stage').setAttribute('hidden', '');
-    $('empty-stage').removeAttribute('hidden');
-    renderSidebar();
-    toast('Deleted', 'ok');
-  });
-
-  // Preview / Editor toggle with timestamped audio highlight
   function parseSegments(raw) {
     const lines = String(raw || '').split('\n');
     const re = /^[\[\(](\d{1,2}:)?(\d{1,2}):(\d{2})[\]\)]\s*(.*)$/;
@@ -501,192 +405,342 @@
     return segs;
   }
 
-  function renderPreview() {
-    const raw = $('editor-textarea').value || '';
-    state.segments = parseSegments(raw);
-    const wrap = $('preview-wrap');
-    if (!state.segments.length) {
-      wrap.innerHTML = '<div class="empty-list">No transcript content yet.</div>';
+  function renderTranscriptPane() {
+    const doc = state.docs[state.activeKey];
+    if (!doc) return renderEmpty();
+    const content = doc.content || '';
+    const words = content.trim() ? content.trim().split(/\s+/).length : 0;
+
+    if (state.bookView) {
+      editorPane.innerHTML = `
+        <div class="editor-head">
+          <div class="editor-title">${esc(doc.title)}</div>
+          <button class="btn small primary" id="btn-print-book">${ICON.download} Save Print-Ready PDF</button>
+          <button class="btn small" id="btn-close-book">Back to Editor</button>
+        </div>
+        <div class="book-view">
+          <div class="book-sheet">
+            <h1>${esc(doc.title)}</h1>
+            <div>${esc(content)}</div>
+          </div>
+        </div>
+      `;
+      document.getElementById('btn-print-book').addEventListener('click', () => window.print());
+      document.getElementById('btn-close-book').addEventListener('click', () => { state.bookView = false; renderTranscriptPane(); });
       return;
     }
-    wrap.innerHTML = state.segments.map((s, idx) => `
-      <div class="seg-card" data-idx="${idx}" data-start="${s.startMs}">
-        ${s.label ? `<div class="seg-time">[${esc(s.label)}]</div>` : ''}
-        <div class="seg-text">${esc(s.text.trim())}</div>
-      </div>`).join('');
-    wrap.querySelectorAll('.seg-card').forEach(card => {
-      card.addEventListener('click', () => {
-        const startMs = parseInt(card.dataset.start, 10);
-        const audioEl = $('audio-el');
-        if (startMs >= 0 && audioEl.src) {
-          audioEl.currentTime = startMs / 1000;
-          audioEl.play().catch(() => {});
+
+    editorPane.innerHTML = `
+      <div class="editor-head">
+        <div class="editor-title" title="${esc(doc.title)}">${esc(doc.title)}</div>
+        <button class="btn small ${state.segmentsMode ? 'active' : ''}" id="btn-segments">${ICON.clock} Segments Mode</button>
+        <button class="btn small ${state.manglishOn ? 'active' : ''}" id="btn-manglish">${ICON.pen} Manglish: ${state.manglishOn ? 'ON' : 'OFF'}</button>
+        <button class="btn small ${state.micListening ? 'listening' : ''}" id="btn-mic">${ICON.mic} ${state.micListening ? 'Stop' : 'Mic'}</button>
+        <button class="btn small ${state.findOpen ? 'active' : ''}" id="btn-find">${ICON.search} Find</button>
+        <div class="more-wrap">
+          <button class="btn small" id="btn-more">${ICON.more} More</button>
+          <div class="more-menu" id="more-menu" ${state.moreOpen ? '' : 'hidden'}>
+            <button id="m-copy">Copy Full Text</button>
+            ${state.undoText !== null ? '<button id="m-undo">Undo AI Rewrite</button>' : ''}
+            <button id="m-new">New Blank Transcript</button>
+            <button id="m-delete" class="danger-item">Delete Transcript</button>
+          </div>
+        </div>
+        <button class="btn small ai-glow" id="btn-rewrite">${ICON.sparkle} AI Rewrite</button>
+        <button class="btn small" id="btn-book">${ICON.book} Book View</button>
+        <button class="btn small primary" id="btn-export">${ICON.download} Export</button>
+      </div>
+      <div id="audio-slot"></div>
+      <div class="aux-bar" id="find-bar" ${state.findOpen ? '' : 'hidden'}>
+        <input type="text" id="find-input" placeholder="Find text…" style="flex:1;max-width:280px;">
+        <button class="btn small" id="find-next">Find Next</button>
+        <button class="btn small" id="find-close">Close</button>
+      </div>
+      <div class="aux-bar" id="ml-bar" hidden></div>
+      <div class="editor-body" id="editor-body">
+        ${state.segmentsMode
+          ? `<div class="seg-list" id="seg-list"></div>`
+          : `<textarea class="editor-textarea" id="editor-ta" style="font-size:${state.fontSize}px;" placeholder="Start typing in Manglish or Malayalam…"></textarea>`}
+        <div class="rewrite-overlay" id="rewrite-overlay" hidden>Rewriting selection into book prose…</div>
+      </div>
+      <div class="editor-footer">
+        <span id="word-stats">${words} words &nbsp; ${content.length} chars</span>
+        <div class="font-btns">
+          <button id="font-dec">A−</button>
+          <button id="font-inc">A+</button>
+        </div>
+        <span class="shortcuts">Space converts Manglish · Ctrl+M toggle · Select text for AI Rewrite</span>
+      </div>
+    `;
+
+    // Wire buttons
+    document.getElementById('btn-segments').addEventListener('click', () => {
+      state.segmentsMode = !state.segmentsMode;
+      renderTranscriptPane();
+      if (state.segmentsMode) loadMatchingAudioForSegments(doc.title);
+    });
+    document.getElementById('btn-manglish').addEventListener('click', () => {
+      state.manglishOn = !state.manglishOn;
+      state.manglishSuggestions = [];
+      renderTranscriptPane();
+    });
+    document.getElementById('btn-mic').addEventListener('click', toggleMic);
+    document.getElementById('btn-find').addEventListener('click', () => {
+      state.findOpen = !state.findOpen;
+      document.getElementById('find-bar').hidden = !state.findOpen;
+      if (state.findOpen) document.getElementById('find-input').focus();
+    });
+    document.getElementById('find-close').addEventListener('click', () => {
+      state.findOpen = false;
+      document.getElementById('find-bar').hidden = true;
+    });
+    document.getElementById('find-next').addEventListener('click', () => {
+      const q = document.getElementById('find-input').value;
+      const ta = document.getElementById('editor-ta');
+      if (!q || !ta) return;
+      const start = ta.selectionEnd || 0;
+      let idx = ta.value.toLowerCase().indexOf(q.toLowerCase(), start);
+      if (idx === -1) idx = ta.value.toLowerCase().indexOf(q.toLowerCase(), 0);
+      if (idx >= 0) {
+        ta.focus();
+        ta.setSelectionRange(idx, idx + q.length);
+      } else {
+        toast('No matches found', 'accent');
+      }
+    });
+    document.getElementById('btn-more').addEventListener('click', (e) => {
+      e.stopPropagation();
+      state.moreOpen = !state.moreOpen;
+      document.getElementById('more-menu').hidden = !state.moreOpen;
+    });
+    document.getElementById('m-copy').addEventListener('click', async () => {
+      state.moreOpen = false;
+      document.getElementById('more-menu').hidden = true;
+      await navigator.clipboard.writeText(doc.content || '');
+      toast('Copied to clipboard', 'green');
+    });
+    document.getElementById('m-undo')?.addEventListener('click', () => {
+      doc.content = state.undoText;
+      state.undoText = null;
+      saveDocLater(doc);
+      renderTranscriptPane();
+    });
+    document.getElementById('m-new').addEventListener('click', () => {
+      state.moreOpen = false;
+      document.getElementById('more-menu').hidden = true;
+      const title = prompt('New transcript title:', `Note_${new Date().toISOString().slice(0, 10)}`);
+      if (title && title.trim()) createLocalDoc(title.trim(), '');
+    });
+    document.getElementById('m-delete').addEventListener('click', () => deleteActiveTranscript());
+    document.getElementById('btn-rewrite').addEventListener('click', runAiRewrite);
+    document.getElementById('btn-book').addEventListener('click', () => { state.bookView = true; renderTranscriptPane(); });
+    document.getElementById('btn-export').addEventListener('click', () => openExportModal(doc));
+    document.getElementById('font-dec').addEventListener('click', () => {
+      state.fontSize = Math.max(13, state.fontSize - 1);
+      localStorage.setItem(LS.fontSize, String(state.fontSize));
+      const ta = document.getElementById('editor-ta');
+      if (ta) ta.style.fontSize = `${state.fontSize}px`;
+    });
+    document.getElementById('font-inc').addEventListener('click', () => {
+      state.fontSize = Math.min(28, state.fontSize + 1);
+      localStorage.setItem(LS.fontSize, String(state.fontSize));
+      const ta = document.getElementById('editor-ta');
+      if (ta) ta.style.fontSize = `${state.fontSize}px`;
+    });
+
+    if (state.segmentsMode) {
+      state.segments = parseSegments(content);
+      const list = document.getElementById('seg-list');
+      list.innerHTML = state.segments.map((s, i) => `
+        <div class="seg-card" data-idx="${i}" data-start="${s.startMs}">
+          ${s.label ? `<div class="seg-time">[${esc(s.label)}]</div>` : ''}
+          <div class="seg-text">${esc(s.text.trim())}</div>
+        </div>
+      `).join('') || '<div class="lib-empty">No segments yet.</div>';
+      list.querySelectorAll('.seg-card').forEach(el => {
+        el.addEventListener('click', () => {
+          const audio = document.getElementById('seg-audio');
+          const start = parseInt(el.dataset.start, 10);
+          if (audio && start >= 0) {
+            audio.currentTime = start / 1000;
+            audio.play().catch(() => {});
+          }
+        });
+      });
+    } else {
+      const ta = document.getElementById('editor-ta');
+      ta.value = content;
+      ta.addEventListener('input', (e) => handleEditorInput(e, doc));
+    }
+  }
+
+  document.addEventListener('click', () => {
+    if (state.moreOpen) {
+      state.moreOpen = false;
+      const menu = document.getElementById('more-menu');
+      if (menu) menu.hidden = true;
+    }
+  });
+
+  async function loadMatchingAudioForSegments(title) {
+    const norm = cleanTitle(title).toLowerCase();
+    const match = state.remoteAudio.find(a => cleanTitle(a.title).toLowerCase() === norm);
+    const slot = document.getElementById('audio-slot');
+    if (!slot || !match || !hasSync()) return;
+    slot.innerHTML = `<div class="audio-player-bar"><span style="font-size:12px;color:var(--text-secondary);">Loading audio…</span></div>`;
+    try {
+      const resp = await fetch(`${syncBase()}/file?id=${encodeURIComponent(match.id)}`, {
+        headers: { 'X-API-Key': state.settings.syncKey },
+      });
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const blob = await resp.blob();
+      if (state.audioUrl) URL.revokeObjectURL(state.audioUrl);
+      state.audioUrl = URL.createObjectURL(blob);
+      slot.innerHTML = `<div class="audio-player-bar"><audio id="seg-audio" controls src="${state.audioUrl}"></audio></div>`;
+      const audio = document.getElementById('seg-audio');
+      audio.addEventListener('timeupdate', () => {
+        const ms = audio.currentTime * 1000;
+        const dur = (audio.duration || 0) * 1000;
+        const hasTs = state.segments.some(s => s.startMs >= 0);
+        let activeIdx = -1;
+        if (hasTs) {
+          for (let i = 0; i < state.segments.length; i++) {
+            if (state.segments[i].startMs >= 0 && state.segments[i].startMs <= ms) activeIdx = i;
+          }
+        } else if (dur > 0) {
+          activeIdx = Math.min(state.segments.length - 1, Math.floor((ms / dur) * state.segments.length));
         }
+        document.querySelectorAll('.seg-card').forEach((c, idx) => c.classList.toggle('active', idx === activeIdx));
+      });
+    } catch {
+      slot.innerHTML = `<div class="audio-player-bar"><span style="font-size:12px;color:var(--text-tertiary);">No linked audio available.</span></div>`;
+    }
+  }
+
+  function saveDocLater(doc) {
+    doc.size = (doc.content || '').length;
+    doc.updatedAt = Date.now();
+    doc.synced = false;
+    const stats = document.getElementById('word-stats');
+    if (stats) {
+      const words = doc.content.trim() ? doc.content.trim().split(/\s+/).length : 0;
+      stats.textContent = `${words} words   ${doc.content.length} chars`;
+    }
+    clearTimeout(state.saveTimer);
+    state.saveTimer = setTimeout(() => {
+      saveJson(LS.docs, state.docs);
+      renderLibrary();
+      if (hasSync()) pushDoc(doc);
+    }, 900);
+  }
+
+  // Manglish
+  async function fetchManglish(word) {
+    const clean = word.trim();
+    if (!/^[A-Za-z]+$/.test(clean)) return [];
+    const k = clean.toLowerCase();
+    if (state.manglishCache.has(k)) return state.manglishCache.get(k);
+    try {
+      const resp = await fetch(`https://inputtools.google.com/request?text=${encodeURIComponent(clean)}&itc=ml-t-i0-und&num=5&cp=0&cs=1&ie=utf-8&oe=utf-8&app=airecorder`);
+      if (!resp.ok) return [];
+      const data = await resp.json();
+      const out = (data?.[0] === 'SUCCESS' && data?.[1]?.[0]?.[1]) || [];
+      if (out.length) state.manglishCache.set(k, out);
+      return out;
+    } catch { return []; }
+  }
+
+  function renderMlBar(doc) {
+    const bar = document.getElementById('ml-bar');
+    if (!bar) return;
+    if (!state.manglishOn || !state.manglishSuggestions.length) {
+      bar.hidden = true;
+      bar.innerHTML = '';
+      return;
+    }
+    bar.hidden = false;
+    bar.innerHTML = state.manglishSuggestions.map(w => `<button class="ml-chip" type="button" data-w="${esc(w)}">${esc(w)}</button>`).join('');
+    bar.querySelectorAll('.ml-chip').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const ta = document.getElementById('editor-ta');
+        const r = state.manglishRange;
+        if (!ta || !r) return;
+        const rep = btn.dataset.w + ' ';
+        ta.value = ta.value.slice(0, r.start) + rep + ta.value.slice(r.end);
+        ta.selectionStart = ta.selectionEnd = r.start + rep.length;
+        doc.content = ta.value;
+        state.manglishWord = '';
+        state.manglishSuggestions = [];
+        renderMlBar(doc);
+        ta.focus();
+        saveDocLater(doc);
       });
     });
   }
 
-  $('audio-el').addEventListener('timeupdate', () => {
-    if (state.viewMode !== 'preview' || !state.segments.length) return;
-    const ms = $('audio-el').currentTime * 1000;
-    const durMs = ($('audio-el').duration || 0) * 1000;
-    const hasTs = state.segments.some(s => s.startMs >= 0);
-    let activeIdx = -1;
-    if (hasTs) {
-      for (let i = 0; i < state.segments.length; i++) {
-        if (state.segments[i].startMs >= 0 && state.segments[i].startMs <= ms) activeIdx = i;
-      }
-    } else if (durMs > 0) {
-      activeIdx = Math.min(state.segments.length - 1, Math.floor((ms / durMs) * state.segments.length));
-    }
-    $('preview-wrap').querySelectorAll('.seg-card').forEach((el, idx) => {
-      el.classList.toggle('active', idx === activeIdx);
-    });
-  });
-
-  function setViewMode(mode) {
-    state.viewMode = mode;
-    $('mode-editor').classList.toggle('active', mode === 'editor');
-    $('mode-preview').classList.toggle('active', mode === 'preview');
-    if (mode === 'preview') {
-      $('editor-toolbar').setAttribute('hidden', '');
-      $('manglish-bar').setAttribute('hidden', '');
-      $('voice-preview').setAttribute('hidden', '');
-      $('editor-wrap').setAttribute('hidden', '');
-      $('preview-wrap').removeAttribute('hidden');
-      renderPreview();
-      if (state.activeTitle) attachMatchingAudio(state.activeTitle);
-    } else {
-      $('audio-bar').setAttribute('hidden', '');
-      $('editor-toolbar').removeAttribute('hidden');
-      $('editor-wrap').removeAttribute('hidden');
-      $('preview-wrap').setAttribute('hidden', '');
-    }
-  }
-  $('mode-editor').addEventListener('click', () => setViewMode('editor'));
-  $('mode-preview').addEventListener('click', () => setViewMode('preview'));
-
-  // Manglish transliteration
-  async function fetchManglish(word) {
-    const clean = word.trim();
-    if (!clean || !/^[A-Za-z]+$/.test(clean)) return [];
-    const k = clean.toLowerCase();
-    if (state.manglishCache.has(k)) return state.manglishCache.get(k);
-    try {
-      const url = `https://inputtools.google.com/request?text=${encodeURIComponent(clean)}&itc=ml-t-i0-und&num=5&cp=0&cs=1&ie=utf-8&oe=utf-8&app=airecorder`;
-      const resp = await fetch(url);
-      if (!resp.ok) return [];
-      const data = await resp.json();
-      const list = (data && data[0] === 'SUCCESS' && data[1]?.[0]?.[1]) || [];
-      if (list.length) state.manglishCache.set(k, list);
-      return list;
-    } catch {
-      return [];
-    }
-  }
-  function renderManglishBar() {
-    const bar = $('manglish-bar');
-    if (!state.manglishOn || !state.manglishSuggestions.length) {
-      bar.setAttribute('hidden', '');
-      bar.innerHTML = '';
-      return;
-    }
-    bar.innerHTML = state.manglishSuggestions.map(c => `<button class="ml-chip" type="button" data-word="${esc(c)}">${esc(c)}</button>`).join('');
-    bar.removeAttribute('hidden');
-    bar.querySelectorAll('.ml-chip').forEach(btn => {
-      btn.addEventListener('click', () => replaceManglishWord(btn.dataset.word));
-    });
-  }
-  function replaceManglishWord(word) {
-    const ta = $('editor-textarea');
-    const r = state.manglishWordRange;
-    if (!r) return;
-    const before = ta.value.slice(0, r.start);
-    const after = ta.value.slice(r.end);
-    const rep = word + ' ';
-    ta.value = before + rep + after;
-    const pos = before.length + rep.length;
-    ta.selectionStart = ta.selectionEnd = pos;
-    ta.focus();
-    state.manglishWord = '';
-    state.manglishWordRange = null;
-    state.manglishSuggestions = [];
-    renderManglishBar();
-    scheduleSave();
-  }
-
-  let mlFetchTimer = null;
-  $('editor-textarea').addEventListener('input', (e) => {
-    scheduleSave();
-    if (!state.manglishOn) return;
+  let mlTimer = null;
+  function handleEditorInput(e, doc) {
     const ta = e.target;
+    doc.content = ta.value;
+    saveDocLater(doc);
+    if (!state.manglishOn) return;
     const cursor = ta.selectionStart;
-    const text = ta.value;
-    if (e.inputType === 'insertText' && e.data === ' ' && cursor >= 2 && /[A-Za-z]/.test(text[cursor - 2])) {
+    if (e.inputType === 'insertText' && e.data === ' ' && cursor >= 2 && /[A-Za-z]/.test(ta.value[cursor - 2])) {
       let s = cursor - 1;
-      while (s > 0 && /[A-Za-z]/.test(text[s - 1])) s--;
-      const latin = text.slice(s, cursor - 1);
+      while (s > 0 && /[A-Za-z]/.test(ta.value[s - 1])) s--;
+      const latin = ta.value.slice(s, cursor - 1);
       const cached = state.manglishCache.get(latin.toLowerCase());
       if (cached?.length) {
-        const top = cached[0];
-        ta.value = text.slice(0, s) + top + text.slice(cursor - 1);
-        ta.selectionStart = ta.selectionEnd = s + top.length + 1;
+        ta.value = ta.value.slice(0, s) + cached[0] + ta.value.slice(cursor - 1);
+        ta.selectionStart = ta.selectionEnd = s + cached[0].length + 1;
+        doc.content = ta.value;
         state.manglishSuggestions = [];
-        renderManglishBar();
-        scheduleSave();
+        renderMlBar(doc);
+        saveDocLater(doc);
         return;
       }
       fetchManglish(latin).then(list => {
         if (list.length && ta.value.slice(s, cursor - 1) === latin) {
           const top = list[0];
           const delta = top.length - latin.length;
-          const oldPos = ta.selectionStart;
+          const pos = ta.selectionStart;
           ta.value = ta.value.slice(0, s) + top + ta.value.slice(cursor - 1);
-          ta.selectionStart = ta.selectionEnd = oldPos + (oldPos >= cursor - 1 ? delta : 0);
-          scheduleSave();
+          ta.selectionStart = ta.selectionEnd = pos + (pos >= cursor - 1 ? delta : 0);
+          doc.content = ta.value;
+          saveDocLater(doc);
         }
       });
       return;
     }
     let s = cursor;
-    while (s > 0 && /[A-Za-z]/.test(text[s - 1])) s--;
-    const word = text.slice(s, cursor);
+    while (s > 0 && /[A-Za-z]/.test(ta.value[s - 1])) s--;
+    const word = ta.value.slice(s, cursor);
     if (word) {
       state.manglishWord = word;
-      state.manglishWordRange = { start: s, end: cursor };
-      clearTimeout(mlFetchTimer);
-      mlFetchTimer = setTimeout(async () => {
+      state.manglishRange = { start: s, end: cursor };
+      clearTimeout(mlTimer);
+      mlTimer = setTimeout(async () => {
         const list = await fetchManglish(word);
         if (state.manglishWord === word) {
           state.manglishSuggestions = list;
-          renderManglishBar();
+          renderMlBar(doc);
         }
       }, 60);
     } else {
       state.manglishWord = '';
-      state.manglishWordRange = null;
       state.manglishSuggestions = [];
-      renderManglishBar();
+      renderMlBar(doc);
     }
-  });
+  }
 
-  $('chip-manglish').addEventListener('click', () => {
-    state.manglishOn = !state.manglishOn;
-    $('chip-manglish').classList.toggle('active', state.manglishOn);
-    $('chip-manglish').innerHTML = `<span>അ Manglish ${state.manglishOn ? 'ON' : 'OFF'}</span>`;
-    if (!state.manglishOn) { state.manglishSuggestions = []; renderManglishBar(); }
-  });
-
-  // Voice Typing (Web Speech API ml-IN)
-  $('chip-voice').addEventListener('click', () => {
+  // Voice Typing
+  function toggleMic() {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SR) return toast('Voice typing requires Chrome, Edge, or Safari.', 'err');
-    if (state.voiceListening) {
-      state.voiceListening = false;
+    if (!SR) return toast('Voice typing requires Chrome, Edge, or Safari.', 'red');
+    if (state.micListening) {
+      state.micListening = false;
       try { state.voiceRec?.stop(); } catch {}
-      $('chip-voice').classList.remove('listening');
-      $('chip-voice').innerHTML = '<span>🎤 Voice Type</span>';
-      $('voice-preview').setAttribute('hidden', '');
+      renderTranscriptPane();
       return;
     }
     const rec = new SR();
@@ -694,424 +748,479 @@
     rec.continuous = true;
     rec.interimResults = true;
     rec.onresult = (ev) => {
-      let interim = '';
+      const ta = document.getElementById('editor-ta');
+      const doc = state.docs[state.activeKey];
+      if (!ta || !doc) return;
       for (let i = ev.resultIndex; i < ev.results.length; i++) {
-        const t = ev.results[i][0].transcript;
         if (ev.results[i].isFinal) {
-          const ta = $('editor-textarea');
+          const text = ev.results[i][0].transcript.trim();
+          if (!text) continue;
           const s = ta.selectionStart;
           const e = ta.selectionEnd;
           const pad = s > 0 && !/\s/.test(ta.value[s - 1]) ? ' ' : '';
-          const ins = pad + t.trim() + ' ';
+          const ins = pad + text + ' ';
           ta.value = ta.value.slice(0, s) + ins + ta.value.slice(e);
           ta.selectionStart = ta.selectionEnd = s + ins.length;
-          scheduleSave();
-        } else {
-          interim += t;
+          doc.content = ta.value;
+          saveDocLater(doc);
         }
       }
-      if (interim) {
-        $('voice-preview').textContent = `🎤 ${interim}`;
-        $('voice-preview').removeAttribute('hidden');
-      } else {
-        $('voice-preview').setAttribute('hidden', '');
-      }
     };
-    rec.onerror = (ev) => {
-      toast(`Voice typing error: ${ev.error}`, 'err');
-    };
-    rec.onend = () => {
-      if (state.voiceListening) { try { rec.start(); } catch {} }
-    };
+    rec.onerror = (ev) => toast(`Mic error: ${ev.error}`, 'red');
+    rec.onend = () => { if (state.micListening) { try { rec.start(); } catch {} } };
     state.voiceRec = rec;
-    state.voiceListening = true;
+    state.micListening = true;
     rec.start();
-    $('chip-voice').classList.add('listening');
-    $('chip-voice').innerHTML = '<span>⏹ Listening…</span>';
-  });
+    renderTranscriptPane();
+  }
 
-  // Gemini API helper with multi-key + multi-model fallback
-  async function callGemini(parts, maxOutputTokens = 8192) {
+  // Gemini helper
+  async function callGemini(parts, maxTokens = 8192) {
     const keys = (state.settings.geminiKeys || []).map(k => k.trim()).filter(Boolean);
     if (!keys.length) {
       openSettings();
       throw new Error('Add your Gemini API key in Settings first.');
     }
-    const body = JSON.stringify({
+    const payload = JSON.stringify({
       contents: [{ parts }],
-      generationConfig: { temperature: 0.1, maxOutputTokens },
+      generationConfig: { temperature: 0.1, maxOutputTokens: maxTokens },
     });
     let lastErr = null;
     for (const key of keys) {
       for (const model of GEMINI_MODELS) {
         try {
-          const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`;
-          const resp = await fetch(url, {
+          const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body,
+            body: payload,
           });
           if (!resp.ok) {
             const errTxt = await resp.text();
             lastErr = new Error(`${model} HTTP ${resp.status}: ${errTxt.slice(0, 140)}`);
-            if ([401, 403, 429].includes(resp.status)) break; // next key
-            continue; // next model
+            if ([401, 403, 429].includes(resp.status)) break;
+            continue;
           }
           const json = await resp.json();
           const out = json.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '';
           if (out) return out;
-        } catch (e) {
-          lastErr = e;
-        }
+        } catch (e) { lastErr = e; }
       }
     }
     throw lastErr || new Error('Gemini request failed');
   }
 
-  function blobToBase64(blob) {
-    return new Promise((resolve, reject) => {
-      const fr = new FileReader();
-      fr.onload = () => resolve(String(fr.result).split(',')[1] || '');
-      fr.onerror = reject;
-      fr.readAsDataURL(blob);
-    });
-  }
-
-  // AI Rewrite
-  $('chip-rewrite').addEventListener('click', async () => {
-    const ta = $('editor-textarea');
+  async function runAiRewrite() {
+    const ta = document.getElementById('editor-ta');
+    const doc = state.docs[state.activeKey];
+    if (!ta || !doc) return;
     const s = Math.min(ta.selectionStart, ta.selectionEnd);
     const e = Math.max(ta.selectionStart, ta.selectionEnd);
     const selected = ta.value.slice(s, e).trim();
-    if (!selected) {
-      return toast('Select a sentence or paragraph first for AI Rewrite.', 'err');
-    }
-    const before = ta.value.slice(Math.max(0, s - 450), s);
-    const after = ta.value.slice(e, e + 250);
-    const prompt = `Rewrite ONLY <<<SELECTED>>> into seamless first-person Malayalam book prose.
-- Merge Q&A/interview lines into direct first-person narrative. Remove speaker labels (**വ്യക്തി 1:**, etc.).
-- Preserve every fact, name, place, date, and emotional detail accurately.
-- Match tone, tense, and continuity with BEFORE and AFTER without repeating them.
-- Output ONLY the rewritten Malayalam text with no commentary.
-
-BEFORE: ${before || '(start)'}
-<<<SELECTED>>>
-${selected}
-<<<END>>>
-AFTER: ${after || '(end)'}`;
-    $('rewrite-shimmer').removeAttribute('hidden');
+    if (!selected) return toast('Please select a sentence or paragraph first for AI Rewrite.', 'red');
+    const overlay = document.getElementById('rewrite-overlay');
+    overlay.hidden = false;
     try {
+      const before = ta.value.slice(Math.max(0, s - 450), s);
+      const after = ta.value.slice(e, e + 250);
+      const prompt = `Rewrite ONLY <<<SELECTED>>> into seamless first-person Malayalam book prose.\n- Remove Q&A framing and speaker labels.\n- Preserve every fact, name, place, date, and detail.\n- Return ONLY the rewritten Malayalam text.\n\nBEFORE: ${before || '(start)'}\n<<<SELECTED>>>\n${selected}\n<<<END>>>\nAFTER: ${after || '(end)'}`;
       const rewritten = await callGemini([{ text: prompt }], Math.min(4096, Math.max(512, selected.length * 2)));
       state.undoText = ta.value;
       ta.value = ta.value.slice(0, s) + rewritten + ta.value.slice(e);
       ta.selectionStart = s;
       ta.selectionEnd = s + rewritten.length;
-      $('chip-undo').removeAttribute('hidden');
-      scheduleSave();
-      toast('Rewritten ✓ (tap Undo to revert)', 'ok');
+      doc.content = ta.value;
+      saveDocLater(doc);
+      toast('Rewritten (More → Undo AI Rewrite to revert)', 'green');
     } catch (err) {
-      toast(err.message || 'AI Rewrite failed', 'err');
+      toast(err.message || 'AI Rewrite failed', 'red');
     } finally {
-      $('rewrite-shimmer').setAttribute('hidden', '');
-    }
-  });
-  $('chip-undo').addEventListener('click', () => {
-    if (state.undoText === null) return;
-    $('editor-textarea').value = state.undoText;
-    state.undoText = null;
-    $('chip-undo').setAttribute('hidden', '');
-    scheduleSave();
-  });
-
-  // Copy
-  $('chip-copy').addEventListener('click', async () => {
-    try {
-      await navigator.clipboard.writeText($('editor-textarea').value || '');
-      toast('Copied to clipboard ✓', 'ok');
-    } catch {
-      toast('Copy failed', 'err');
-    }
-  });
-
-  // Transcribe Audio (local file or remote cloud audio)
-  async function transcribeBlob(blob, mimeType, title) {
-    setBusy(`Transcribing "${title}" with Gemini…`);
-    try {
-      const b64 = await blobToBase64(blob);
-      const prompt = `Transcribe this Malayalam/English audio verbatim into accurate Unicode Malayalam.
-- Preserve speaker turns (**വ്യക്തി 1:**, **വ്യക്തി 2:**, etc.) and add [MM:SS] timestamps at paragraph breaks.
-- Output ONLY the transcript with proper Malayalam chillus (ൻ, ർ, ൽ, ൾ, ൺ) and punctuation.`;
-      const text = await callGemini([
-        { inline_data: { mime_type: mimeType || 'audio/mp3', data: b64 } },
-        { text: prompt },
-      ], 16384);
-      createDoc(title, text, true);
-      toast('Transcription complete ✓', 'ok');
-    } catch (err) {
-      toast(err.message || 'Transcription failed', 'err');
-    } finally {
-      setBusy('');
+      overlay.hidden = true;
     }
   }
 
-  async function transcribeRemoteAudio(id, title, kind) {
-    if (!hasSync()) return openSettings();
-    setBusy(`Downloading "${title}" from Sync Server…`);
+  // Recordings
+  async function openRecording(id) {
+    const rec = state.remoteAudio.find(a => a.id === id);
+    if (!rec) return;
+    state.activeType = 'recording';
+    state.activeKey = id;
+    renderLibrary();
+    editorPane.innerHTML = `
+      <div class="rec-detail">
+        <div class="rec-head">
+          <div class="rec-icon">${ICON.mic}</div>
+          <div class="rec-info">
+            <h2>${esc(rec.title)}</h2>
+            <p>${fmtSize(rec.size)} · ${esc(fmtDate(rec.updated_at))}</p>
+          </div>
+          <button class="btn primary" id="btn-transcribe">${ICON.sparkle} Transcribe with Gemini</button>
+          <button class="btn danger" id="btn-del-rec">Delete</button>
+        </div>
+        <div class="rec-player" id="rec-player">Loading audio…</div>
+      </div>
+    `;
+    document.getElementById('btn-transcribe').addEventListener('click', () => transcribeRemote(rec));
+    document.getElementById('btn-del-rec').addEventListener('click', async () => {
+      if (!confirm(`Delete recording "${rec.title}" from server?`)) return;
+      try {
+        await fetch(`${syncBase()}/file?id=${encodeURIComponent(rec.id)}`, {
+          method: 'DELETE',
+          headers: { 'X-API-Key': state.settings.syncKey },
+        });
+        state.remoteAudio = state.remoteAudio.filter(a => a.id !== rec.id);
+        state.activeKey = null;
+        renderLibrary();
+        renderEmpty();
+        toast('Deleted recording', 'green');
+      } catch (e) { toast(e.message, 'red'); }
+    });
     try {
-      const resp = await fetch(`${syncBase()}/file?id=${encodeURIComponent(id)}`, {
+      const resp = await fetch(`${syncBase()}/file?id=${encodeURIComponent(rec.id)}`, {
+        headers: { 'X-API-Key': state.settings.syncKey },
+      });
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const blob = await resp.blob();
+      if (state.audioUrl) URL.revokeObjectURL(state.audioUrl);
+      state.audioUrl = URL.createObjectURL(blob);
+      document.getElementById('rec-player').innerHTML = `<audio controls src="${state.audioUrl}"></audio>`;
+    } catch (e) {
+      document.getElementById('rec-player').textContent = `Could not load audio: ${e.message}`;
+    }
+  }
+
+  function blobToBase64(blob) {
+    return new Promise((res, rej) => {
+      const fr = new FileReader();
+      fr.onload = () => res(String(fr.result).split(',')[1] || '');
+      fr.onerror = rej;
+      fr.readAsDataURL(blob);
+    });
+  }
+
+  async function transcribeRemote(rec) {
+    showBusy(`Downloading & transcribing "${rec.title}"…`);
+    try {
+      const resp = await fetch(`${syncBase()}/file?id=${encodeURIComponent(rec.id)}`, {
         headers: { 'X-API-Key': state.settings.syncKey },
       });
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       const blob = await resp.blob();
       if (blob.size > 18 * 1024 * 1024) {
-        setBusy('');
-        return toast('Audio exceeds 18 MB browser inline limit — transcribe it in Desktop/Android app.', 'err');
+        throw new Error('File exceeds 18 MB browser inline limit — transcribe on Android or Desktop app.');
       }
-      await transcribeBlob(blob, `audio/${kind === 'm4a' ? 'mp4' : kind || 'mpeg'}`, title);
-    } catch (e) {
-      setBusy('');
-      toast(e.message, 'err');
+      const b64 = await blobToBase64(blob);
+      const text = await callGemini([
+        { inline_data: { mime_type: `audio/${rec.kind === 'm4a' ? 'mp4' : rec.kind || 'mpeg'}`, data: b64 } },
+        { text: 'Transcribe this Malayalam/English audio verbatim into accurate Unicode Malayalam with [MM:SS] timestamps and speaker turns (**വ്യക്തി 1:**, etc.). Output ONLY the transcript.' },
+      ], 16384);
+      createLocalDoc(rec.title, text);
+      toast('Transcription complete', 'green');
+    } catch (err) {
+      toast(err.message || 'Transcription failed', 'red');
+    } finally {
+      hideBusy();
     }
   }
 
-  $('btn-transcribe-open').addEventListener('click', () => $('input-audio-file').click());
-  $('input-audio-file').addEventListener('change', async (e) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    if (file.size > 18 * 1024 * 1024) {
-      return toast('For audio over 18 MB, use the Android or Desktop app for chunked upload.', 'err');
-    }
-    const title = file.name.replace(/\.[^.]+$/, '');
-    await transcribeBlob(file, file.type || 'audio/mpeg', title);
-  });
-
-  // Record from Microphone
-  $('btn-record-open').addEventListener('click', () => {
-    $('record-timer').textContent = '00:00';
-    $('record-status').textContent = 'Ready to record from your microphone.';
-    $('btn-rec-start').removeAttribute('hidden');
-    $('btn-rec-stop').setAttribute('hidden', '');
-    openModal('modal-record');
-  });
-  $('btn-rec-start').addEventListener('click', async () => {
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const mr = new MediaRecorder(stream);
-      state.recChunks = [];
-      mr.ondataavailable = (ev) => { if (ev.data.size > 0) state.recChunks.push(ev.data); };
-      mr.onstop = async () => {
-        stream.getTracks().forEach(t => t.stop());
-        clearInterval(state.recTimer);
-        closeModal('modal-record');
-        const blob = new Blob(state.recChunks, { type: mr.mimeType || 'audio/webm' });
-        const title = `Recording_${new Date().toISOString().slice(0, 16).replace('T', '_').replace(':', '')}`;
-        await transcribeBlob(blob, blob.type, title);
-      };
-      state.mediaRecorder = mr;
-      mr.start();
-      state.recStartMs = Date.now();
-      $('btn-rec-start').setAttribute('hidden', '');
-      $('btn-rec-stop').removeAttribute('hidden');
-      $('record-status').textContent = 'Recording… speak clearly into your microphone.';
-      state.recTimer = setInterval(() => {
-        const s = Math.floor((Date.now() - state.recStartMs) / 1000);
-        $('record-timer').textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
-      }, 250);
-    } catch (err) {
-      toast(`Microphone access failed: ${err.message}`, 'err');
-    }
-  });
-  $('btn-rec-stop').addEventListener('click', () => {
-    if (state.mediaRecorder && state.mediaRecorder.state !== 'inactive') {
-      state.mediaRecorder.stop();
-    }
-  });
-
-  // Scan & OCR (Images / PDF)
-  $('btn-ocr-open').addEventListener('click', () => $('input-ocr-file').click());
-  $('input-ocr-file').addEventListener('change', async (e) => {
+  // Import / Scan (Audio, Image OCR, PDF OCR, TXT)
+  document.getElementById('import-input').addEventListener('change', async (e) => {
     const files = Array.from(e.target.files || []);
     e.target.value = '';
     if (!files.length) return;
-    const prompt = `Extract ALL readable text from this document/page into clean Unicode Malayalam.
-- Preserve natural paragraph breaks, English proper nouns, numbers, and proper chillus (ൻ, ർ, ൽ, ൾ, ൺ).
-- Output ONLY the extracted text with no commentary.`;
+    const first = files[0];
+    if (first.type.startsWith('text/') || /\.(txt|md)$/i.test(first.name)) {
+      const txt = await first.text();
+      createLocalDoc(first.name.replace(/\.[^.]+$/, ''), txt);
+      return;
+    }
+    if (first.type.startsWith('audio/') || first.type === 'video/mp4') {
+      if (first.size > 18 * 1024 * 1024) return toast('Audio exceeds 18 MB browser limit — use Android/Desktop app.', 'red');
+      showBusy(`Transcribing "${first.name}"…`);
+      try {
+        const b64 = await blobToBase64(first);
+        const text = await callGemini([
+          { inline_data: { mime_type: first.type || 'audio/mpeg', data: b64 } },
+          { text: 'Transcribe this Malayalam/English audio verbatim into accurate Unicode Malayalam with [MM:SS] timestamps and speaker turns. Output ONLY the transcript.' },
+        ], 16384);
+        createLocalDoc(first.name.replace(/\.[^.]+$/, ''), text);
+        toast('Transcription complete', 'green');
+      } catch (err) { toast(err.message, 'red'); }
+      finally { hideBusy(); }
+      return;
+    }
+    // Images or PDF → Malayalam OCR
     const pages = [];
     try {
       for (let i = 0; i < files.length; i++) {
-        const f = files[i];
-        setBusy(`Running OCR on page ${i + 1} of ${files.length}…`);
-        const b64 = await blobToBase64(f);
+        showBusy(`Scanning page ${i + 1} of ${files.length} with Malayalam OCR…`);
+        const b64 = await blobToBase64(files[i]);
         const text = await callGemini([
-          { inline_data: { mime_type: f.type || 'image/jpeg', data: b64 } },
-          { text: prompt },
+          { inline_data: { mime_type: files[i].type || 'image/jpeg', data: b64 } },
+          { text: 'Extract ALL readable text from this document/page into clean Unicode Malayalam with proper chillus (ൻ, ർ, ൽ, ൾ, ൺ). Output ONLY the extracted text.' },
         ], 16384);
         if (text) pages.push(text.trim());
       }
-      const title = files.length === 1 ? files[0].name.replace(/\.[^.]+$/, '') : `OCR_Scan_${new Date().toISOString().slice(0, 10)}`;
-      createDoc(title, pages.join('\n\n'), true);
-      toast(`OCR extracted ${pages.length} page(s) ✓`, 'ok');
-    } catch (err) {
-      toast(err.message || 'OCR failed', 'err');
-    } finally {
-      setBusy('');
-    }
+      const title = files.length === 1 ? first.name.replace(/\.[^.]+$/, '') : `OCR_${new Date().toISOString().slice(0, 10)}`;
+      createLocalDoc(title, pages.join('\n\n'));
+      toast(`OCR extracted ${pages.length} page(s)`, 'green');
+    } catch (err) { toast(err.message, 'red'); }
+    finally { hideBusy(); }
   });
 
-  // Merge Docs
-  $('btn-merge-open').addEventListener('click', () => {
-    const docs = Object.values(state.docs).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
-    if (docs.length < 2) return toast('Need at least 2 transcripts to merge.', 'err');
-    state.mergeOrder = [];
-    $('merge-doc-title').value = `Merged_${new Date().toISOString().slice(0, 10)}`;
-    const list = $('merge-list');
-    list.innerHTML = docs.map(d => `<div class="merge-item" data-title="${esc(d.title)}">
-      <span>${esc(d.title)}</span>
-      <span class="merge-order"></span>
-    </div>`).join('');
-    $('btn-confirm-merge').disabled = true;
-    $('btn-confirm-merge').textContent = 'Merge (0)';
-    list.querySelectorAll('.merge-item').forEach(el => {
-      el.addEventListener('click', () => {
-        const t = el.dataset.title;
-        const idx = state.mergeOrder.indexOf(t);
-        if (idx >= 0) state.mergeOrder.splice(idx, 1);
-        else state.mergeOrder.push(t);
-        list.querySelectorAll('.merge-item').forEach(item => {
-          const i = state.mergeOrder.indexOf(item.dataset.title);
-          item.classList.toggle('selected', i >= 0);
-          item.querySelector('.merge-order').textContent = i >= 0 ? `#${i + 1}` : '';
+  function createLocalDoc(title, content) {
+    const clean = cleanTitle(title);
+    const key = clean.toLowerCase();
+    state.docs[key] = {
+      title: clean,
+      content,
+      size: content.length,
+      updatedAt: Date.now(),
+      synced: false,
+      loaded: true,
+      cloudId: state.docs[key]?.cloudId || null,
+    };
+    saveJson(LS.docs, state.docs);
+    state.view = 'transcripts';
+    openTranscript(key);
+    if (hasSync()) pushDoc(state.docs[key]);
+  }
+
+  async function deleteActiveTranscript() {
+    const doc = state.docs[state.activeKey];
+    if (!doc) return;
+    if (!confirm(`Delete "${doc.title}"?`)) return;
+    if (doc.cloudId && hasSync()) {
+      try {
+        await fetch(`${syncBase()}/file?id=${encodeURIComponent(doc.cloudId)}`, {
+          method: 'DELETE',
+          headers: { 'X-API-Key': state.settings.syncKey },
         });
-        $('btn-confirm-merge').disabled = state.mergeOrder.length < 2;
-        $('btn-confirm-merge').textContent = `Merge (${state.mergeOrder.length})`;
+      } catch {}
+    }
+    delete state.docs[state.activeKey];
+    saveJson(LS.docs, state.docs);
+    state.activeKey = null;
+    state.activeType = null;
+    renderLibrary();
+    renderEmpty();
+    toast('Deleted', 'green');
+  }
+
+  // Modals
+  function showBusy(text) {
+    modalLayer.innerHTML = `<div class="modal-backdrop"><div class="modal" style="width:300px;padding:26px;text-align:center;gap:12px;"><div class="spinner"></div><div>${esc(text)}</div></div></div>`;
+  }
+  function hideBusy() { modalLayer.innerHTML = ''; }
+
+  function openSettings() {
+    let selectedAccent = localStorage.getItem(LS.accent) || 'purple';
+    modalLayer.innerHTML = `
+      <div class="modal-backdrop" id="bd-settings">
+        <div class="modal" role="dialog" aria-modal="true">
+          <div class="modal-head">
+            <h3>Settings</h3>
+            <button class="btn small" id="set-x">Close</button>
+          </div>
+          <div class="modal-body">
+            <div class="security-note">Keys are stored only in this browser's <code>localStorage</code> and never sent to GitHub.</div>
+            <div class="field">
+              <label>Theme Color</label>
+              <div class="accent-swatches">
+                ${Object.entries(ACCENT_PALETTES).map(([k, p]) => `
+                  <button type="button" class="accent-swatch ${selectedAccent === k ? 'active' : ''}" data-acc="${k}" title="${p.label}" style="background:${p.dark[0]};"></button>
+                `).join('')}
+              </div>
+            </div>
+            <div class="field">
+              <label>Gemini API Keys <small>(one per line)</small></label>
+              <textarea id="set-gemini" rows="3" placeholder="Paste Gemini API key(s)…">${esc((state.settings.geminiKeys || []).join('\n'))}</textarea>
+            </div>
+            <div class="field">
+              <label>Cloud Sync Server URL <small>(use https://)</small></label>
+              <input type="url" id="set-url" placeholder="https://your-server/air-sync" value="${esc(state.settings.syncUrl || '')}" />
+            </div>
+            <div class="field">
+              <label>Cloud Sync API Key</label>
+              <input type="password" id="set-key" placeholder="Paste sync API key…" value="${esc(state.settings.syncKey || '')}" />
+            </div>
+            <div style="display:flex;align-items:center;gap:10px;">
+              <button class="btn small" id="set-test">Test Connection</button>
+              <span id="set-test-msg" style="font-size:12px;color:var(--text-secondary);"></span>
+            </div>
+          </div>
+          <div class="modal-foot">
+            <button class="btn danger" id="set-clear" style="margin-right:auto;">Clear Keys</button>
+            <button class="btn" id="set-cancel">Cancel</button>
+            <button class="btn primary" id="set-save">Save Settings</button>
+          </div>
+        </div>
+      </div>
+    `;
+    const close = () => { modalLayer.innerHTML = ''; };
+    document.getElementById('set-x').addEventListener('click', close);
+    document.getElementById('set-cancel').addEventListener('click', close);
+    document.getElementById('bd-settings').addEventListener('click', (e) => { if (e.target.id === 'bd-settings') close(); });
+    modalLayer.querySelectorAll('.accent-swatch').forEach(sw => {
+      sw.addEventListener('click', () => {
+        selectedAccent = sw.dataset.acc;
+        applyAccent(selectedAccent);
+        modalLayer.querySelectorAll('.accent-swatch').forEach(x => x.classList.toggle('active', x === sw));
       });
     });
-    openModal('modal-merge');
-  });
-  $('btn-confirm-merge').addEventListener('click', async () => {
-    const title = cleanTitle($('merge-doc-title').value || 'Merged');
-    setBusy('Merging selected transcripts…');
-    try {
-      const parts = [];
-      for (const t of state.mergeOrder) {
-        const doc = state.docs[t.toLowerCase()];
-        if (!doc) continue;
-        if (doc.cloudId && !doc.loaded && hasSync()) {
-          const resp = await fetch(`${syncBase()}/file?id=${encodeURIComponent(doc.cloudId)}`, {
-            headers: { 'X-API-Key': state.settings.syncKey },
-          });
-          if (resp.ok) {
-            doc.content = await resp.text();
-            doc.loaded = true;
-          }
-        }
-        parts.push(`## ${doc.title}\n\n${(doc.content || '').trim()}`);
+    document.getElementById('set-test').addEventListener('click', async () => {
+      const url = document.getElementById('set-url').value.trim().replace(/\/+$/, '');
+      const key = document.getElementById('set-key').value.trim();
+      const msg = document.getElementById('set-test-msg');
+      if (!url || !key) { msg.textContent = 'Enter both URL and API key.'; return; }
+      if (url.startsWith('http://') && location.protocol === 'https:') { msg.textContent = 'Use https:// (blocked on HTTPS page).'; return; }
+      msg.textContent = 'Testing…';
+      try {
+        const resp = await fetch(`${url}/list?since=0`, { headers: { 'X-API-Key': key } });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const d = await resp.json();
+        msg.textContent = `Connected (${(d.files || []).length} files)`;
+        msg.style.color = 'var(--green)';
+      } catch (e) {
+        msg.textContent = `Failed: ${e.message}`;
+        msg.style.color = 'var(--red)';
       }
-      saveJson(LS.docs, state.docs);
-      closeModal('modal-merge');
-      createDoc(title, parts.join('\n\n---\n\n'), true);
-      toast(`Merged ${parts.length} documents ✓`, 'ok');
-    } catch (e) {
-      toast(`Merge failed: ${e.message}`, 'err');
-    } finally {
-      setBusy('');
-    }
-  });
-
-  // Export
-  function downloadBlob(blob, filename) {
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
+    document.getElementById('set-clear').addEventListener('click', () => {
+      if (!confirm('Clear all saved API keys and sync credentials from this browser?')) return;
+      state.settings = { geminiKeys: [], syncUrl: '', syncKey: '' };
+      saveJson(LS.settings, state.settings);
+      setCloudBadge('not connected', '');
+      close();
+      toast('Cleared saved keys', 'accent');
+    });
+    document.getElementById('set-save').addEventListener('click', () => {
+      const url = document.getElementById('set-url').value.trim().replace(/\/+$/, '');
+      if (url && url.startsWith('http://') && location.protocol === 'https:') {
+        return toast('Sync URL must start with https://', 'red');
+      }
+      const keys = document.getElementById('set-gemini').value.split(/[\n,]+/).map(s => s.trim()).filter(Boolean);
+      state.settings = {
+        geminiKeys: [...new Set(keys)],
+        syncUrl: url,
+        syncKey: document.getElementById('set-key').value.trim(),
+      };
+      saveJson(LS.settings, state.settings);
+      close();
+      toast('Settings saved', 'green');
+      if (hasSync()) syncNow(false);
+    });
   }
-  $('btn-share').addEventListener('click', () => openModal('modal-export'));
-  $('exp-txt').addEventListener('click', () => {
-    const name = cleanTitle($('doc-title').value || 'Transcript');
-    downloadBlob(new Blob([$('editor-textarea').value || ''], { type: 'text/plain;charset=utf-8' }), `${name}.txt`);
-    closeModal('modal-export');
-  });
-  $('exp-doc').addEventListener('click', () => {
-    const name = cleanTitle($('doc-title').value || 'Transcript');
-    const paras = ($('editor-textarea').value || '').split(/\n\n+/).map(p => `<p>${esc(p).replace(/\n/g, '<br/>')}</p>`).join('');
-    const html = `<html><head><meta charset="utf-8"><title>${esc(name)}</title></head><body style="font-family:'Noto Sans Malayalam',Arial,sans-serif;line-height:1.7;"><h1>${esc(name)}</h1>${paras}</body></html>`;
-    downloadBlob(new Blob(['\ufeff', html], { type: 'application/msword' }), `${name}.doc`);
-    closeModal('modal-export');
-  });
-  $('exp-pdf').addEventListener('click', () => {
-    closeModal('modal-export');
-    setViewMode('editor');
-    setTimeout(() => window.print(), 120);
-  });
 
-  // Settings Modal
-  function openSettings() {
-    $('set-gemini-keys').value = (state.settings.geminiKeys || []).join('\n');
-    $('set-sync-url').value = state.settings.syncUrl || '';
-    $('set-sync-key').value = state.settings.syncKey || '';
-    $('test-sync-result').textContent = '';
-    openModal('modal-settings');
+  function openMergeModal() {
+    const docs = Object.values(state.docs).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+    if (docs.length < 2) return toast('Need at least 2 transcripts to merge.', 'red');
+    const order = [];
+    modalLayer.innerHTML = `
+      <div class="modal-backdrop" id="bd-merge">
+        <div class="modal">
+          <div class="modal-head"><h3>Merge Documents</h3><button class="btn small" id="mg-x">Close</button></div>
+          <div class="modal-body">
+            <div class="field">
+              <label>Merged Document Title</label>
+              <input type="text" id="mg-title" value="Merged_${new Date().toISOString().slice(0, 10)}" />
+            </div>
+            <div class="merge-list" id="mg-list">
+              ${docs.map(d => `<div class="merge-item" data-title="${esc(d.title)}"><span>${esc(d.title)}</span><span class="merge-order"></span></div>`).join('')}
+            </div>
+          </div>
+          <div class="modal-foot">
+            <button class="btn" id="mg-cancel">Cancel</button>
+            <button class="btn primary" id="mg-go" disabled>Merge (0)</button>
+          </div>
+        </div>
+      </div>
+    `;
+    const close = () => { modalLayer.innerHTML = ''; };
+    document.getElementById('mg-x').addEventListener('click', close);
+    document.getElementById('mg-cancel').addEventListener('click', close);
+    document.getElementById('bd-merge').addEventListener('click', (e) => { if (e.target.id === 'bd-merge') close(); });
+    modalLayer.querySelectorAll('.merge-item').forEach(el => {
+      el.addEventListener('click', () => {
+        const t = el.dataset.title;
+        const i = order.indexOf(t);
+        if (i >= 0) order.splice(i, 1); else order.push(t);
+        modalLayer.querySelectorAll('.merge-item').forEach(item => {
+          const idx = order.indexOf(item.dataset.title);
+          item.classList.toggle('selected', idx >= 0);
+          item.querySelector('.merge-order').textContent = idx >= 0 ? `#${idx + 1}` : '';
+        });
+        const go = document.getElementById('mg-go');
+        go.disabled = order.length < 2;
+        go.textContent = `Merge (${order.length})`;
+      });
+    });
+    document.getElementById('mg-go').addEventListener('click', async () => {
+      const title = document.getElementById('mg-title').value.trim() || 'Merged';
+      close();
+      showBusy('Merging documents…');
+      try {
+        const parts = [];
+        for (const t of order) {
+          const d = state.docs[t.toLowerCase()];
+          if (!d) continue;
+          if (d.cloudId && !d.loaded && hasSync()) {
+            const resp = await fetch(`${syncBase()}/file?id=${encodeURIComponent(d.cloudId)}`, {
+              headers: { 'X-API-Key': state.settings.syncKey },
+            });
+            if (resp.ok) { d.content = await resp.text(); d.loaded = true; }
+          }
+          parts.push(`## ${d.title}\n\n${(d.content || '').trim()}`);
+        }
+        saveJson(LS.docs, state.docs);
+        createLocalDoc(title, parts.join('\n\n---\n\n'));
+        toast(`Merged ${parts.length} documents`, 'green');
+      } catch (e) { toast(`Merge failed: ${e.message}`, 'red'); }
+      finally { hideBusy(); }
+    });
   }
-  $('btn-settings').addEventListener('click', openSettings);
-  $('btn-empty-settings').addEventListener('click', openSettings);
-  $('btn-sync').addEventListener('click', () => syncPullAll(false));
 
-  $('btn-test-sync').addEventListener('click', async () => {
-    const url = $('set-sync-url').value.trim().replace(/\/+$/, '');
-    const key = $('set-sync-key').value.trim();
-    const out = $('test-sync-result');
-    if (!url || !key) { out.textContent = 'Enter both URL and API key.'; return; }
-    if (url.startsWith('http://') && location.protocol === 'https:') {
-      out.textContent = 'HTTPS required (browsers block http:// from https://).';
-      return;
-    }
-    out.textContent = 'Testing…';
-    try {
-      const resp = await fetch(`${url}/list?since=0`, { headers: { 'X-API-Key': key } });
-      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-      const data = await resp.json();
-      out.textContent = `Connected ✓ (${(data.files || []).length} files)`;
-      out.style.color = 'var(--green)';
-    } catch (e) {
-      out.textContent = `Failed: ${e.message}`;
-      out.style.color = 'var(--red)';
-    }
-  });
-
-  $('btn-save-settings').addEventListener('click', () => {
-    const keys = $('set-gemini-keys').value.split(/[\n,]+/).map(s => s.trim()).filter(Boolean);
-    const url = $('set-sync-url').value.trim().replace(/\/+$/, '');
-    if (url && url.startsWith('http://') && location.protocol === 'https:') {
-      return toast('Sync URL must start with https:// on GitHub Pages.', 'err');
-    }
-    state.settings = {
-      geminiKeys: [...new Set(keys)],
-      syncUrl: url,
-      syncKey: $('set-sync-key').value.trim(),
+  function openExportModal(doc) {
+    modalLayer.innerHTML = `
+      <div class="modal-backdrop" id="bd-exp">
+        <div class="modal" style="width:400px;">
+          <div class="modal-head"><h3>Export Document</h3><button class="btn small" id="ex-x">Close</button></div>
+          <div class="modal-body">
+            <button class="export-choice" id="ex-pdf"><strong>Print-Ready PDF</strong><small>Opens clean Malayalam print / Save as PDF</small></button>
+            <button class="export-choice" id="ex-doc"><strong>Editable Word (.doc)</strong><small>Opens in Microsoft Word or Google Docs</small></button>
+            <button class="export-choice" id="ex-txt"><strong>Plain Text (.txt)</strong><small>UTF-8 Malayalam text file</small></button>
+          </div>
+        </div>
+      </div>
+    `;
+    const close = () => { modalLayer.innerHTML = ''; };
+    const dl = (blob, name) => {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
     };
-    saveJson(LS.settings, state.settings);
-    closeModal('modal-settings');
-    toast('Settings saved locally ✓', 'ok');
-    if (hasSync()) syncPullAll(false);
-  });
+    document.getElementById('ex-x').addEventListener('click', close);
+    document.getElementById('bd-exp').addEventListener('click', (e) => { if (e.target.id === 'bd-exp') close(); });
+    document.getElementById('ex-txt').addEventListener('click', () => {
+      dl(new Blob([doc.content || ''], { type: 'text/plain;charset=utf-8' }), `${cleanTitle(doc.title)}.txt`);
+      close();
+    });
+    document.getElementById('ex-doc').addEventListener('click', () => {
+      const paras = (doc.content || '').split(/\n\n+/).map(p => `<p>${esc(p).replace(/\n/g, '<br/>')}</p>`).join('');
+      const html = `<html><head><meta charset="utf-8"><title>${esc(doc.title)}</title></head><body style="font-family:'Noto Sans Malayalam',Arial,sans-serif;line-height:1.7;"><h1>${esc(doc.title)}</h1>${paras}</body></html>`;
+      dl(new Blob(['\ufeff', html], { type: 'application/msword' }), `${cleanTitle(doc.title)}.doc`);
+      close();
+    });
+    document.getElementById('ex-pdf').addEventListener('click', () => {
+      close();
+      state.bookView = true;
+      renderTranscriptPane();
+      setTimeout(() => window.print(), 150);
+    });
+  }
 
-  $('btn-clear-keys').addEventListener('click', () => {
-    if (!confirm('Remove all saved Gemini & Sync keys from this browser?')) return;
-    state.settings = { geminiKeys: [], syncUrl: '', syncKey: '' };
-    saveJson(LS.settings, state.settings);
-    $('set-gemini-keys').value = '';
-    $('set-sync-url').value = '';
-    $('set-sync-key').value = '';
-    setSyncBadge('Not connected', '');
-    toast('Keys cleared from browser ✓', 'ok');
-  });
-
-  // Initial render & auto-sync if configured
-  renderSidebar();
-  if (hasSync()) syncPullAll(true);
+  // Initial render
+  renderLibrary();
+  renderEmpty();
+  if (hasSync()) syncNow(true);
 })();
