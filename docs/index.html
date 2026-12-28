@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark" data-accent="purple">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Recorder — Record. Transcribe. Publish.</title>
+  <meta name="description" content="Cross-platform interview recording, Malayalam &amp; English AI transcription, Manglish editing, OCR, and 3D Book Studio for Android, Windows, and macOS." />
+  <meta property="og:title" content="AI Recorder — Record. Transcribe. Publish." />
+  <meta property="og:description" content="Record interviews, transcribe with multi-key Gemini failover, edit with Manglish &amp; voice typing, sync across devices, and publish print-ready books." />
+  <meta property="og:image" content="assets/banner.png" />
+  <meta property="og:type" content="website" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Malayalam:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Crect x='4' y='4' width='248' height='248' rx='58' fill='%23111116'/%3E%3Crect x='44' y='90' width='24' height='76' rx='12' fill='%23A78BFA'/%3E%3Crect x='80' y='62' width='24' height='132' rx='12' fill='%238B5CF6'/%3E%3Crect x='116' y='40' width='24' height='176' rx='12' fill='%23A78BFA'/%3E%3Crect x='152' y='70' width='24' height='116' rx='12' fill='%238B5CF6'/%3E%3Crect x='188' y='98' width='24' height='60' rx='12' fill='%23A78BFA'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="ambient-glow ambient-glow-1" aria-hidden="true"></div>
+  <div class="ambient-glow ambient-glow-2" aria-hidden="true"></div>
+
+  <!-- Navbar -->
+  <header class="navbar" id="top">
+    <div class="container nav-inner">
+      <a href="#top" class="brand" aria-label="AI Recorder Home">
+        <svg class="app-logo-mark" width="32" height="32" viewBox="0 0 256 256" aria-hidden="true">
+          <defs>
+            <linearGradient id="air-bar-grad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" class="logo-stop-top" />
+              <stop offset="100%" class="logo-stop-bot" />
+            </linearGradient>
+          </defs>
+          <rect class="logo-bg" x="4" y="4" width="248" height="248" rx="58" />
+          <rect x="44" y="90" width="24" height="76" rx="12" fill="url(#air-bar-grad)" />
+          <rect x="80" y="62" width="24" height="132" rx="12" fill="url(#air-bar-grad)" />
+          <rect x="116" y="40" width="24" height="176" rx="12" fill="url(#air-bar-grad)" />
+          <rect x="152" y="70" width="24" height="116" rx="12" fill="url(#air-bar-grad)" />
+          <rect x="188" y="98" width="24" height="60" rx="12" fill="url(#air-bar-grad)" />
+        </svg>
+        <span class="brand-name">AI Recorder</span>
+        <span class="version-pill" id="nav-version">v1.1.6</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Primary navigation">
+        <a href="#features">Features</a>
+        <a href="#showcase">Showcase</a>
+        <a href="#downloads">Downloads</a>
+        <a href="#setup">Setup</a>
+        <a href="#faq">FAQ</a>
+      </nav>
+
+      <div class="nav-actions">
+        <div class="accent-picker" role="group" aria-label="Accent color">
+          <button class="accent-dot active" data-accent="purple" title="Purple" aria-label="Purple accent"></button>
+          <button class="accent-dot" data-accent="blue" title="Blue" aria-label="Blue accent"></button>
+          <button class="accent-dot" data-accent="teal" title="Teal" aria-label="Teal accent"></button>
+          <button class="accent-dot" data-accent="emerald" title="Emerald" aria-label="Emerald accent"></button>
+          <button class="accent-dot" data-accent="amber" title="Amber" aria-label="Amber accent"></button>
+          <button class="accent-dot" data-accent="rose" title="Rose" aria-label="Rose accent"></button>
+        </div>
+        <button class="icon-btn" id="theme-toggle" title="Toggle light / dark theme" aria-label="Toggle theme"></button>
+        <a href="#downloads" class="btn btn-primary btn-sm">Download</a>
+        <button class="icon-btn mobile-menu-btn" id="mobile-menu-btn" aria-label="Open menu" aria-expanded="false">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="mobile-nav" id="mobile-nav" hidden>
+      <a href="#features">Features</a>
+      <a href="#showcase">Showcase</a>
+      <a href="#downloads">Downloads</a>
+      <a href="#setup">Setup</a>
+      <a href="#faq">FAQ</a>
+      <div class="mobile-accent-row">
+        <span>Theme accent</span>
+        <div class="accent-picker" role="group" aria-label="Mobile accent color">
+          <button class="accent-dot active" data-accent="purple" aria-label="Purple accent"></button>
+          <button class="accent-dot" data-accent="blue" aria-label="Blue accent"></button>
+          <button class="accent-dot" data-accent="teal" aria-label="Teal accent"></button>
+          <button class="accent-dot" data-accent="emerald" aria-label="Emerald accent"></button>
+          <button class="accent-dot" data-accent="amber" aria-label="Amber accent"></button>
+          <button class="accent-dot" data-accent="rose" aria-label="Rose accent"></button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- Hero -->
+    <section class="hero">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <div class="eyebrow">
+            <span class="pulse-dot"></span>
+            <span id="hero-badge">Open Source · Android, Windows &amp; macOS</span>
+          </div>
+          <h1>Record. Transcribe. <span class="gradient-text">Publish.</span></h1>
+          <p class="hero-subtitle">
+            An interview recording, Malayalam &amp; English AI transcription, Manglish editing, and <strong>3D Book Studio</strong> suite designed to turn spoken stories into print-ready books — privately, with your own API keys.
+          </p>
+          <div class="hero-ctas">
+            <a href="#downloads" class="btn btn-primary btn-lg">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              Download <span id="hero-dl-version">v1.1.6</span>
+            </a>
+            <a href="https://github.com/faithpoovathingal/AI-Recorder" target="_blank" rel="noopener" class="btn btn-secondary btn-lg">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2z"/></svg>
+              View on GitHub
+            </a>
+          </div>
+          <div class="trust-row">
+            <span class="trust-chip">🔒 BYO Gemini Keys</span>
+            <span class="trust-chip">🌐 Malayalam + English</span>
+            <span class="trust-chip">🔄 Auto-Updates</span>
+            <span class="trust-chip">☁️ Optional Private Sync</span>
+          </div>
+        </div>
+
+        <div class="hero-visual">
+          <div class="hero-card">
+            <img src="assets/banner.png" alt="AI Recorder across Android, macOS, and Windows" class="hero-banner" />
+          </div>
+          <div class="hero-subnote">
+            <span>Web App Companion</span>
+            <span class="soon-badge">Coming Next</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Core Features -->
+    <section class="section" id="features">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-kicker">Built for Real Interviews &amp; Authors</span>
+          <h2>Everything from microphone to print-ready book</h2>
+          <p>Capture long conversations on your phone, proofread with audio sync on your laptop, and export locked-font Malayalam PDFs or editable DOCX files.</p>
+        </div>
+
+        <div class="features-grid">
+          <article class="feature-card">
+            <div class="feat-icon">🎙️</div>
+            <h3>Smart Interview Recorder</h3>
+            <p>High-clarity capture with auto-pause on incoming calls, Share-to-Import from any recorder or Files app, and clean local storage.</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feat-icon">✨</div>
+            <h3>Multi-Key Gemini Failover</h3>
+            <p>Add one or more Gemini API keys in Settings. When a key hits quota limits, AI Recorder rotates to the next key automatically.</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feat-icon">⌨️</div>
+            <h3>Manglish &amp; Voice Typing</h3>
+            <p>Type phonetically in English to get instant Malayalam suggestions (<code>namaskaram</code> → <span class="ml-text">നമസ്കാരം</span>), or dictate live at the cursor.</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feat-icon">🪄</div>
+            <h3>AI Book Narrative Rewrite</h3>
+            <p>Select any sentence or paragraph to turn raw Q&amp;A transcripts into smooth first-person Malayalam prose with gradient shimmer and 1-tap Undo.</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feat-icon">📖</div>
+            <h3>3D Book View &amp; Designer</h3>
+            <p>Live two-page Demy/A5 book spread on Windows &amp; macOS with margins, typography controls, inline images, and print-ready PDF export.</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feat-icon">📷</div>
+            <h3>Book &amp; PDF OCR + Merge</h3>
+            <p>Scan printed Malayalam book pages or PDFs into Unicode text, and merge multiple transcripts into a single ordered chapter.</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feat-icon">🎧</div>
+            <h3>Audio-Synced Preview</h3>
+            <p>Switch between Preview Mode (segment highlighting synced with audio playback &amp; tap-to-seek) and a distraction-free Editor Mode.</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feat-icon">📺</div>
+            <h3>YouTube &amp; Audio Toolkit</h3>
+            <p>Transcribe YouTube links with permanent history, split long recordings into clips, and separate vocals/instrumentals on-device.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Live Showcase -->
+    <section class="section section-alt" id="showcase">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-kicker">Cross-Platform Showcase</span>
+          <h2>One seamless workflow on every screen</h2>
+          <p>Switch between Android, macOS, and Windows to explore the interface, live demos, and screenshots.</p>
+        </div>
+
+        <div class="platform-tabs" role="tablist" aria-label="Platform showcase">
+          <button class="platform-tab active" role="tab" aria-selected="true" data-platform="android">Android App</button>
+          <button class="platform-tab" role="tab" aria-selected="false" data-platform="mac">macOS Companion</button>
+          <button class="platform-tab" role="tab" aria-selected="false" data-platform="windows">Windows Companion</button>
+        </div>
+
+        <!-- Android Panel -->
+        <div class="platform-panel active" id="panel-android" role="tabpanel">
+          <div class="showcase-split">
+            <div class="showcase-hero-img">
+              <img src="assets/phones-showcase.png" alt="AI Recorder Android app showcase" class="zoomable" />
+            </div>
+            <div class="showcase-demo-card">
+              <div class="demo-label">Live Android Demo</div>
+              <img src="assets/android-demo.gif" alt="AI Recorder Android demo GIF" class="demo-gif zoomable" />
+              <p class="demo-caption">Preview mode with audio sync, Manglish editing, AI Rewrite shimmer, and YouTube history.</p>
+            </div>
+          </div>
+
+          <div class="screens-grid">
+            <figure class="screen-item">
+              <img src="assets/screenshots/phone-home.png" alt="Home and Recents screen" class="zoomable" loading="lazy" />
+              <figcaption>Home &amp; Synced Recents</figcaption>
+            </figure>
+            <figure class="screen-item">
+              <img src="assets/screenshots/phone-record.png" alt="Interview Recorder screen" class="zoomable" loading="lazy" />
+              <figcaption>Interview Recorder</figcaption>
+            </figure>
+            <figure class="screen-item">
+              <img src="assets/screenshots/phone-preview.png" alt="Audio-synced Preview mode" class="zoomable" loading="lazy" />
+              <figcaption>Audio-Synced Preview</figcaption>
+            </figure>
+            <figure class="screen-item">
+              <img src="assets/screenshots/phone-editor.png" alt="Editor with Manglish and AI Rewrite" class="zoomable" loading="lazy" />
+              <figcaption>Manglish &amp; AI Rewrite</figcaption>
+            </figure>
+            <figure class="screen-item">
+              <img src="assets/screenshots/phone-youtube.png" alt="YouTube Transcriber with History" class="zoomable" loading="lazy" />
+              <figcaption>YouTube History</figcaption>
+            </figure>
+            <figure class="screen-item">
+              <img src="assets/screenshots/phone-settings.png" alt="Settings with Multi-Key &amp; Themes" class="zoomable" loading="lazy" />
+              <figcaption>Settings &amp; Themes</figcaption>
+            </figure>
+          </div>
+        </div>
+
+        <!-- macOS Panel -->
+        <div class="platform-panel" id="panel-mac" role="tabpanel" hidden>
+          <div class="showcase-split showcase-split-wide">
+            <div class="showcase-hero-img">
+              <img src="assets/macbook-showcase.png" alt="AI Recorder macOS Companion on MacBook" class="zoomable" loading="lazy" />
+            </div>
+            <div class="showcase-demo-card">
+              <div class="demo-label">Live Desktop Demo</div>
+              <img src="assets/desktop-demo.gif" alt="AI Recorder Desktop Companion demo GIF" class="demo-gif zoomable" loading="lazy" />
+              <p class="demo-caption">Studio Editor, Segments Mode, Manglish bar, AI Rewrite, and 3D Book View Designer.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Windows Panel -->
+        <div class="platform-panel" id="panel-windows" role="tabpanel" hidden>
+          <div class="showcase-split showcase-split-wide">
+            <div class="showcase-hero-img">
+              <img src="assets/windows-showcase.png" alt="AI Recorder Windows Companion showcase" class="zoomable" loading="lazy" />
+            </div>
+            <div class="showcase-demo-card">
+              <div class="demo-label">Desktop Highlights</div>
+              <ul class="bullet-list">
+                <li><strong>Consistent UI &amp; Scaling</strong> — Built for laptops &amp; 13&quot; screens with 6 matching theme accents and Light/Dark modes.</li>
+                <li><strong>3D Book Studio</strong> — Real-time pagination, Demy 1/8 &amp; A5 sizes, drag-and-drop images, and print-ready PDF export.</li>
+                <li><strong>Batch &amp; Merge</strong> — Combine multiple transcripts into book chapters and clean OCR text in one click.</li>
+                <li><strong>Seamless Sync</strong> — Auto-discovers phones on LAN or pulls from your private cloud sync server.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Downloads -->
+    <section class="section" id="downloads">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-kicker">Latest Release</span>
+          <h2>Download AI Recorder <span class="accent-text" id="dl-version">v1.1.6</span></h2>
+          <p id="dl-meta">Public builds contain zero bundled API keys or personal data. Configure your own keys safely inside Settings.</p>
+        </div>
+
+        <div class="downloads-grid">
+          <article class="download-card">
+            <div class="dl-os">
+              <span class="dl-icon">🤖</span>
+              <div>
+                <h3>Android</h3>
+                <span class="dl-req">Android 8.0+ (API 26+) · APK</span>
+              </div>
+            </div>
+            <p class="dl-desc">Full recorder, Gemini transcription, Manglish editor, Scan &amp; OCR, YouTube history, and Share-to-Import.</p>
+            <div class="dl-actions">
+              <a id="dl-android" href="https://github.com/faithpoovathingal/AI-Recorder/releases/latest" class="btn btn-primary btn-block" target="_blank" rel="noopener">
+                Download APK <span class="dl-size" id="dl-android-size"></span>
+              </a>
+            </div>
+          </article>
+
+          <article class="download-card">
+            <div class="dl-os">
+              <span class="dl-icon">🪟</span>
+              <div>
+                <h3>Windows</h3>
+                <span class="dl-req">Windows 10 / 11 · x64 Installer</span>
+              </div>
+            </div>
+            <p class="dl-desc">Desktop Companion with audio-synced editor, OCR, document merging, 3D Book View, and automatic updates.</p>
+            <div class="dl-actions">
+              <a id="dl-windows" href="https://github.com/faithpoovathingal/AI-Recorder/releases/latest" class="btn btn-primary btn-block" target="_blank" rel="noopener">
+                Download .exe <span class="dl-size" id="dl-windows-size"></span>
+              </a>
+            </div>
+          </article>
+
+          <article class="download-card">
+            <div class="dl-os">
+              <span class="dl-icon">🍎</span>
+              <div>
+                <h3>macOS</h3>
+                <span class="dl-req">Apple Silicon &amp; Intel · Universal</span>
+              </div>
+            </div>
+            <p class="dl-desc">Native universal build for macOS with built-in unsigned auto-updater, 3D Book Studio, and matching themes.</p>
+            <div class="dl-actions dl-actions-dual">
+              <a id="dl-mac-dmg" href="https://github.com/faithpoovathingal/AI-Recorder/releases/latest" class="btn btn-primary" target="_blank" rel="noopener">
+                .dmg <span class="dl-size" id="dl-mac-dmg-size"></span>
+              </a>
+              <a id="dl-mac-pkg" href="https://github.com/faithpoovathingal/AI-Recorder/releases/latest" class="btn btn-secondary" target="_blank" rel="noopener">
+                .pkg <span class="dl-size" id="dl-mac-pkg-size"></span>
+              </a>
+            </div>
+          </article>
+        </div>
+
+        <div class="release-notes-box" id="release-notes-box">
+          <div class="rn-head">
+            <strong id="rn-title">Release Notes</strong>
+            <a href="https://github.com/faithpoovathingal/AI-Recorder/releases" target="_blank" rel="noopener">All releases →</a>
+          </div>
+          <div class="rn-body" id="rn-body">Loading latest release details from GitHub…</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Quick Setup -->
+    <section class="section section-alt" id="setup">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-kicker">3-Step Quick Start</span>
+          <h2>Up and running in 2 minutes</h2>
+          <p>Your keys and transcripts stay on your devices — nothing is hardcoded into the public installers.</p>
+        </div>
+
+        <div class="steps-grid">
+          <div class="step-card">
+            <div class="step-num">1</div>
+            <h3>Install the app</h3>
+            <p>Download the APK for Android, <code>.exe</code> for Windows, or <code>.dmg</code> for macOS above. On Android, allow <strong>All files access</strong> so existing transcripts appear.</p>
+          </div>
+          <div class="step-card">
+            <div class="step-num">2</div>
+            <h3>Add your Gemini API key(s)</h3>
+            <p>Create a free key in <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> and paste one per line in <strong>Settings → Gemini API keys</strong> for automatic quota rotation.</p>
+          </div>
+          <div class="step-card">
+            <div class="step-num">3</div>
+            <h3>Optional: Connect Cloud Sync</h3>
+            <p>Have your own sync server? Enter the Server URL &amp; API Key in <strong>Settings → Cloud Sync</strong> on phone and desktop to keep transcripts synced everywhere.</p>
+          </div>
+        </div>
+
+        <div class="privacy-note">
+          <strong>macOS first launch tip:</strong> Because public macOS builds are currently unsigned, right-click <em>AI Recorder Companion</em> → <strong>Open</strong> on first launch (or drag from the <code>.dmg</code> into <em>Applications</em> so future auto-updates install without password prompts).
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section class="section" id="faq">
+      <div class="container container-narrow">
+        <div class="section-head">
+          <span class="section-kicker">Questions</span>
+          <h2>Frequently asked questions</h2>
+        </div>
+
+        <div class="faq-list">
+          <details class="faq-item" open>
+            <summary>Are my recordings or API keys shared with anyone?</summary>
+            <p>No. Public GitHub releases contain zero pre-bundled API keys or server URLs. Everything you enter in Settings is saved locally on your device and preserved across app updates.</p>
+          </details>
+          <details class="faq-item">
+            <summary>Will updating the app delete my transcripts or saved keys?</summary>
+            <p>No. In-place updates on Android, Windows, and macOS preserve all local transcripts, recordings, theme preferences, and configured API keys.</p>
+          </details>
+          <details class="faq-item">
+            <summary>Why add multiple Gemini API keys?</summary>
+            <p>Long interviews can consume free-tier rate limits. Adding 2–3 keys lets AI Recorder automatically switch to the next available key mid-task without interrupting your work.</p>
+          </details>
+          <details class="faq-item">
+            <summary>Will there be a web app version?</summary>
+            <p>Yes — a secure browser-based AI Recorder Web Companion is planned next. Users will connect with their own sync server URL / API key (stored only in browser local storage over HTTPS).</p>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <span class="brand-name">AI Recorder</span>
+        <p>Built by <a href="https://github.com/faithpoovathingal" target="_blank" rel="noopener">Faith Poovathingal</a> for Malayalam writers, interviewers, and storytellers.</p>
+      </div>
+      <div class="footer-links">
+        <a href="https://github.com/faithpoovathingal/AI-Recorder" target="_blank" rel="noopener">GitHub Repo</a>
+        <a href="https://github.com/faithpoovathingal/AI-Recorder/releases" target="_blank" rel="noopener">Releases</a>
+        <a href="https://github.com/faithpoovathingal/AI-Recorder/issues" target="_blank" rel="noopener">Report Issue</a>
+        <a href="https://buymeacoffee.com/faithpoovathingal" target="_blank" rel="noopener" class="bmac-link">☕ Buy Me a Coffee</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Screenshot Lightbox -->
+  <div class="lightbox" id="lightbox" hidden role="dialog" aria-modal="true" aria-label="Image preview">
+    <button class="lightbox-close" id="lightbox-close" aria-label="Close preview">&times;</button>
+    <img id="lightbox-img" src="" alt="" />
+    <div class="lightbox-caption" id="lightbox-caption"></div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
