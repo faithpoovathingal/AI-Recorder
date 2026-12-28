@@ -753,13 +753,15 @@ ipcMain.handle('save-settings', (_e, s) => {
 ipcMain.handle('transcribe-audio', async (_e, audioPath, title) => {
   try {
     const { GeminiClient } = require('./gemini-client.js');
+    const { getLanguage } = require('./languages.js');
     const settings = loadSettings();
     const apiKeys = getConfiguredKeys(settings);
+    const lang = getLanguage(settings.language);
     const res = await GeminiClient.transcribe(audioPath, (status) => {
       if (mainWindow && !mainWindow.isDestroyed()) {
         mainWindow.webContents.send('transcribe-progress', { title, status });
       }
-    }, apiKeys);
+    }, apiKeys, lang);
     const text = typeof res === 'string' ? res : (res.text || '');
     const segments = typeof res === 'object' && Array.isArray(res.segments) ? res.segments : [];
     const base = path.basename(audioPath).replace(/\.[^.]+$/, '');
@@ -890,20 +892,23 @@ ipcMain.handle('import-file', async () => {
 
     if (isImages) {
       const { ocrImages } = require('./ocr-engine.js');
+      const { getLanguage } = require('./languages.js');
+      const lang = getLanguage(settings.language);
       const imgPaths = res.filePaths.filter(p => ['.jpg', '.jpeg', '.png', '.webp', '.bmp'].includes(path.extname(p).toLowerCase()));
       if (imgPaths.length > 1) baseName = `${baseName}_OCR_${imgPaths.length}pages`;
-      text = await ocrImages(imgPaths, sendOcr, keys);
+      text = await ocrImages(imgPaths, sendOcr, keys, lang);
     } else if (firstExt === '.txt' || firstExt === '.md') {
       text = fs.readFileSync(first, 'utf-8');
     } else if (firstExt === '.docx') {
       text = await extractDocxText(first);
     } else if (firstExt === '.pdf') {
       text = await extractPdfText(first);
-      // If PDF has no extractable text or looks garbled (scanned/legacy font), run Malayalam OCR
+      const { getLanguage } = require('./languages.js');
+      const lang = getLanguage(settings.language);
       const malChars = (text.match(/[\u0D00-\u0D7F]/g) || []).length;
-      if (text.trim().length < 40 || (malChars === 0 && text.trim().length < 150)) {
+      if (text.trim().length < 40 || (lang.code === 'ml' && malChars === 0 && text.trim().length < 150)) {
         const { ocrPdf } = require('./ocr-engine.js');
-        text = await ocrPdf(first, sendOcr, keys);
+        text = await ocrPdf(first, sendOcr, keys, lang);
       }
     }
 
@@ -940,12 +945,14 @@ ipcMain.handle('ocr-append', async () => {
     const first = res.filePaths[0];
     const ext = path.extname(first).toLowerCase();
     let text = '';
+    const { getLanguage } = require('./languages.js');
+    const lang = getLanguage(settings.language);
     if (ext === '.pdf') {
       const { ocrPdf } = require('./ocr-engine.js');
-      text = await ocrPdf(first, sendOcr, keys);
+      text = await ocrPdf(first, sendOcr, keys, lang);
     } else {
       const { ocrImages } = require('./ocr-engine.js');
-      text = await ocrImages(res.filePaths, sendOcr, keys);
+      text = await ocrImages(res.filePaths, sendOcr, keys, lang);
     }
     sendOcr('');
     return { ok: true, text };
@@ -959,8 +966,9 @@ ipcMain.handle('ocr-append', async () => {
 ipcMain.handle('clean-transcript', async (_e, { text, mode }) => {
   try {
     const { cleanTranscriptForBook } = require('./ocr-engine.js');
+    const { getLanguage } = require('./languages.js');
     const settings = loadSettings();
-    const cleaned = await cleanTranscriptForBook(text, mode, null, getConfiguredKeys(settings));
+    const cleaned = await cleanTranscriptForBook(text, mode, null, getConfiguredKeys(settings), getLanguage(settings.language));
     return { ok: true, text: cleaned };
   } catch (err) {
     return { ok: false, error: String(err.message || err) };
@@ -1563,8 +1571,9 @@ ipcMain.handle('manglish-suggest', async (_e, word) => {
 ipcMain.handle('dictate-audio', async (_e, { audioBase64, mimeType, glossaryTerms, contextTail }) => {
   try {
     const { GeminiClient } = require('./gemini-client.js');
+    const { getLanguage } = require('./languages.js');
     const settings = loadSettings();
-    const text = await GeminiClient.dictate(audioBase64, mimeType, glossaryTerms, contextTail, getConfiguredKeys(settings));
+    const text = await GeminiClient.dictate(audioBase64, mimeType, glossaryTerms, contextTail, getConfiguredKeys(settings), getLanguage(settings.language));
     return { ok: true, text };
   } catch (err) {
     return { ok: false, error: String(err.message || err) };

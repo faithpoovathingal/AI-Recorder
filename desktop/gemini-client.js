@@ -99,22 +99,25 @@ function uploadFileSimple(filePath, apiKey) {
   });
 }
 
-function buildPrompt(isContinuation, previousTail) {
+function buildPrompt(isContinuation, previousTail, lang = null) {
+  const langName = lang?.name || 'Malayalam';
+  const speaker = lang?.speaker || 'വ്യക്തി';
+  const scriptRule = lang?.scriptRule || `Use standard ${langName} punctuation and spelling.`;
   if (isContinuation) {
-    return `The transcript so far ended right at these lines:\n---\n${previousTail}\n---\n\nContinue transcribing the REMAINDER of this audio verbatim in Malayalam from immediately after those lines all the way to the very end of the recording.\nStrict Rules:\n1. Do NOT repeat the lines above, nor repeat any title/heading/subtitle.\n2. Start immediately with the very next spoken dialogue in [MM:SS] **വ്യക്തി 1:** / [MM:SS] **വ്യക്തി 2:** format.\n3. Transcribe every remaining word without summarizing or skipping.`;
+    return `The transcript so far ended right at these lines:\n---\n${previousTail}\n---\n\nContinue transcribing the REMAINDER of this audio verbatim in ${langName} from immediately after those lines all the way to the very end of the recording.\nStrict Rules:\n1. Do NOT repeat the lines above, nor repeat any title/heading/subtitle.\n2. Start immediately with the very next spoken dialogue in [MM:SS] **${speaker} 1:** / [MM:SS] **${speaker} 2:** format.\n3. Transcribe every remaining word without summarizing or skipping.\n4. ${scriptRule}`;
   }
-  return `You are an expert Malayalam transcriber. Transcribe the ENTIRE interview recording verbatim into Malayalam from the first second to the very last second.
+  return `You are an expert ${langName} transcriber. Transcribe the ENTIRE interview recording verbatim into ${langName} from the first second to the very last second.
 Strict Rules:
 1. Transcribe the complete discussion word-for-word without skipping, summarizing, or shortening anything.
-2. Identify speakers consistently as 'വ്യക്തി 1:', 'വ്യക്തി 2:' (or specific names if introduced in the conversation).
+2. Identify speakers consistently as '${speaker} 1:', '${speaker} 2:' (or specific names if introduced in the conversation).
 3. Start the document with:
-   # [A short descriptive heading in Malayalam reflecting the discussion topic]
-   <u>[A one-line subtitle in Malayalam describing the context of the conversation]</u>
+   # [A short descriptive heading in ${langName} reflecting the discussion topic]
+   <u>[A one-line subtitle in ${langName} describing the context of the conversation]</u>
 4. Format EVERY dialogue turn on its own paragraph starting with its exact audio timestamp [MM:SS] (or [HH:MM:SS] if over 1 hour) followed by bold speaker label:
-   [00:00] **വ്യക്തി 1:** [Text in Malayalam]
-   [00:14] **വ്യക്തി 2:** [Text in Malayalam]
-5. Capture laughter or pauses parenthetically in Malayalam, e.g. (ചിരിക്കുന്നു).
-6. Use standard Malayalam punctuation and spelling.`;
+   [00:00] **${speaker} 1:** [Text in ${langName}]
+   [00:14] **${speaker} 2:** [Text in ${langName}]
+5. Capture laughter or pauses parenthetically in ${langName}.
+6. ${scriptRule}`;
 }
 
 function parseTimestampSec(ts) {
@@ -125,11 +128,11 @@ function parseTimestampSec(ts) {
   return -1;
 }
 
-function extractSegmentsAndCleanText(rawText) {
+function extractSegmentsAndCleanText(rawText, lang = null) {
   const lines = String(rawText || '').split('\n');
   const cleanLines = [];
   const segments = [];
-  let lastSpeaker = 'വ്യക്തി 1';
+  let lastSpeaker = `${lang?.speaker || 'വ്യക്തി'} 1`;
 
   for (const raw of lines) {
     const line = raw.trim();
@@ -287,7 +290,7 @@ function streamTranscribe(uploaded, prompt, onProgress, apiKey) {
   });
 }
 
-async function transcribe(audioPath, onProgress, keyOverrides) {
+async function transcribe(audioPath, onProgress, keyOverrides, lang = null) {
   const keys = getKeyPool(keyOverrides);
   let fullRaw = '';
   let finish = 'MAX_TOKENS';
@@ -306,7 +309,7 @@ async function transcribe(audioPath, onProgress, keyOverrides) {
       while (pass <= 5) {
         const isCont = pass > 0 && fullRaw.length > 0;
         if (isCont) onProgress(`Continuing (pass ${pass})${keyTag}…`);
-        const prompt = isCont ? buildPrompt(true, fullRaw.slice(-800)) : buildPrompt(false);
+        const prompt = isCont ? buildPrompt(true, fullRaw.slice(-800), lang) : buildPrompt(false, '', lang);
         const res = await streamTranscribe(uploaded, prompt, onProgress, apiKey);
         if (res.text.trim()) {
           fullRaw += (fullRaw ? '\n\n' : '') + res.text.trim();
@@ -322,7 +325,7 @@ async function transcribe(audioPath, onProgress, keyOverrides) {
       } catch {}
 
       if (fullRaw.trim()) {
-        const parsed = extractSegmentsAndCleanText(fullRaw);
+        const parsed = extractSegmentsAndCleanText(fullRaw, lang);
         return { text: parsed.text, segments: parsed.segments };
       }
     } catch (err) {
@@ -346,23 +349,26 @@ async function transcribe(audioPath, onProgress, keyOverrides) {
   throw lastError || new Error('All Gemini API keys failed');
 }
 
-// Fast inline audio dictation for short mic clips (Gboard-style Malayalam + Manglish)
-async function dictate(audioBase64, mimeType, glossaryTerms = [], contextTail = '', keyOverrides) {
+// Fast inline audio dictation for short mic clips (multi-language)
+async function dictate(audioBase64, mimeType, glossaryTerms = [], contextTail = '', keyOverrides, lang = null) {
   const keys = getKeyPool(keyOverrides);
+  const langName = lang?.name || 'Malayalam';
+  const kbHint = lang?.kbLabel || 'mixed English';
+  const scriptRule = lang?.scriptRule || `Use proper ${langName} punctuation.`;
   const glossaryBlock = glossaryTerms && glossaryTerms.length
-    ? '\nKnown names/terms (use exact Malayalam spelling if spoken):\n' +
+    ? `\nKnown names/terms (use exact ${langName} spelling if spoken):\n` +
       glossaryTerms.slice(0, 40).map(t => `- ${t.term_ml}${t.term_en ? ` (${t.term_en})` : ''}`).join('\n')
     : '';
   const contextBlock = contextTail && contextTail.trim()
     ? `\nText immediately before cursor (for context only, DO NOT repeat it):\n"${contextTail.trim()}"\n`
     : '';
 
-  const prompt = `You are a fast, accurate Malayalam voice keyboard (like Gboard Voice Typing).
-Transcribe the spoken audio into natural Malayalam script.
+  const prompt = `You are a fast, accurate ${langName} voice keyboard (like Gboard Voice Typing).
+Transcribe the spoken audio into natural ${langName} script.
 Rules:
 1. Output ONLY the newly spoken words—no explanations, no markdown, no speaker labels, no quotes.
-2. If the speaker mixes common English words or technical/proper nouns (Manglish), write them naturally as Malayalam speakers expect (keep clear English acronyms/terms like PDF, AI, Zoom, 5 PM, or transliterate into Malayalam when appropriate).
-3. Use proper Malayalam punctuation (comma, period, question mark) if clearly spoken.
+2. If the speaker mixes common English words or technical/proper nouns (${kbHint}), write them naturally as ${langName} speakers expect (keep clear English acronyms/terms like PDF, AI, Zoom, 5 PM, or write in ${langName} script when appropriate).
+3. ${scriptRule}
 4. If the audio is silent or unintelligible, return an empty string.${glossaryBlock}${contextBlock}`;
 
   const dictateModels = ['gemini-3.8-flash', 'gemini-4-hydrogen', 'gemini-2.5-flash'];

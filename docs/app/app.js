@@ -64,6 +64,7 @@
     search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>',
     book: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>',
     clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>',
+    globe: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>',
     more: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>',
     sparkle: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg>',
     download: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>',
@@ -159,6 +160,7 @@
         <span><b>AI</b> Recorder Companion</span>
       </a>
       <div class="cloud-badge" id="cloud-badge">not connected</div>
+      <button class="lang-badge" id="lang-badge" title="Change Region &amp; Language"></button>
       <button class="btn small" id="btn-sync">${ICON.refresh} Sync</button>
       <button class="btn small" id="btn-settings" title="Settings">${ICON.settings} Settings</button>
       <div class="topbar-spacer"></div>
@@ -186,7 +188,20 @@
   const fileListEl = document.getElementById('file-list');
   const editorPane = document.getElementById('editor-pane');
   const cloudBadge = document.getElementById('cloud-badge');
+  const langBadge = document.getElementById('lang-badge');
   const modalLayer = document.getElementById('modal-layer');
+
+  function updateLangBadge() {
+    if (!langBadge) return;
+    const lang = getLang();
+    const shortName = lang.name.replace(/\s*\(.*?\)\s*/g, '').trim();
+    langBadge.innerHTML = `${ICON.globe}<span>${esc(shortName)}</span><span class="lang-region">· ${esc(lang.region)}</span>`;
+    langBadge.title = `Region & Language: ${lang.name} (${lang.region}${lang.kbLabel ? ' · ' + lang.kbLabel : ''}) — click to change`;
+    const btnImport = document.getElementById('btn-import');
+    if (btnImport) btnImport.title = `Import audio, PDF, TXT, or book photo(s) with ${lang.name} OCR`;
+  }
+  if (langBadge) langBadge.addEventListener('click', openSettingsModal);
+  updateLangBadge();
 
   // Theme & Accent (identical to Desktop Companion)
   function applyAccent(key) {
@@ -1153,10 +1168,13 @@
         language: lang,
       };
       state.manglishSuggestions = [];
-      saveJson(LS.settings, state.settings);
-      close();
+      state.manglishCache.clear();
       const langObj = getLang();
-      toast(`Settings saved (${langObj.name} · ${langObj.locale})`, 'green');
+      state.manglishOn = Boolean(langObj.itc);
+      saveJson(LS.settings, state.settings);
+      updateLangBadge();
+      close();
+      toast(`Settings saved (${langObj.name} · ${langObj.region}${langObj.kbLabel ? ' · ' + langObj.kbLabel : ''})`, 'green');
       if (state.activeType === 'transcript' && state.activeKey) renderTranscriptPane();
       if (hasSync()) syncNow(false);
     });

@@ -68,6 +68,9 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.faithpoovathingal.airecorder.R
+import com.faithpoovathingal.airecorder.data.settings.AppLanguage
+import com.faithpoovathingal.airecorder.data.settings.SettingsStore
+import androidx.compose.runtime.collectAsState
 import com.faithpoovathingal.airecorder.ui.components.DeveloperFooter
 import com.faithpoovathingal.airecorder.ui.components.AIRecorderLogo
 import com.faithpoovathingal.airecorder.ui.components.TypeChip
@@ -107,7 +110,10 @@ fun HomeScreen(
             .windowInsetsPadding(WindowInsets.systemBars)
             .padding(horizontal = 20.dp),
     ) {
-        TopBar(onOpenSettings, onOpenLibrary)
+        val context = androidx.compose.ui.platform.LocalContext.current
+        val appLanguage by remember(context) { SettingsStore(context).appLanguage }
+            .collectAsState(initial = AppLanguage.MALAYALAM)
+        TopBar(appLanguage, onOpenSettings, onOpenLibrary)
 
         LazyColumn(
             modifier = Modifier.weight(1f),
@@ -215,13 +221,39 @@ fun HomeScreen(
 }
 
 @Composable
-private fun TopBar(onOpenSettings: () -> Unit, onOpenLibrary: () -> Unit) {
+private fun TopBar(
+    appLanguage: AppLanguage,
+    onOpenSettings: () -> Unit,
+    onOpenLibrary: () -> Unit,
+) {
+    val accent = LocalAccent.current
+    val regionShort = when (appLanguage.speechLocale.substringAfter('-', "")) {
+        "" -> appLanguage.region.take(2).uppercase()
+        else -> appLanguage.speechLocale.substringAfter('-').uppercase()
+    }
     Row(
         Modifier.fillMaxWidth().padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         AIRecorderLogo(modifier = Modifier.height(42.dp))
         Spacer(Modifier.weight(1f))
+        Row(
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .background(accent.base.copy(alpha = 0.12f))
+                .border(1.dp, accent.base.copy(alpha = 0.35f), RoundedCornerShape(50))
+                .clickable(onClick = onOpenSettings)
+                .padding(horizontal = 10.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                "${appLanguage.code.uppercase()} · $regionShort",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = accent.base,
+            )
+        }
+        Spacer(Modifier.width(4.dp))
         IconButton(onClick = onOpenSettings) {
             Icon(Icons.Outlined.Settings, stringResource(R.string.cd_settings), tint = TextSecondary)
         }

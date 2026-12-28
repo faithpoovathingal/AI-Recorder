@@ -198,6 +198,16 @@ button:focus-visible, .tab:focus-visible, .file-item:focus-visible {
 }
 .cloud-badge .green { color: var(--green); font-weight: 600; }
 .cloud-badge .red { color: var(--red); font-weight: 600; }
+.lang-badge {
+  font-size: 12.5px; font-weight: 600; color: var(--text-primary);
+  height: 36px; padding: 0 12px; border-radius: var(--radius-full);
+  background: var(--accent-soft); border: 1px solid var(--accent-container);
+  display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+  cursor: pointer; line-height: 1; transition: border-color .15s, background .15s;
+}
+.lang-badge:hover { border-color: var(--accent); color: var(--accent); }
+.lang-badge .lang-region { font-weight: 500; color: var(--text-secondary); }
+.lang-badge svg { width: 14px; height: 14px; color: var(--accent); flex-shrink: 0; }
 
 /* FAB-style theme toggle */
 .theme-toggle {

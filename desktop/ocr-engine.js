@@ -96,17 +96,22 @@ async function runWithKeyRotation(buildPartsFn, keyOverrides, onProgress, useFil
   throw lastError || new Error('OCR failed on all keys');
 }
 
-const BOOK_OCR_PROMPT = `You are an expert Malayalam OCR engine (like Kuttipencil OCR) for printed books, manuscripts, and scanned documents.
-Extract ALL readable text from this page into clean, accurate Unicode Malayalam.
+function buildOcrPrompt(lang = null) {
+  const langName = lang?.name || 'Malayalam';
+  const scriptRule = lang?.scriptRule || `Use accurate Unicode ${langName} orthography and punctuation.`;
+  return `You are an expert ${langName} OCR engine for printed books, manuscripts, and scanned documents.
+Extract ALL readable text from this page into clean, accurate Unicode ${langName}.
 Strict Rules:
 1. Output ONLY the extracted text—no commentary, no markdown code fences, no page numbers or running book headers/footers.
 2. Preserve natural paragraph breaks. Join words that were split across lines with a hyphen.
 3. Preserve English proper nouns, dates, and numbers accurately.
 4. Do NOT summarize, translate, or skip any sentence.
-5. Use proper Malayalam Unicode chillus (ൻ, ർ, ൽ, ൾ, ൺ) and punctuation.`;
+5. ${scriptRule}`;
+}
 
-async function ocrImages(imagePaths, onProgress, keyOverrides) {
+async function ocrImages(imagePaths, onProgress, keyOverrides, lang = null) {
   const sorted = [...imagePaths].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  const ocrPrompt = buildOcrPrompt(lang);
   const pages = [];
   for (let i = 0; i < sorted.length; i++) {
     const imgPath = sorted[i];
@@ -114,7 +119,7 @@ async function ocrImages(imagePaths, onProgress, keyOverrides) {
     const b64 = fs.readFileSync(imgPath).toString('base64');
     const mime = mimeForFile(imgPath);
     const text = await runWithKeyRotation(
-      () => [{ inline_data: { mime_type: mime, data: b64 } }, { text: BOOK_OCR_PROMPT }],
+      () => [{ inline_data: { mime_type: mime, data: b64 } }, { text: ocrPrompt }],
       keyOverrides,
       onProgress
     );
@@ -123,12 +128,13 @@ async function ocrImages(imagePaths, onProgress, keyOverrides) {
   return pages.join('\n\n');
 }
 
-async function ocrPdf(pdfPath, onProgress, keyOverrides) {
+async function ocrPdf(pdfPath, onProgress, keyOverrides, lang = null) {
   const size = fs.statSync(pdfPath).size;
-  const pdfPrompt = `${BOOK_OCR_PROMPT}\nExtract text from ALL pages of this PDF document in order.`;
+  const langName = lang?.name || 'Malayalam';
+  const pdfPrompt = `${buildOcrPrompt(lang)}\nExtract text from ALL pages of this PDF document in order.`;
   // Use inline_data for small PDFs (< 12MB), File API for larger PDFs
   if (size < 12 * 1024 * 1024) {
-    onProgress?.(`Reading PDF (${(size / 1048576).toFixed(1)} MB) with Malayalam OCR…`);
+    onProgress?.(`Reading PDF (${(size / 1048576).toFixed(1)} MB) with ${langName} OCR…`);
     const b64 = fs.readFileSync(pdfPath).toString('base64');
     return await runWithKeyRotation(
       () => [{ inline_data: { mime_type: 'application/pdf', data: b64 } }, { text: pdfPrompt }],
@@ -144,24 +150,28 @@ async function ocrPdf(pdfPath, onProgress, keyOverrides) {
   );
 }
 
-async function cleanTranscriptForBook(text, mode, onProgress, keyOverrides) {
+async function cleanTranscriptForBook(text, mode, onProgress, keyOverrides, lang = null) {
+  const langName = lang?.name || 'Malayalam';
+  const speaker = lang?.speaker || 'വ്യക്തി';
+  const scriptRule = lang?.scriptRule || `Fix ${langName} spelling and punctuation.`;
   const prompt = mode === 'narrative'
-    ? `You are a skilled Malayalam book editor helping prepare an oral biography/interview for print.
-Convert and clean the following Malayalam text into smooth, well-punctuated book narrative paragraphs.
+    ? `You are a skilled ${langName} book editor helping prepare an oral biography/interview for print.
+Convert and clean the following ${langName} text into smooth, well-punctuated book narrative paragraphs.
 Strict Rules:
 1. Preserve EVERY fact, name, date, and meaning—do NOT invent or omit content.
-2. Remove spoken filler sounds (ഉം, ആ, അതെ..) and stutters while keeping the speaker's natural voice.
-3. Fix Malayalam spelling, chillus, and punctuation.
-4. Output ONLY the cleaned Malayalam text—no explanations or extra comments.
+2. Remove spoken filler sounds and stutters while keeping the speaker's natural voice.
+3. ${scriptRule}
+4. Output ONLY the cleaned ${langName} text—no explanations or extra comments.
 
 TEXT:
 ${text}`
-    : `You are an expert Malayalam proofreader.
-Fix spelling, Unicode chillu/conjunct errors, and punctuation in the following Malayalam transcript.
+    : `You are an expert ${langName} proofreader.
+Fix spelling, Unicode script errors, and punctuation in the following ${langName} transcript.
 Strict Rules:
-1. Keep EVERY sentence, speaker label (**വ്യക്തി 1:** etc.), and paragraph structure intact—do NOT rewrite or summarize.
+1. Keep EVERY sentence, speaker label (**${speaker} 1:** etc.), and paragraph structure intact—do NOT rewrite or summarize.
 2. Fix only obvious spelling/OCR mistakes and missing punctuation.
-3. Output ONLY the corrected text—no explanations.
+3. ${scriptRule}
+4. Output ONLY the corrected text—no explanations.
 
 TEXT:
 ${text}`;

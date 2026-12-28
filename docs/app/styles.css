@@ -133,6 +133,27 @@ a { color: inherit; text-decoration: none; }
 }
 .cloud-badge.ok { color: var(--green); border-color: rgba(95, 214, 165, 0.25); background: var(--green-soft); }
 .cloud-badge.err { color: var(--red); border-color: rgba(255, 158, 158, 0.25); background: var(--red-soft); }
+.lang-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 11px;
+  border-radius: var(--radius-full);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-container);
+  color: var(--text-primary);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color .15s, color .15s;
+}
+.lang-badge:hover { border-color: var(--accent); color: var(--accent); }
+.lang-badge .lang-region { font-weight: 500; color: var(--text-secondary); }
+.lang-badge svg { width: 13px; height: 13px; color: var(--accent); flex-shrink: 0; }
+@media (max-width: 720px) {
+  .lang-badge .lang-region { display: none; }
+}
 
 .topbar-spacer { flex: 1; }
 

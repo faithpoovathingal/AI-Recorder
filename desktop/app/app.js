@@ -8,12 +8,66 @@ let state = {
   searchQuery: '',
   currentAudio: null,
   playerApi: null,
-  settings: { playbackSpeed: 1, geminiApiKey: '' },
+  settings: { playbackSpeed: 1, geminiApiKey: '', language: 'ml' },
   glossary: [],
   drawerOpen: false,
   editorMode: 'text', // 'text' | 'segments'
   segments: [],
+  onLanguageChanged: null,
+  onBookLanguageChanged: null,
 };
+
+// ---------- Region & Language registry (mirrors desktop/languages.js) ----------
+const DESKTOP_LANGUAGES = [
+  { code: 'ml', name: 'Malayalam', region: 'India', nativeName: 'മലയാളം', locale: 'ml-IN', itc: 'ml-t-i0-und', kbLabel: 'Manglish' },
+  { code: 'en', name: 'English', region: 'Global', nativeName: 'English', locale: 'en-US', itc: null, kbLabel: null },
+  { code: 'hi', name: 'Hindi', region: 'India', nativeName: 'हिन्दी', locale: 'hi-IN', itc: 'hi-t-i0-und', kbLabel: 'Hinglish' },
+  { code: 'ta', name: 'Tamil', region: 'India', nativeName: 'தமிழ்', locale: 'ta-IN', itc: 'ta-t-i0-und', kbLabel: 'Tanglish' },
+  { code: 'kn', name: 'Kannada', region: 'India', nativeName: 'ಕನ್ನಡ', locale: 'kn-IN', itc: 'kn-t-i0-und', kbLabel: 'Kanglish' },
+  { code: 'te', name: 'Telugu', region: 'India', nativeName: 'తెలుగు', locale: 'te-IN', itc: 'te-t-i0-und', kbLabel: 'Tenglish' },
+  { code: 'bn', name: 'Bengali', region: 'India', nativeName: 'বাংলা', locale: 'bn-IN', itc: 'bn-t-i0-und', kbLabel: 'Banglish' },
+  { code: 'mr', name: 'Marathi', region: 'India', nativeName: 'मराठी', locale: 'mr-IN', itc: 'mr-t-i0-und', kbLabel: 'Marathi-En' },
+  { code: 'gu', name: 'Gujarati', region: 'India', nativeName: 'ગુજરાતી', locale: 'gu-IN', itc: 'gu-t-i0-und', kbLabel: 'Gujlish' },
+  { code: 'pa', name: 'Punjabi', region: 'India', nativeName: 'ਪੰਜਾਬੀ', locale: 'pa-IN', itc: 'pa-t-i0-und', kbLabel: 'Punjabi-En' },
+  { code: 'zh', name: 'Chinese (Simplified)', region: 'China', nativeName: '简体中文', locale: 'zh-CN', itc: 'zh-t-i0-pinyin', kbLabel: 'Pinyin' },
+  { code: 'ja', name: 'Japanese', region: 'Japan', nativeName: '日本語', locale: 'ja-JP', itc: 'ja-t-i0-und', kbLabel: 'Romaji' },
+  { code: 'ko', name: 'Korean', region: 'Korea', nativeName: '한국어', locale: 'ko-KR', itc: null, kbLabel: null },
+  { code: 'ar', name: 'Arabic', region: 'Middle East', nativeName: 'العربية', locale: 'ar-SA', itc: 'ar-t-i0-und', kbLabel: 'Arabizi' },
+  { code: 'fr', name: 'French', region: 'France', nativeName: 'Français', locale: 'fr-FR', itc: null, kbLabel: null },
+  { code: 'es', name: 'Spanish', region: 'Spain / LatAm', nativeName: 'Español', locale: 'es-ES', itc: null, kbLabel: null },
+  { code: 'de', name: 'German', region: 'Germany', nativeName: 'Deutsch', locale: 'de-DE', itc: null, kbLabel: null },
+  { code: 'pt', name: 'Portuguese', region: 'Brazil / Portugal', nativeName: 'Português', locale: 'pt-BR', itc: null, kbLabel: null },
+  { code: 'it', name: 'Italian', region: 'Italy', nativeName: 'Italiano', locale: 'it-IT', itc: null, kbLabel: null },
+  { code: 'ru', name: 'Russian', region: 'Russia', nativeName: 'Русский', locale: 'ru-RU', itc: 'ru-t-i0-und', kbLabel: 'Translit' },
+];
+
+const translitCache = new Map();
+
+function getActiveLang() {
+  const code = String(state?.settings?.language || 'ml').toLowerCase();
+  return DESKTOP_LANGUAGES.find(l => l.code === code) || DESKTOP_LANGUAGES[0];
+}
+
+async function fetchTranslitCandidates(word, lang) {
+  if (!lang?.itc || !word || !/^[A-Za-z]{1,40}$/.test(word)) return [];
+  const key = `${lang.itc}|${word.toLowerCase()}`;
+  if (translitCache.has(key)) return translitCache.get(key);
+  const local = (lang.code === 'ml' && window.Manglish) ? window.Manglish.getCandidates(word) : [];
+  try {
+    const res = await window.air.manglishSuggest(word);
+    if (res && res.ok && Array.isArray(res.candidates) && res.candidates.length) {
+      const merged = [];
+      const seen = new Set();
+      for (const c of [...res.candidates, ...local]) {
+        if (c && !seen.has(c)) { seen.add(c); merged.push(c); }
+      }
+      const out = merged.slice(0, 6);
+      translitCache.set(key, out);
+      return out;
+    }
+  } catch {}
+  return local;
+}
 
 // ---------- icon set (Lucide-style stroke icons) ----------
 const ICON = {
@@ -36,6 +90,7 @@ const ICON = {
   book: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>',
   clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>',
   more: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>',
+  globe: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>',
   printer: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>',
 };
 
@@ -59,6 +114,7 @@ root.innerHTML = `
       <span><b>AI</b> Recorder Companion</span>
     </div>
     <div class="cloud-badge" id="cloud-badge">connecting…</div>
+    <button class="lang-badge" id="lang-badge" title="Change Region &amp; Language"></button>
     <button class="btn small" id="btn-sync">${ICON.refresh} Sync</button>
     <button class="btn small" id="btn-settings" title="Settings">${ICON.settings} Settings</button>
     <button class="theme-toggle" id="theme-toggle" title="Toggle light / dark mode" aria-label="Toggle theme"></button>
@@ -85,6 +141,19 @@ root.innerHTML = `
 const fileListEl = document.getElementById('file-list');
 const editorPane = document.getElementById('editor-pane');
 const cloudBadge = document.getElementById('cloud-badge');
+const langBadge = document.getElementById('lang-badge');
+
+function updateLangBadge() {
+  if (!langBadge) return;
+  const lang = getActiveLang();
+  const shortName = lang.name.replace(/\s*\(.*?\)\s*/g, '').trim();
+  langBadge.innerHTML = `${ICON.globe}<span>${escapeHtml(shortName)}</span><span class="lang-region">· ${escapeHtml(lang.region)}</span>`;
+  langBadge.title = `Region & Language: ${lang.name} (${lang.region}${lang.kbLabel ? ' · ' + lang.kbLabel : ''}) — click to change`;
+  const btnImport = document.getElementById('btn-import');
+  if (btnImport) btnImport.title = `Import PDF, DOCX, TXT, or Book Photo(s) with ${lang.name} OCR`;
+}
+if (langBadge) langBadge.onclick = () => openSettingsModal();
+updateLangBadge();
 
 // ---------- theme (light/dark + 6 accent colors matching Android) ----------
 const SUN_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5 5l1.6 1.6M17.4 17.4L19 19M19 5l-1.6 1.6M6.6 17.4L5 19"/></svg>';
@@ -320,28 +389,7 @@ async function openSettingsModal() {
       <div class="modal-field">
         <label>Region &amp; Language</label>
         <select id="set-language">
-          ${[
-            ['ml','Malayalam — മലയാളം (India · Manglish)'],
-            ['en','English (Global)'],
-            ['hi','Hindi — हिन्दी (India · Hinglish)'],
-            ['ta','Tamil — தமிழ் (India · Tanglish)'],
-            ['kn','Kannada — ಕನ್ನಡ (India · Kanglish)'],
-            ['te','Telugu — తెలుగు (India · Tenglish)'],
-            ['bn','Bengali — বাংলা (India · Banglish)'],
-            ['mr','Marathi — मराठी (India)'],
-            ['gu','Gujarati — ગુજરાતી (India · Gujlish)'],
-            ['pa','Punjabi — ਪੰਜਾਬੀ (India)'],
-            ['zh','Chinese — 简体中文 (China · Pinyin)'],
-            ['ja','Japanese — 日本語 (Japan · Romaji)'],
-            ['ko','Korean — 한국어 (Korea)'],
-            ['ar','Arabic — العربية (Arabizi)'],
-            ['fr','French — Français (France)'],
-            ['es','Spanish — Español'],
-            ['de','German — Deutsch'],
-            ['pt','Portuguese — Português'],
-            ['it','Italian — Italiano'],
-            ['ru','Russian — Русский'],
-          ].map(([c, label]) => `<option value="${c}" ${(state.settings.language || 'ml') === c ? 'selected' : ''}>${label}</option>`).join('')}
+          ${DESKTOP_LANGUAGES.map(l => `<option value="${l.code}" ${(state.settings.language || 'ml') === l.code ? 'selected' : ''}>${escapeHtml(l.name)} — ${escapeHtml(l.nativeName)} (${escapeHtml(l.region)}${l.kbLabel ? ' · ' + escapeHtml(l.kbLabel) : ''})</option>`).join('')}
         </select>
       </div>
       <div class="modal-field">
@@ -441,12 +489,22 @@ async function openSettingsModal() {
     const language = backdrop.querySelector('#set-language').value || 'ml';
     const syncServerUrl = backdrop.querySelector('#set-sync-url').value.trim();
     const syncApiKey = backdrop.querySelector('#set-sync-key').value.trim();
+    const prevLang = state.settings.language || 'ml';
     const res = await window.air.saveSettings({ geminiApiKeys, geminiApiKey, playbackSpeed, language, syncServerUrl, syncApiKey, accentColor: selectedAccent });
     if (res.ok) {
       state.settings = res.settings;
       applyAccent(selectedAccent);
       if (state.currentAudio) state.currentAudio.playbackRate = playbackSpeed;
-      toast(`Settings saved (${geminiApiKeys.length} key(s)) ✓`, 'green');
+      updateLangBadge();
+      if (prevLang !== language) {
+        translitCache.clear();
+        const nextLang = getActiveLang();
+        state.onLanguageChanged?.(nextLang);
+        state.onBookLanguageChanged?.(nextLang);
+        toast(`Language switched to ${nextLang.name} (${nextLang.region})${nextLang.kbLabel ? ' · ' + nextLang.kbLabel : ''} ✓`, 'green');
+      } else {
+        toast(`Settings saved (${geminiApiKeys.length} key(s)) ✓`, 'green');
+      }
     }
     backdrop.remove();
   };
@@ -1059,15 +1117,19 @@ function renderEditor(text) {
   stopActiveAudio();
   const base = state.active.name.replace(/\.txt$/i, '');
   const audioTwin = findAudioTwin(base);
+  const initLang = getActiveLang();
+  const kbLbl = initLang.kbLabel || 'Translit';
+  const modKey = /Mac/i.test(navigator.platform) ? '⌘' : 'Ctrl';
+  const altKey = /Mac/i.test(navigator.platform) ? '⌥' : 'Alt';
   let activeSegIdx = -1;
 
   editorPane.innerHTML = `
     <div class="editor-head">
       <h1>${escapeHtml(base)}</h1>
       <button class="btn small" id="btn-mode" title="Switch between full-text editor and timestamped segments">${state.editorMode === 'segments' ? `${ICON.doc} Text Mode` : `${ICON.clock} Segments`}</button>
-      <button class="btn small" id="btn-manglish" title="Type English letters, get Malayalam words (⌘M)">${ICON.edit} Manglish: OFF</button>
-      <button class="btn small" id="btn-mic" title="Voice dictate Malayalam into editor (⌥M)">${ICON.mic} Mic</button>
-      <button class="btn small" id="btn-find" title="Find & Replace (⌘F)">${ICON.search} Find</button>
+      <button class="btn small" id="btn-manglish" style="${initLang.itc ? '' : 'display:none;'}" title="Type English letters, get ${escapeHtml(initLang.name)} words (${modKey}M)">${ICON.edit} ${escapeHtml(kbLbl)}: ${initLang.itc ? 'ON' : 'OFF'}</button>
+      <button class="btn small" id="btn-mic" title="Voice dictate ${escapeHtml(initLang.name)} into editor (${altKey}M)">${ICON.mic} Mic</button>
+      <button class="btn small" id="btn-find" title="Find & Replace (${modKey}F)">${ICON.search} Find</button>
       ${text.includes('\uFFFD') ? `<button class="btn small" id="btn-next-corrupt" style="border-color:var(--red);color:var(--red);" title="Jump to next corrupted character">Fix</button>` : ''}
       <div class="more-wrap">
         <button class="btn small" id="btn-more" title="Additional tools">${ICON.more} More</button>
@@ -1091,7 +1153,7 @@ function renderEditor(text) {
     <div class="manglish-bar" id="manglish-bar" style="display:none;"></div>
     <div class="dictation-bar" id="dictation-bar" style="display:none;">
       <span class="mic-dot"></span>
-      <span id="dictation-status" style="font-weight:600;">Listening… speak in Malayalam</span>
+      <span id="dictation-status" style="font-weight:600;">Listening… speak in ${escapeHtml(initLang.name)}</span>
       <div class="mic-meter"><div class="mic-meter-fill" id="mic-meter-fill"></div></div>
       <span id="dictation-timer" style="font-size:12px;color:var(--text-secondary);font-variant-numeric:tabular-nums;">0:00</span>
       <button class="btn small primary" id="btn-mic-stop">✓ Insert (Alt+M)</button>
@@ -1106,7 +1168,7 @@ function renderEditor(text) {
     </div>
     <div class="editor-workspace">
       <div class="editor-main">
-        <textarea class="editor-text" id="editor" spellcheck="false" lang="ml" style="display:${state.editorMode === 'text' ? 'block' : 'none'}"></textarea>
+        <textarea class="editor-text" id="editor" spellcheck="false" lang="${escapeHtml(initLang.code)}" style="display:${state.editorMode === 'text' ? 'block' : 'none'}"></textarea>
         <div class="segment-editor-list" id="segment-editor-list" style="display:${state.editorMode === 'segments' ? 'flex' : 'none'}"></div>
       </div>
     </div>
@@ -1117,7 +1179,7 @@ function renderEditor(text) {
         <button id="btn-font-dec">A-</button>
         <button id="btn-font-inc">A+</button>
       </span>
-      <span style="margin-left:auto">${/Mac/i.test(navigator.platform) ? '⌘' : 'Ctrl'}+Space play/pause · ${/Mac/i.test(navigator.platform) ? '⌘' : 'Ctrl'}+←/→ seek · ${/Mac/i.test(navigator.platform) ? '⌘' : 'Ctrl'}+M Manglish · ${/Mac/i.test(navigator.platform) ? '⌥' : 'Alt'}+M Mic · ${/Mac/i.test(navigator.platform) ? '⌘' : 'Ctrl'}+S export</span>
+      <span id="editor-shortcuts-hint" style="margin-left:auto">${modKey}+Space play/pause · ${modKey}+←/→ seek${initLang.itc ? ` · ${modKey}+M ${escapeHtml(kbLbl)}` : ''} · ${altKey}+M Mic · ${modKey}+S export</span>
     </div>`;
 
   const ta = document.getElementById('editor');
@@ -1182,7 +1244,7 @@ function renderEditor(text) {
             ${audioTwin ? `<button class="seg-time-btn" title="Play from here">▶ ${fmtT(tSec)}</button>` : ''}
           </span>
         </div>
-        <div class="seg-text-edit" contenteditable="true" lang="ml">${escapeHtml(seg.text)}</div>
+        <div class="seg-text-edit" contenteditable="true" lang="${escapeHtml(getActiveLang().code)}">${escapeHtml(seg.text)}</div>
         ${(seg.live_draft_text || seg.flag_reason) ? `
           <div class="diff-box">
             ${seg.flag_reason ? `<div class="diff-lbl">⚠ ${escapeHtml(seg.flag_reason)}</div>` : ''}
@@ -1235,14 +1297,15 @@ function renderEditor(text) {
     if (state.editorMode === 'segments') renderSegmentCards();
   };
 
-  // ---- Smart Manglish transliteration + Gboard-style Candidate Bar ----
-  let manglishOn = false;
+  // ---- Smart Phonetic Transliteration + Candidate Bar (adapts to selected Region & Language) ----
+  let manglishOn = Boolean(initLang.itc);
   let activeLatinWord = '';
   let activeCandidates = [];
   let suggestTimer = null;
   let lastSegEditDiv = null;
   const btnManglish = document.getElementById('btn-manglish');
   const manglishBar = document.getElementById('manglish-bar');
+  const shortcutsHint = document.getElementById('editor-shortcuts-hint');
 
   const hideManglishBar = () => {
     activeLatinWord = '';
@@ -1251,13 +1314,38 @@ function renderEditor(text) {
   };
 
   const setManglish = (on) => {
-    manglishOn = on;
-    btnManglish.innerHTML = ICON.edit + (on ? ' Manglish: ON' : ' Manglish: OFF');
-    btnManglish.style.borderColor = on ? 'var(--accent)' : '';
-    btnManglish.style.color = on ? 'var(--accent)' : '';
-    if (!on) hideManglishBar();
+    const lang = getActiveLang();
+    const label = lang.kbLabel || 'Translit';
+    if (!lang.itc) {
+      manglishOn = false;
+      btnManglish.style.display = 'none';
+      hideManglishBar();
+      return;
+    }
+    manglishOn = Boolean(on);
+    btnManglish.style.display = '';
+    btnManglish.title = `Type English letters, get ${lang.name} words (${modKey}M)`;
+    btnManglish.innerHTML = `${ICON.edit} ${escapeHtml(label)}: ${manglishOn ? 'ON' : 'OFF'}`;
+    btnManglish.style.borderColor = manglishOn ? 'var(--accent)' : '';
+    btnManglish.style.color = manglishOn ? 'var(--accent)' : '';
+    if (!manglishOn) hideManglishBar();
   };
+  setManglish(Boolean(initLang.itc));
   btnManglish.onclick = () => setManglish(!manglishOn);
+
+  state.onLanguageChanged = (nextLang) => {
+    if (!document.getElementById('btn-manglish')) return;
+    ta.setAttribute('lang', nextLang.code);
+    const micBtnEl = document.getElementById('btn-mic');
+    if (micBtnEl) micBtnEl.title = `Voice dictate ${nextLang.name} into editor (${altKey}M)`;
+    const ds = document.getElementById('dictation-status');
+    if (ds) ds.textContent = `Listening… speak in ${nextLang.name}`;
+    if (shortcutsHint) {
+      shortcutsHint.textContent = `${modKey}+Space play/pause · ${modKey}+←/→ seek${nextLang.itc ? ` · ${modKey}+M ${nextLang.kbLabel}` : ''} · ${altKey}+M Mic · ${modKey}+S export`;
+    }
+    hideManglishBar();
+    setManglish(Boolean(nextLang.itc));
+  };
 
   function renderManglishBar() {
     if (!manglishOn || !activeLatinWord || !activeCandidates.length) {
@@ -1299,41 +1387,40 @@ function renderEditor(text) {
   }
 
   function refreshManglishSuggestions() {
-    if (!manglishOn) return;
+    const lang = getActiveLang();
+    if (!manglishOn || !lang.itc) { hideManglishBar(); return; }
     const pos = ta.selectionStart;
     const before = ta.value.slice(0, pos);
     const m = before.match(/([A-Za-z]+)$/);
     if (!m) { hideManglishBar(); return; }
     const word = m[1];
     activeLatinWord = word;
-    const local = window.Manglish.getCandidates(word);
-    activeCandidates = local;
+    const cacheKey = `${lang.itc}|${word.toLowerCase()}`;
+    const cached = translitCache.get(cacheKey);
+    const local = (lang.code === 'ml' && window.Manglish) ? window.Manglish.getCandidates(word) : [];
+    activeCandidates = cached || local;
     renderManglishBar();
 
+    if (cached) return;
     clearTimeout(suggestTimer);
     suggestTimer = setTimeout(async () => {
-      try {
-        const res = await window.air.manglishSuggest(word);
-        if (res && res.ok && Array.isArray(res.candidates) && res.candidates.length && activeLatinWord === word) {
-          const merged = [];
-          const seen = new Set();
-          for (const c of [...res.candidates, ...local]) {
-            if (c && !seen.has(c)) { seen.add(c); merged.push(c); }
-          }
-          activeCandidates = merged.slice(0, 6);
-          renderManglishBar();
-        }
-      } catch {}
-    }, 65);
+      const merged = await fetchTranslitCandidates(word, lang);
+      if (merged.length && activeLatinWord === word && getActiveLang().code === lang.code) {
+        activeCandidates = merged;
+        renderManglishBar();
+      }
+    }, 55);
   }
 
   ta.addEventListener('keydown', (e) => {
+    const lang = getActiveLang();
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'm') {
+      if (!lang.itc) return;
       e.preventDefault();
       setManglish(!manglishOn);
       return;
     }
-    if (!manglishOn) return;
+    if (!manglishOn || !lang.itc) return;
 
     if (e.key === 'Escape' && activeCandidates.length) {
       e.preventDefault();
@@ -1355,23 +1442,61 @@ function renderEditor(text) {
 
     const pos = ta.selectionStart;
     const before = ta.value.slice(0, pos);
-    if (!/[A-Za-z]+$/.test(before)) return;
+    const wm = before.match(/([A-Za-z]+)$/);
+    if (!wm) return;
 
+    const typedWord = wm[1];
     const boundaryChar = e.key === 'Enter' ? '\n' : e.key;
-    if (activeCandidates.length) {
+    if (activeCandidates.length && activeLatinWord.toLowerCase() === typedWord.toLowerCase()) {
       e.preventDefault();
       commitManglishCandidate(0, boundaryChar);
       return;
     }
-    const res = window.Manglish.transliterateLastWord(before);
-    if (!res) return;
+    // Check cache first for instant conversion
+    const cached = translitCache.get(`${lang.itc}|${typedWord.toLowerCase()}`);
+    if (cached && cached.length) {
+      e.preventDefault();
+      activeLatinWord = typedWord;
+      activeCandidates = cached;
+      commitManglishCandidate(0, boundaryChar);
+      return;
+    }
+    // Local fallback ONLY for Malayalam
+    if (lang.code === 'ml' && window.Manglish) {
+      const res = window.Manglish.transliterateLastWord(before);
+      if (res) {
+        e.preventDefault();
+        const after = ta.value.slice(pos);
+        ta.value = res.before + res.malayalam + boundaryChar + after;
+        const newPos = (res.before + res.malayalam + boundaryChar).length;
+        ta.setSelectionRange(newPos, newPos);
+        hideManglishBar();
+        scheduleSave();
+        return;
+      }
+    }
+    // For all other transliteration languages (Hindi, Telugu, Kannada, Tamil, Chinese, etc.), fetch async before committing
     e.preventDefault();
     const after = ta.value.slice(pos);
-    ta.value = res.before + res.malayalam + boundaryChar + after;
-    const newPos = (res.before + res.malayalam + boundaryChar).length;
-    ta.setSelectionRange(newPos, newPos);
+    const prefix = before.slice(0, before.length - typedWord.length);
+    ta.value = prefix + typedWord + boundaryChar + after;
+    const insertedPos = (prefix + typedWord + boundaryChar).length;
+    ta.setSelectionRange(insertedPos, insertedPos);
     hideManglishBar();
     scheduleSave();
+    fetchTranslitCandidates(typedWord, lang).then((cands) => {
+      if (!cands.length || getActiveLang().code !== lang.code) return;
+      const curPos = ta.selectionStart;
+      const targetStr = typedWord + boundaryChar;
+      const startIdx = insertedPos - targetStr.length;
+      if (ta.value.slice(startIdx, insertedPos) === targetStr) {
+        const replacement = cands[0] + boundaryChar;
+        ta.value = ta.value.slice(0, startIdx) + replacement + ta.value.slice(insertedPos);
+        const delta = replacement.length - targetStr.length;
+        if (curPos >= insertedPos) ta.setSelectionRange(curPos + delta, curPos + delta);
+        scheduleSave();
+      }
+    });
   });
 
   function scheduleSave() {
@@ -1496,7 +1621,7 @@ function renderEditor(text) {
 
       btnMic.classList.add('recording');
       btnMic.innerHTML = `${ICON.mic} Listening…`;
-      dictStatus.textContent = 'Listening… speak in Malayalam';
+      dictStatus.textContent = `Listening… speak in ${getActiveLang().name}`;
       dictTimerEl.textContent = '0:00';
       dictBar.style.display = 'flex';
       recorder.start(250);
@@ -1533,7 +1658,7 @@ function renderEditor(text) {
     const audioBase64 = btoa(binary);
     const pos = ta.selectionStart ?? ta.value.length;
     const contextTail = ta.value.slice(Math.max(0, pos - 160), pos);
-    toast('Converting voice to Malayalam…');
+    toast(`Converting voice to ${getActiveLang().name}…`);
     const res = await window.air.dictateAudio({
       audioBase64,
       mimeType: (blob.type || 'audio/webm').split(';')[0],
@@ -1649,7 +1774,7 @@ function renderEditor(text) {
     closeMore();
     if (!confirm(mode === 'narrative'
       ? 'Format this text as smooth book narrative paragraphs?\n(A backup snapshot will be saved automatically.)'
-      : 'Fix Malayalam spelling and punctuation?\n(A backup snapshot will be saved automatically.)')) return;
+      : `Fix ${getActiveLang().name} spelling and punctuation?\n(A backup snapshot will be saved automatically.)`)) return;
     await window.air.saveSnapshot(state.active.path, ta.value);
     toast(mode === 'narrative' ? 'Formatting for book…' : 'Fixing spelling & punctuation…');
     const res = await window.air.cleanTranscript({ text: ta.value, mode });
@@ -1904,7 +2029,7 @@ function openBookStudio(title, rawText, srcPath, opts = {}) {
         <button class="mini ${bookCfg.lineHeight === 1.65 ? 'active' : ''}" data-lh="1.65">Normal</button>
         <button class="mini ${bookCfg.lineHeight === 1.85 ? 'active' : ''}" data-lh="1.85">Airy</button>
       </div>
-      <button class="btn small designer-toggle" id="bk-designer" title="Designer Mode: edit text directly, Manglish, Mic, Bold/Italic/Underline, Images & Smart Guides">${ICON.edit} Designer Mode</button>
+      <button class="btn small designer-toggle" id="bk-designer" title="Designer Mode: edit text directly, phonetic typing, Mic, Bold/Italic/Underline, Images & Smart Guides">${ICON.edit} Designer Mode</button>
       <div style="margin-left:auto;display:flex;gap:8px;align-items:center;">
         <span class="book-save-pill" id="bk-save-pill" title="Changes auto-save & sync to editor">Saved ✓</span>
         <button class="btn small primary" id="bk-export-pdf">${ICON.printer} Save Print-Ready PDF</button>
@@ -1913,8 +2038,8 @@ function openBookStudio(title, rawText, srcPath, opts = {}) {
     </div>
     <div class="book-designer-bar" id="bk-designer-bar">
       <div class="bd-group" title="Writing & Voice Tools">
-        <button class="bd-btn" id="bd-manglish" title="Manglish phonetic typing: type English letters for Malayalam (Ctrl+M)">അ Manglish</button>
-        <button class="bd-btn" id="bd-mic" title="Voice dictate Malayalam at cursor (Alt+M)">🎤 Mic</button>
+        <button class="bd-btn" id="bd-manglish" style="${getActiveLang().itc ? '' : 'display:none;'}" title="${escapeHtml(getActiveLang().kbLabel || 'Translit')} phonetic typing: type English letters for ${escapeHtml(getActiveLang().name)} (Ctrl+M)">${escapeHtml(getActiveLang().kbLabel || 'Translit')}: ${getActiveLang().itc ? 'ON' : 'OFF'}</button>
+        <button class="bd-btn" id="bd-mic" title="Voice dictate ${escapeHtml(getActiveLang().name)} at cursor (Alt+M)">🎤 Mic</button>
         <button class="bd-btn" id="bd-ai-assist" title="AI Rewrite: rewrite selected Q&A lines into single-perspective book story with context continuity">✨ AI Rewrite</button>
         <button class="bd-btn" id="bd-find" title="Find & Replace across book (Ctrl+F)">🔍 Find</button>
       </div>
@@ -1946,13 +2071,13 @@ function openBookStudio(title, rawText, srcPath, opts = {}) {
         <button class="bd-btn" id="bd-redo" disabled title="Redo (Ctrl+Y)">↷</button>
         <button class="bd-btn" id="bd-reset-sample" title="Reset typography & margins to Sample Book layout">✨ Sample</button>
       </div>
-      <span class="book-designer-hint">Click any page text to edit · Ctrl+B/I/U · Ctrl+M Manglish · Alt+M Mic</span>
+      <span class="book-designer-hint" id="bk-designer-hint">Click any page text to edit · Ctrl+B/I/U${getActiveLang().itc ? ` · Ctrl+M ${escapeHtml(getActiveLang().kbLabel)}` : ''} · Alt+M Mic</span>
     </div>
     <div class="book-aux-bars">
       <div class="manglish-bar" id="bk-manglish-bar" style="display:none;"></div>
       <div class="dictation-bar" id="bk-dictation-bar" style="display:none;">
         <span class="mic-dot"></span>
-        <span id="bk-dict-status" style="font-weight:600;">Listening… speak in Malayalam</span>
+        <span id="bk-dict-status" style="font-weight:600;">Listening… speak in ${escapeHtml(getActiveLang().name)}</span>
         <div class="mic-meter"><div class="mic-meter-fill" id="bk-mic-meter"></div></div>
         <span id="bk-dict-timer" style="font-size:12px;color:var(--text-secondary);font-variant-numeric:tabular-nums;">0:00</span>
         <button class="btn small primary" id="bk-mic-insert">✓ Insert (Alt+M)</button>
@@ -3919,8 +4044,8 @@ function openBookStudio(title, rawText, srcPath, opts = {}) {
     toast('Page Break inserted ✓', 'green');
   }
 
-  // ---- Book Manglish Transliteration (Ctrl+M + Gboard Chips) ----
-  let bkManglishOn = false;
+  // ---- Book Phonetic Transliteration (Ctrl+M + Candidate Chips) ----
+  let bkManglishOn = Boolean(getActiveLang().itc);
   let bkLatinWord = '';
   let bkCandidates = [];
   let bkSuggestTimer = 0;
@@ -3934,11 +4059,33 @@ function openBookStudio(title, rawText, srcPath, opts = {}) {
   }
 
   function setBkManglish(on) {
-    bkManglishOn = on;
-    bkManglishBtn?.classList.toggle('active', on);
-    if (bkManglishBtn) bkManglishBtn.textContent = on ? 'അ Manglish: ON' : 'അ Manglish';
-    if (!on) hideBkManglishBar();
+    const lang = getActiveLang();
+    if (!lang.itc) {
+      bkManglishOn = false;
+      if (bkManglishBtn) bkManglishBtn.style.display = 'none';
+      hideBkManglishBar();
+      return;
+    }
+    const label = lang.kbLabel || 'Translit';
+    bkManglishOn = Boolean(on);
+    if (bkManglishBtn) {
+      bkManglishBtn.style.display = '';
+      bkManglishBtn.title = `${label} phonetic typing: type English letters for ${lang.name} (Ctrl+M)`;
+      bkManglishBtn.classList.toggle('active', bkManglishOn);
+      bkManglishBtn.textContent = bkManglishOn ? `${label}: ON` : `${label}: OFF`;
+    }
+    if (!bkManglishOn) hideBkManglishBar();
   }
+  setBkManglish(Boolean(getActiveLang().itc));
+  state.onBookLanguageChanged = (nextLang) => {
+    if (!document.body.contains(overlay)) return;
+    const hint = overlay.querySelector('#bk-designer-hint');
+    if (hint) hint.textContent = `Click any page text to edit · Ctrl+B/I/U${nextLang.itc ? ` · Ctrl+M ${nextLang.kbLabel}` : ''} · Alt+M Mic`;
+    const ds = overlay.querySelector('#bk-dict-status');
+    if (ds) ds.textContent = `Listening… speak in ${nextLang.name}`;
+    hideBkManglishBar();
+    setBkManglish(Boolean(nextLang.itc));
+  };
 
   function getCaretWordInBody(bodyEl) {
     if (!bodyEl) return null;
@@ -4000,29 +4147,25 @@ function openBookStudio(title, rawText, srcPath, opts = {}) {
   }
 
   function refreshBkManglish() {
-    if (!bkManglishOn || !activeBodyEl || !window.Manglish) return;
+    const lang = getActiveLang();
+    if (!bkManglishOn || !activeBodyEl || !lang.itc) { hideBkManglishBar(); return; }
     const info = getCaretWordInBody(activeBodyEl);
     if (!info) { hideBkManglishBar(); return; }
     const word = info.word;
     bkLatinWord = word;
-    const local = window.Manglish.getCandidates(word);
-    bkCandidates = local;
+    const cached = translitCache.get(`${lang.itc}|${word.toLowerCase()}`);
+    const local = (lang.code === 'ml' && window.Manglish) ? window.Manglish.getCandidates(word) : [];
+    bkCandidates = cached || local;
     renderBkManglishBar();
+    if (cached) return;
     clearTimeout(bkSuggestTimer);
     bkSuggestTimer = setTimeout(async () => {
-      try {
-        const res = await window.air.manglishSuggest(word);
-        if (res?.ok && Array.isArray(res.candidates) && res.candidates.length && bkLatinWord === word) {
-          const seen = new Set();
-          const merged = [];
-          for (const c of [...res.candidates, ...local]) {
-            if (c && !seen.has(c)) { seen.add(c); merged.push(c); }
-          }
-          bkCandidates = merged.slice(0, 6);
-          renderBkManglishBar();
-        }
-      } catch {}
-    }, 65);
+      const merged = await fetchTranslitCandidates(word, lang);
+      if (merged.length && bkLatinWord === word && getActiveLang().code === lang.code) {
+        bkCandidates = merged;
+        renderBkManglishBar();
+      }
+    }, 55);
   }
 
   // ---- Book Voice Dictation (Mic Alt+M) ----
@@ -4110,7 +4253,7 @@ function openBookStudio(title, rawText, srcPath, opts = {}) {
 
       bkMicBtn?.classList.add('recording');
       if (bkMicBtn) bkMicBtn.textContent = '🎤 Listening…';
-      bkDictStatus.textContent = 'Listening… speak in Malayalam';
+      bkDictStatus.textContent = `Listening… speak in ${getActiveLang().name}`;
       bkDictTimerEl.textContent = '0:00';
       bkDictBar.style.display = 'flex';
       recorder.start(250);
@@ -4138,7 +4281,7 @@ function openBookStudio(title, rawText, srcPath, opts = {}) {
     const bytes = new Uint8Array(await blob.arrayBuffer());
     let binary = '';
     for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
-    toast('Converting voice to Malayalam…');
+    toast(`Converting voice to ${getActiveLang().name}…`);
     const tail = docText.slice(Math.max(0, docText.length - 160));
     const res = await window.air.dictateAudio({
       audioBase64: btoa(binary),
@@ -4306,7 +4449,8 @@ function openBookStudio(title, rawText, srcPath, opts = {}) {
       if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'j') { e.preventDefault(); setBlockAlignment('justify'); return; }
       if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); insertManualPageBreak(); return; }
 
-      if (!bkManglishOn) return;
+      const lang = getActiveLang();
+      if (!bkManglishOn || !lang.itc) return;
       if (e.key === 'Escape' && bkCandidates.length) {
         e.preventDefault();
         hideBkManglishBar();
@@ -4324,17 +4468,44 @@ function openBookStudio(title, rawText, srcPath, opts = {}) {
       const info = getCaretWordInBody(bEl);
       if (!info) return;
       const bChar = e.key === 'Enter' ? '\n' : e.key;
-      if (bkCandidates.length) {
+      if (bkCandidates.length && bkLatinWord.toLowerCase() === info.word.toLowerCase()) {
         e.preventDefault();
         commitBkManglish(0, bChar);
         return;
       }
-      const tr = window.Manglish?.transliterateLastWord(info.word);
-      if (tr) {
-        bkCandidates = [tr.malayalam];
+      const cached = translitCache.get(`${lang.itc}|${info.word.toLowerCase()}`);
+      if (cached && cached.length) {
+        bkLatinWord = info.word;
+        bkCandidates = cached;
         e.preventDefault();
         commitBkManglish(0, bChar);
+        return;
       }
+      if (lang.code === 'ml' && window.Manglish) {
+        const tr = window.Manglish.transliterateLastWord(info.word);
+        if (tr) {
+          bkCandidates = [tr.malayalam];
+          e.preventDefault();
+          commitBkManglish(0, bChar);
+          return;
+        }
+      }
+      // For non-Malayalam languages, fetch async and replace word in place once ready
+      const wordCopy = info.word;
+      const nodeRef = info.node;
+      fetchTranslitCandidates(wordCopy, lang).then((cands) => {
+        if (!cands.length || getActiveLang().code !== lang.code || !nodeRef?.isConnected) return;
+        const target = wordCopy + (bChar === '\n' ? '' : bChar);
+        const posInNode = nodeRef.textContent.indexOf(target, Math.max(0, info.startOffset - 2));
+        if (posInNode >= 0) {
+          const r = document.createRange();
+          r.setStart(nodeRef, posInNode);
+          r.setEnd(nodeRef, posInNode + wordCopy.length);
+          r.deleteContents();
+          r.insertNode(document.createTextNode(cands[0]));
+          syncLivePageEdit(bEl);
+        }
+      });
     });
     el.addEventListener('dragover', (e) => {
       if (e.dataTransfer?.types?.includes('Files')) {
@@ -4391,6 +4562,8 @@ function openBookStudio(title, rawText, srcPath, opts = {}) {
       if (bkMic.active) stopBkDictation(true);
       stylePop.classList.remove('open');
       bkFindBar.style.display = 'none';
+    } else {
+      setBkManglish(Boolean(getActiveLang().itc));
     }
     applyEditableStateToSpread();
     syncDesignHud();
@@ -4829,6 +5002,7 @@ function openBookStudio(title, rawText, srcPath, opts = {}) {
       return;
     }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'm') {
+      if (!getActiveLang().itc) return;
       e.preventDefault();
       if (!designerMode) toggleDesignerMode(true);
       setBkManglish(!bkManglishOn);
@@ -4991,8 +5165,9 @@ async function doExport() {
 (async () => {
   try {
     const s = await window.air.getSettings();
-    if (s) state.settings = { playbackSpeed: 1, geminiApiKey: '', ...s };
+    if (s) state.settings = { playbackSpeed: 1, geminiApiKey: '', language: 'ml', ...s };
     if (state.settings.accentColor) applyAccent(state.settings.accentColor);
+    updateLangBadge();
   } catch {}
 
   await refreshLibrary();

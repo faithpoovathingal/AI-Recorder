@@ -468,16 +468,30 @@ fun TranscriptScreen(
 
             Spacer(Modifier.height(8.dp))
             Text(
-                "Malayalam Transcript",
+                "${appLanguage.name.substringBefore(" (")} Transcript",
                 style = MaterialTheme.typography.headlineMedium,
                 color = TextPrimary,
             )
             Spacer(Modifier.height(4.dp))
-            Text(
-                title,
-                style = MaterialTheme.typography.bodyMedium,
-                color = TextSecondary,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = TextSecondary,
+                    modifier = Modifier.weight(1f, fill = false),
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                )
+                Text(
+                    "${appLanguage.region}${appLanguage.keyboardLabel?.let { " · $it" } ?: ""}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = accent.base,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(accent.base.copy(alpha = 0.12f))
+                        .padding(horizontal = 8.dp, vertical = 2.dp),
+                )
+            }
 
             Spacer(Modifier.height(16.dp))
 
