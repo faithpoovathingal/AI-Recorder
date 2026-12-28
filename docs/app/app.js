@@ -19,6 +19,34 @@
 
   const AUDIO_KINDS = new Set(['mp3', 'm4a', 'wav', 'ogg', 'aac', 'flac', '3gp', 'webm', 'opus']);
 
+  const LANGUAGES = [
+    { code: 'ml', name: 'Malayalam', region: 'India', nativeName: 'മലയാളം', locale: 'ml-IN', itc: 'ml-t-i0-und', kbLabel: 'Manglish', speaker: 'വ്യക്തി', scriptRule: 'Use proper Malayalam Unicode chillus (ൻ, ർ, ൽ, ൾ, ൺ) and punctuation.' },
+    { code: 'en', name: 'English', region: 'Global', nativeName: 'English', locale: 'en-US', itc: null, kbLabel: null, speaker: 'Speaker', scriptRule: 'Use clear, natural English spelling and punctuation.' },
+    { code: 'hi', name: 'Hindi', region: 'India', nativeName: 'हिन्दी', locale: 'hi-IN', itc: 'hi-t-i0-und', kbLabel: 'Hinglish', speaker: 'वक्ता', scriptRule: 'Use proper Devanagari script and punctuation.' },
+    { code: 'ta', name: 'Tamil', region: 'India', nativeName: 'தமிழ்', locale: 'ta-IN', itc: 'ta-t-i0-und', kbLabel: 'Tanglish', speaker: 'நபர்', scriptRule: 'Use standard Tamil Unicode orthography and punctuation.' },
+    { code: 'kn', name: 'Kannada', region: 'India', nativeName: 'ಕನ್ನಡ', locale: 'kn-IN', itc: 'kn-t-i0-und', kbLabel: 'Kanglish', speaker: 'ವ್ಯಕ್ತಿ', scriptRule: 'Use standard Kannada Unicode orthography and punctuation.' },
+    { code: 'te', name: 'Telugu', region: 'India', nativeName: 'తెలుగు', locale: 'te-IN', itc: 'te-t-i0-und', kbLabel: 'Tenglish', speaker: 'వ్యక్తి', scriptRule: 'Use standard Telugu Unicode orthography and punctuation.' },
+    { code: 'bn', name: 'Bengali', region: 'India', nativeName: 'বাংলা', locale: 'bn-IN', itc: 'bn-t-i0-und', kbLabel: 'Banglish', speaker: 'বক্তা', scriptRule: 'Use standard Bengali Unicode script and punctuation.' },
+    { code: 'mr', name: 'Marathi', region: 'India', nativeName: 'मराठी', locale: 'mr-IN', itc: 'mr-t-i0-und', kbLabel: 'Marathi-En', speaker: 'वक्ता', scriptRule: 'Use standard Devanagari Marathi orthography and punctuation.' },
+    { code: 'gu', name: 'Gujarati', region: 'India', nativeName: 'ગુજરાતી', locale: 'gu-IN', itc: 'gu-t-i0-und', kbLabel: 'Gujlish', speaker: 'વક્તા', scriptRule: 'Use standard Gujarati Unicode script and punctuation.' },
+    { code: 'pa', name: 'Punjabi', region: 'India', nativeName: 'ਪੰਜਾਬੀ', locale: 'pa-IN', itc: 'pa-t-i0-und', kbLabel: 'Punjabi-En', speaker: 'ਬੁਲਾਰਾ', scriptRule: 'Use standard Gurmukhi Unicode script and punctuation.' },
+    { code: 'zh', name: 'Chinese (Simplified)', region: 'China', nativeName: '简体中文', locale: 'zh-CN', itc: 'zh-t-i0-pinyin', kbLabel: 'Pinyin', speaker: '说话人', scriptRule: 'Use accurate Simplified Chinese characters and standard Chinese punctuation.' },
+    { code: 'ja', name: 'Japanese', region: 'Japan', nativeName: '日本語', locale: 'ja-JP', itc: 'ja-t-i0-und', kbLabel: 'Romaji', speaker: '話者', scriptRule: 'Use natural Japanese kanji/kana and standard punctuation.' },
+    { code: 'ko', name: 'Korean', region: 'Korea', nativeName: '한국어', locale: 'ko-KR', itc: null, kbLabel: null, speaker: '화자', scriptRule: 'Use standard Korean Hangul orthography and punctuation.' },
+    { code: 'ar', name: 'Arabic', region: 'Middle East', nativeName: 'العربية', locale: 'ar-SA', itc: 'ar-t-i0-und', kbLabel: 'Arabizi', speaker: 'المتحدث', scriptRule: 'Use accurate Arabic script and standard punctuation.' },
+    { code: 'fr', name: 'French', region: 'France', nativeName: 'Français', locale: 'fr-FR', itc: null, kbLabel: null, speaker: 'Intervenant', scriptRule: 'Use proper French accents and standard French punctuation.' },
+    { code: 'es', name: 'Spanish', region: 'Spain / LatAm', nativeName: 'Español', locale: 'es-ES', itc: null, kbLabel: null, speaker: 'Hablante', scriptRule: 'Use proper Spanish accents and punctuation.' },
+    { code: 'de', name: 'German', region: 'Germany', nativeName: 'Deutsch', locale: 'de-DE', itc: null, kbLabel: null, speaker: 'Sprecher', scriptRule: 'Use proper German umlauts, capitalization, and punctuation.' },
+    { code: 'pt', name: 'Portuguese', region: 'Brazil / Portugal', nativeName: 'Português', locale: 'pt-BR', itc: null, kbLabel: null, speaker: 'Orador', scriptRule: 'Use proper Portuguese accents and punctuation.' },
+    { code: 'it', name: 'Italian', region: 'Italy', nativeName: 'Italiano', locale: 'it-IT', itc: null, kbLabel: null, speaker: 'Oratore', scriptRule: 'Use proper Italian accents and punctuation.' },
+    { code: 'ru', name: 'Russian', region: 'Russia', nativeName: 'Русский', locale: 'ru-RU', itc: 'ru-t-i0-und', kbLabel: 'Translit', speaker: 'Спикер', scriptRule: 'Use accurate Cyrillic script and Russian punctuation.' },
+  ];
+
+  function getLang() {
+    const code = state?.settings?.language || 'ml';
+    return LANGUAGES.find(l => l.code === code) || LANGUAGES[0];
+  }
+
   const ACCENT_PALETTES = {
     purple:  { label: 'Purple',  dark: ['#B69DFF', '#9A7EF7', '#4B3A78', 'rgba(182, 157, 255, 0.13)'], light: ['#6D3FD1', '#5B32B8', '#EBDDFF', 'rgba(109, 63, 209, 0.10)'] },
     blue:    { label: 'Blue',    dark: ['#60A5FA', '#3B82F6', '#1E3A5F', 'rgba(96, 165, 250, 0.14)'],  light: ['#2563EB', '#1D4ED8', '#DBEAFE', 'rgba(37, 99, 235, 0.10)'] },
@@ -83,7 +111,7 @@
   }
 
   const state = {
-    settings: loadJson(LS.settings, { geminiKeys: [], syncUrl: '', syncKey: '' }),
+    settings: loadJson(LS.settings, { geminiKeys: [], syncUrl: '', syncKey: '', language: 'ml' }),
     docs: loadJson(LS.docs, {}), // lowerTitle -> { title, content, size, updatedAt, synced, cloudId, loaded }
     remoteAudio: [], // [{ id, title, kind, size, updated_at }]
     view: 'transcripts', // 'recordings' | 'transcripts'
@@ -430,12 +458,16 @@
       return;
     }
 
+    const lang = getLang();
+    const kbBtnHtml = lang.itc
+      ? `<button class="btn small ${state.manglishOn ? 'active' : ''}" id="btn-manglish">${ICON.pen} ${esc(lang.kbLabel)}: ${state.manglishOn ? 'ON' : 'OFF'}</button>`
+      : '';
     editorPane.innerHTML = `
       <div class="editor-head">
         <div class="editor-title" title="${esc(doc.title)}">${esc(doc.title)}</div>
         <button class="btn small ${state.segmentsMode ? 'active' : ''}" id="btn-segments">${ICON.clock} Segments Mode</button>
-        <button class="btn small ${state.manglishOn ? 'active' : ''}" id="btn-manglish">${ICON.pen} Manglish: ${state.manglishOn ? 'ON' : 'OFF'}</button>
-        <button class="btn small ${state.micListening ? 'listening' : ''}" id="btn-mic">${ICON.mic} ${state.micListening ? 'Stop' : 'Mic'}</button>
+        ${kbBtnHtml}
+        <button class="btn small ${state.micListening ? 'listening' : ''}" id="btn-mic">${ICON.mic} ${state.micListening ? 'Stop' : `Mic (${esc(lang.code.toUpperCase())})`}</button>
         <button class="btn small ${state.findOpen ? 'active' : ''}" id="btn-find">${ICON.search} Find</button>
         <div class="more-wrap">
           <button class="btn small" id="btn-more">${ICON.more} More</button>
@@ -460,8 +492,8 @@
       <div class="editor-body" id="editor-body">
         ${state.segmentsMode
           ? `<div class="seg-list" id="seg-list"></div>`
-          : `<textarea class="editor-textarea" id="editor-ta" style="font-size:${state.fontSize}px;" placeholder="Start typing in Manglish or Malayalam…"></textarea>`}
-        <div class="rewrite-overlay" id="rewrite-overlay" hidden>Rewriting selection into book prose…</div>
+          : `<textarea class="editor-textarea" id="editor-ta" style="font-size:${state.fontSize}px;" placeholder="Start typing in ${esc(lang.name)}…"></textarea>`}
+        <div class="rewrite-overlay" id="rewrite-overlay" hidden>Rewriting selection into ${esc(lang.name)} book prose…</div>
       </div>
       <div class="editor-footer">
         <span id="word-stats">${words} words &nbsp; ${content.length} chars</span>
@@ -469,7 +501,7 @@
           <button id="font-dec">A−</button>
           <button id="font-inc">A+</button>
         </div>
-        <span class="shortcuts">Space converts Manglish · Ctrl+M toggle · Select text for AI Rewrite</span>
+        <span class="shortcuts">${lang.itc ? `Space converts ${esc(lang.kbLabel)} · ` : ''}Select text for AI Rewrite · ${esc(lang.nativeName)}</span>
       </div>
     `;
 
@@ -479,7 +511,7 @@
       renderTranscriptPane();
       if (state.segmentsMode) loadMatchingAudioForSegments(doc.title);
     });
-    document.getElementById('btn-manglish').addEventListener('click', () => {
+    document.getElementById('btn-manglish')?.addEventListener('click', () => {
       state.manglishOn = !state.manglishOn;
       state.manglishSuggestions = [];
       renderTranscriptPane();
@@ -634,14 +666,16 @@
     }, 900);
   }
 
-  // Manglish
+  // Phonetic transliteration (adapts to selected language)
   async function fetchManglish(word) {
+    const lang = getLang();
+    if (!lang.itc) return [];
     const clean = word.trim();
     if (!/^[A-Za-z]+$/.test(clean)) return [];
-    const k = clean.toLowerCase();
+    const k = `${lang.itc}|${clean.toLowerCase()}`;
     if (state.manglishCache.has(k)) return state.manglishCache.get(k);
     try {
-      const resp = await fetch(`https://inputtools.google.com/request?text=${encodeURIComponent(clean)}&itc=ml-t-i0-und&num=5&cp=0&cs=1&ie=utf-8&oe=utf-8&app=airecorder`);
+      const resp = await fetch(`https://inputtools.google.com/request?text=${encodeURIComponent(clean)}&itc=${encodeURIComponent(lang.itc)}&num=5&cp=0&cs=1&ie=utf-8&oe=utf-8&app=airecorder`);
       if (!resp.ok) return [];
       const data = await resp.json();
       const out = (data?.[0] === 'SUCCESS' && data?.[1]?.[0]?.[1]) || [];
@@ -683,13 +717,14 @@
     const ta = e.target;
     doc.content = ta.value;
     saveDocLater(doc);
-    if (!state.manglishOn) return;
+    const lang = getLang();
+    if (!state.manglishOn || !lang.itc) return;
     const cursor = ta.selectionStart;
     if (e.inputType === 'insertText' && e.data === ' ' && cursor >= 2 && /[A-Za-z]/.test(ta.value[cursor - 2])) {
       let s = cursor - 1;
       while (s > 0 && /[A-Za-z]/.test(ta.value[s - 1])) s--;
       const latin = ta.value.slice(s, cursor - 1);
-      const cached = state.manglishCache.get(latin.toLowerCase());
+      const cached = state.manglishCache.get(`${lang.itc}|${latin.toLowerCase()}`);
       if (cached?.length) {
         ta.value = ta.value.slice(0, s) + cached[0] + ta.value.slice(cursor - 1);
         ta.selectionStart = ta.selectionEnd = s + cached[0].length + 1;
@@ -743,8 +778,9 @@
       renderTranscriptPane();
       return;
     }
+    const lang = getLang();
     const rec = new SR();
-    rec.lang = 'ml-IN';
+    rec.lang = lang.locale;
     rec.continuous = true;
     rec.interimResults = true;
     rec.onresult = (ev) => {
@@ -820,9 +856,10 @@
     const overlay = document.getElementById('rewrite-overlay');
     overlay.hidden = false;
     try {
+      const lang = getLang();
       const before = ta.value.slice(Math.max(0, s - 450), s);
       const after = ta.value.slice(e, e + 250);
-      const prompt = `Rewrite ONLY <<<SELECTED>>> into seamless first-person Malayalam book prose.\n- Remove Q&A framing and speaker labels.\n- Preserve every fact, name, place, date, and detail.\n- Return ONLY the rewritten Malayalam text.\n\nBEFORE: ${before || '(start)'}\n<<<SELECTED>>>\n${selected}\n<<<END>>>\nAFTER: ${after || '(end)'}`;
+      const prompt = `Rewrite ONLY <<<SELECTED>>> into seamless first-person ${lang.name} book prose.\n- Remove Q&A framing and speaker labels.\n- Preserve every fact, name, place, date, and detail.\n- ${lang.scriptRule}\n- Return ONLY the rewritten ${lang.name} text.\n\nBEFORE: ${before || '(start)'}\n<<<SELECTED>>>\n${selected}\n<<<END>>>\nAFTER: ${after || '(end)'}`;
       const rewritten = await callGemini([{ text: prompt }], Math.min(4096, Math.max(512, selected.length * 2)));
       state.undoText = ta.value;
       ta.value = ta.value.slice(0, s) + rewritten + ta.value.slice(e);
@@ -908,10 +945,11 @@
       if (blob.size > 18 * 1024 * 1024) {
         throw new Error('File exceeds 18 MB browser inline limit — transcribe on Android or Desktop app.');
       }
+      const lang = getLang();
       const b64 = await blobToBase64(blob);
       const text = await callGemini([
         { inline_data: { mime_type: `audio/${rec.kind === 'm4a' ? 'mp4' : rec.kind || 'mpeg'}`, data: b64 } },
-        { text: 'Transcribe this Malayalam/English audio verbatim into accurate Unicode Malayalam with [MM:SS] timestamps and speaker turns (**വ്യക്തി 1:**, etc.). Output ONLY the transcript.' },
+        { text: `Transcribe this audio verbatim into accurate ${lang.name} with [MM:SS] timestamps and speaker turns (**${lang.speaker} 1:**, etc.). ${lang.scriptRule} Output ONLY the transcript.` },
       ], 16384);
       createLocalDoc(rec.title, text);
       toast('Transcription complete', 'green');
@@ -937,10 +975,11 @@
       if (first.size > 18 * 1024 * 1024) return toast('Audio exceeds 18 MB browser limit — use Android/Desktop app.', 'red');
       showBusy(`Transcribing "${first.name}"…`);
       try {
+        const lang = getLang();
         const b64 = await blobToBase64(first);
         const text = await callGemini([
           { inline_data: { mime_type: first.type || 'audio/mpeg', data: b64 } },
-          { text: 'Transcribe this Malayalam/English audio verbatim into accurate Unicode Malayalam with [MM:SS] timestamps and speaker turns. Output ONLY the transcript.' },
+          { text: `Transcribe this audio verbatim into accurate ${lang.name} with [MM:SS] timestamps and speaker turns (**${lang.speaker} 1:**, etc.). ${lang.scriptRule} Output ONLY the transcript.` },
         ], 16384);
         createLocalDoc(first.name.replace(/\.[^.]+$/, ''), text);
         toast('Transcription complete', 'green');
@@ -948,15 +987,16 @@
       finally { hideBusy(); }
       return;
     }
-    // Images or PDF → Malayalam OCR
+    // Images or PDF → OCR in selected language
+    const lang = getLang();
     const pages = [];
     try {
       for (let i = 0; i < files.length; i++) {
-        showBusy(`Scanning page ${i + 1} of ${files.length} with Malayalam OCR…`);
+        showBusy(`Scanning page ${i + 1} of ${files.length} with ${lang.name} OCR…`);
         const b64 = await blobToBase64(files[i]);
         const text = await callGemini([
           { inline_data: { mime_type: files[i].type || 'image/jpeg', data: b64 } },
-          { text: 'Extract ALL readable text from this document/page into clean Unicode Malayalam with proper chillus (ൻ, ർ, ൽ, ൾ, ൺ). Output ONLY the extracted text.' },
+          { text: `Extract ALL readable text from this document/page into clean ${lang.name}. ${lang.scriptRule} Output ONLY the extracted text.` },
         ], 16384);
         if (text) pages.push(text.trim());
       }
@@ -1023,6 +1063,12 @@
           </div>
           <div class="modal-body">
             <div class="security-note">Keys are stored only in this browser's <code>localStorage</code> and never sent to GitHub.</div>
+            <div class="field">
+              <label>Region &amp; Language <small>(sets transcription, keyboard, voice mic, AI Rewrite &amp; OCR)</small></label>
+              <select id="set-lang" style="width:100%;padding:9px 11px;border-radius:var(--radius-s);border:1px solid var(--outline-strong);background:var(--bg);color:var(--text-primary);font-size:13px;">
+                ${LANGUAGES.map(l => `<option value="${l.code}" ${(state.settings.language || 'ml') === l.code ? 'selected' : ''}>${esc(l.name)} — ${esc(l.nativeName)} (${esc(l.region)})${l.kbLabel ? ` · ${esc(l.kbLabel)}` : ''}</option>`).join('')}
+              </select>
+            </div>
             <div class="field">
               <label>Theme Color</label>
               <div class="accent-swatches">
@@ -1099,14 +1145,19 @@
         return toast('Sync URL must start with https://', 'red');
       }
       const keys = document.getElementById('set-gemini').value.split(/[\n,]+/).map(s => s.trim()).filter(Boolean);
+      const lang = document.getElementById('set-lang').value || 'ml';
       state.settings = {
         geminiKeys: [...new Set(keys)],
         syncUrl: url,
         syncKey: document.getElementById('set-key').value.trim(),
+        language: lang,
       };
+      state.manglishSuggestions = [];
       saveJson(LS.settings, state.settings);
       close();
-      toast('Settings saved', 'green');
+      const langObj = getLang();
+      toast(`Settings saved (${langObj.name} · ${langObj.locale})`, 'green');
+      if (state.activeType === 'transcript' && state.activeKey) renderTranscriptPane();
       if (hasSync()) syncNow(false);
     });
   }
