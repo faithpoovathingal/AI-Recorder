@@ -159,27 +159,18 @@
 
       const assets = Array.isArray(rel.assets) ? rel.assets : [];
       const findAsset = (re) => assets.find(a => re.test(a.name || ''));
+      const setAsset = (linkId, sizeId, asset) => {
+        if (!asset) return;
+        const linkEl = document.getElementById(linkId);
+        const sizeEl = document.getElementById(sizeId);
+        if (linkEl) linkEl.href = asset.browser_download_url;
+        if (sizeEl) sizeEl.textContent = fmtSize(asset.size);
+      };
 
-      const apk = findAsset(/\.apk$/i);
-      if (apk) {
-        document.getElementById('dl-android').href = apk.browser_download_url;
-        document.getElementById('dl-android-size').textContent = fmtSize(apk.size);
-      }
-      const exe = findAsset(/\.exe$/i);
-      if (exe) {
-        document.getElementById('dl-windows').href = exe.browser_download_url;
-        document.getElementById('dl-windows-size').textContent = fmtSize(exe.size);
-      }
-      const dmg = findAsset(/\.dmg$/i);
-      if (dmg) {
-        document.getElementById('dl-mac-dmg').href = dmg.browser_download_url;
-        document.getElementById('dl-mac-dmg-size').textContent = fmtSize(dmg.size);
-      }
-      const pkg = findAsset(/\.pkg$/i);
-      if (pkg) {
-        document.getElementById('dl-mac-pkg').href = pkg.browser_download_url;
-        document.getElementById('dl-mac-pkg-size').textContent = fmtSize(pkg.size);
-      }
+      setAsset('dl-android', 'dl-android-size', findAsset(/\.apk$/i));
+      setAsset('dl-windows', 'dl-windows-size', findAsset(/\.exe$/i));
+      setAsset('dl-mac-dmg', 'dl-mac-dmg-size', findAsset(/\.dmg$/i));
+      setAsset('dl-mac-pkg', 'dl-mac-pkg-size', findAsset(/\.pkg$/i));
 
       const rnTitle = document.getElementById('rn-title');
       const rnBody = document.getElementById('rn-body');

@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cookie Policy — AI Recorder</title>
+  <meta name="description" content="Cookie and browser storage inventory for AI Recorder. Zero tracking cookies — strictly necessary localStorage only." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../styles.css" />
+  <link rel="stylesheet" href="legal.css" />
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+  <header class="navbar">
+    <div class="container nav-inner">
+      <a href="../" class="brand" aria-label="AI Recorder Home">
+        <svg class="app-logo-mark" width="24" height="24" viewBox="0 0 256 256" aria-hidden="true">
+          <rect class="logo-bg" x="4" y="4" width="248" height="248" rx="58" />
+          <rect x="44" y="90" width="24" height="76" rx="12" class="logo-bar" />
+          <rect x="80" y="62" width="24" height="132" rx="12" class="logo-bar" />
+          <rect x="116" y="40" width="24" height="176" rx="12" class="logo-bar" />
+          <rect x="152" y="70" width="24" height="116" rx="12" class="logo-bar" />
+          <rect x="188" y="98" width="24" height="60" rx="12" class="logo-bar" />
+        </svg>
+        <span class="brand-name">AI Recorder</span>
+      </a>
+      <div class="nav-actions">
+        <button class="icon-btn" id="theme-toggle" title="Toggle light / dark theme" aria-label="Toggle theme"></button>
+        <a href="../" class="btn btn-ghost btn-sm">Back to home</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" class="legal-wrap">
+    <div class="container container-narrow">
+      <div class="legal-header">
+        <h1>Cookie Policy</h1>
+        <p class="legal-updated">Last updated: December 31, 2026</p>
+        <nav class="legal-nav-pills" aria-label="Legal documents">
+          <a href="privacy.html">Privacy Policy</a>
+          <a href="terms.html">Terms &amp; Conditions</a>
+          <a href="cookies.html" aria-current="page">Cookie Policy</a>
+          <a href="refund.html">Refund Policy</a>
+        </nav>
+      </div>
+
+      <article class="legal-body">
+        <div class="legal-note">
+          <strong>Do we need a cookie consent banner?</strong> No. AI Recorder sets <strong>zero HTTP or JavaScript cookies</strong> and loads zero advertising or analytics trackers. Because we only use browser <code>localStorage</code> for strictly necessary preferences you actively choose, a cookie consent popup is not required under the ePrivacy Directive / GDPR strictly necessary exemption.
+        </div>
+
+        <h2>1. Cookies Set by This Website</h2>
+        <p>None. <code>document.cookie</code> is not used anywhere on the AI Recorder homepage, Guide/Blog, or Web App.</p>
+
+        <h2>2. Strictly Necessary Local Storage Keys</h2>
+        <div class="legal-table-wrap">
+          <table class="legal-table">
+            <thead>
+              <tr><th>Key</th><th>Scope</th><th>Purpose</th><th>Duration</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>air-site-theme</code></td>
+                <td>Website &amp; Guide</td>
+                <td>Remembers your chosen dark or light mode</td>
+                <td>Until cleared</td>
+              </tr>
+              <tr>
+                <td><code>theme</code>, <code>accentColor</code></td>
+                <td>Web App (<code>/app/</code>)</td>
+                <td>Remembers your Web App appearance</td>
+                <td>Until cleared</td>
+              </tr>
+              <tr>
+                <td><code>air-web-font-size</code></td>
+                <td>Web App (<code>/app/</code>)</td>
+                <td>Remembers editor reading font size</td>
+                <td>Until cleared</td>
+              </tr>
+              <tr>
+                <td><code>air-web-docs</code></td>
+                <td>Web App (<code>/app/</code>)</td>
+                <td>Stores transcripts you create or open locally</td>
+                <td>Until deleted</td>
+              </tr>
+              <tr>
+                <td><code>air-web-settings</code></td>
+                <td>Web App (<code>/app/</code>)</td>
+                <td>Stores your language choice and (only with consent) your own Gemini API key(s) &amp; Sync server credentials</td>
+                <td>Until cleared via <strong>Clear Keys</strong></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2>3. How to Clear Storage</h2>
+        <p>In the Web App, click <strong>Settings → Clear Keys</strong> to immediately wipe saved API keys and sync credentials. You can also clear all site storage anytime through your browser's privacy or site-data settings.</p>
+      </article>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <span class="brand-name">AI Recorder</span>
+        <p>Open-source software by <a href="https://github.com/faithpoovathingal" target="_blank" rel="noopener noreferrer">Faith Poovathingal</a>.</p>
+      </div>
+      <div class="footer-links">
+        <a href="privacy.html">Privacy</a>
+        <a href="terms.html">Terms</a>
+        <a href="cookies.html">Cookies</a>
+        <a href="refund.html">Refunds</a>
+      </div>
+    </div>
+  </footer>
+  <script src="../app.js"></script>
+</body>
+</html>

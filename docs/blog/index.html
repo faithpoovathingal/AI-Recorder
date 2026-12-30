@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="blog.css" />
 </head>
 <body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
 
   <!-- Navbar -->
   <header class="navbar" id="top">
@@ -60,7 +61,7 @@
     </div>
   </header>
 
-  <main>
+  <main id="main-content">
     <section class="blog-hero">
       <div class="container">
         <p class="hero-meta-top">Complete Feature Deep-Dive &amp; User Guide</p>
@@ -141,11 +142,11 @@
           <p>Long interviews (30–90+ minutes) can easily hit a single free-tier API key's rate or quota limit. Instead of failing halfway through, AI Recorder maintains a user-configured pool of Gemini API keys.</p>
           <ul>
             <li><strong>Ordered Key Rotation:</strong> Paste one key per line in <strong>Settings → Gemini API keys</strong>. Whenever a key returns <code>429</code> (rate limit), <code>RESOURCE_EXHAUSTED</code>, or quota errors, the engine automatically switches to the next key without losing your work.</li>
-            <li><strong>Multi-Model Fallback:</strong> Both transcription and AI Rewrite automatically fall back across supported Gemini Flash models (<code>gemini-3.6-flash</code>, <code>gemini-3.8-flash</code>, <code>gemini-3-flash-preview</code>, <code>gemini-flash-latest</code>, <code>gemini-2.5-flash</code>, and <code>gemini-2.5-flash-lite</code>) so temporary outages or model retirements never break the app.</li>
+            <li><strong>Multi-Model Fallback:</strong> Both transcription and AI Rewrite automatically fall back across supported Gemini Flash models (<code>gemini-3.6-flash</code>, <code>gemini-3.8-flash</code>, <code>gemini-3-flash-preview</code>, <code>gemini-flash-latest</code>, <code>gemini-2.5-flash</code>, and <code>gemini-2.5-flash-lite</code>) so temporary outages or model retirements help reduce interruptions.</li>
             <li><strong>Verbatim Malayalam Output:</strong> Prompts specifically instruct proper Malayalam Unicode chillus (<code>ൻ</code>, <code>ർ</code>, <code>ൽ</code>, <code>ൾ</code>, <code>ൺ</code>), punctuation, speaker labels, and paragraph timestamps.</li>
           </ul>
           <div class="callout">
-            <strong>Security guarantee:</strong> Public installers on GitHub contain zero bundled API keys. Every key you add in Settings is stored strictly on your local device and survives app updates intact.
+            <strong>Security note:</strong> Public installers on GitHub contain zero bundled API keys. Every key you add in Settings is stored strictly on your local device and survives app updates intact.
           </div>
         </section>
 
@@ -333,15 +334,19 @@
     <div class="container footer-inner">
       <div class="footer-brand">
         <span class="brand-name">AI Recorder</span>
-        <p>Built by <a href="https://github.com/faithpoovathingal" target="_blank" rel="noopener">Faith Poovathingal</a> for writers, journalists, researchers, and storytellers worldwide.</p>
+        <p>Built by <a href="https://github.com/faithpoovathingal" target="_blank" rel="noopener noreferrer">Faith Poovathingal</a> for writers, journalists, researchers, and storytellers worldwide.</p>
       </div>
       <div class="footer-links">
         <a href="../">Home</a>
         <a href="../app/">Web App</a>
-        <a href="https://github.com/faithpoovathingal/AI-Recorder" target="_blank" rel="noopener">GitHub Repo</a>
-        <a href="https://github.com/faithpoovathingal/AI-Recorder/releases" target="_blank" rel="noopener">Releases</a>
-        <a href="https://buymeacoffee.com/faithpoovathingal" target="_blank" rel="noopener" class="bmac-link">
-          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><line x1="6" y1="2" x2="6" y2="4"/><line x1="10" y1="2" x2="10" y2="4"/><line x1="14" y1="2" x2="14" y2="4"/></svg>
+        <a href="https://github.com/faithpoovathingal/AI-Recorder" target="_blank" rel="noopener noreferrer">GitHub Repo</a>
+        <a href="https://github.com/faithpoovathingal/AI-Recorder/releases" target="_blank" rel="noopener noreferrer">Releases</a>
+        <a href="../legal/privacy.html">Privacy</a>
+        <a href="../legal/terms.html">Terms</a>
+        <a href="../legal/cookies.html">Cookies</a>
+        <a href="../legal/refund.html">Refunds</a>
+        <a href="https://buymeacoffee.com/faithpoovathingal" target="_blank" rel="noopener noreferrer" class="bmac-link">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><line x1="6" y1="2" x2="6" y2="4"/><line x1="10" y1="2" x2="10" y2="4"/><line x1="14" y1="2" x2="14" y2="4"/></svg>
           Buy Me a Coffee
         </a>
       </div>

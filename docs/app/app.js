@@ -879,7 +879,16 @@
             continue;
           }
           const json = await resp.json();
-          const out = json.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '';
+          const cand = json.candidates?.[0];
+          if (cand?.finishReason === 'MAX_TOKENS') {
+            lastErr = new Error(`${model}: output truncated (MAX_TOKENS)`);
+            continue;
+          }
+          const out = (cand?.content?.parts || [])
+            .filter(p => !p.thought && typeof p.text === 'string')
+            .map(p => p.text)
+            .join('')
+            .trim();
           if (out) return out;
         } catch (e) { lastErr = e; }
       }
@@ -966,20 +975,25 @@
         const before = ta.value.slice(Math.max(0, s - 450), s);
         const after = ta.value.slice(e, e + 250);
         const prompt = `Rewrite ONLY <<<SELECTED>>> into seamless first-person ${lang.name} book prose.\n- Remove Q&A framing and speaker labels.\n- Preserve every fact, name, place, date, and detail without omitting anything.\n- ${lang.scriptRule}\n- Return ONLY the rewritten ${lang.name} text.\n\nBEFORE: ${before || '(start)'}\n<<<SELECTED>>>\n${selected}\n<<<END>>>\nAFTER: ${after || '(end)'}`;
-        rewritten = await callGemini([{ text: prompt }], Math.min(8192, Math.max(512, selected.length * 3)));
+        rewritten = await callGemini([{ text: prompt }], Math.min(16384, Math.max(2048, selected.length * 4)));
       } else {
-        const chunks = splitRewriteChunks(selected, 3200);
+        const chunks = splitRewriteChunks(selected, 2600);
         const parts = [];
         for (let i = 0; i < chunks.length; i++) {
           const chunk = chunks[i];
           const before = i === 0 ? '' : String(parts[i - 1] || chunks[i - 1]).slice(-450);
           const after = i === chunks.length - 1 ? '' : String(chunks[i + 1]).slice(0, 250);
           const prompt = `Rewrite ONLY <<<SELECTED>>> into seamless first-person ${lang.name} book prose.\n- CRITICAL — ZERO OMISSION: Preserve 100% of every fact, detail, event, anecdote, name, relationship, place, date, number, quote, and even minor/passing remarks. Do NOT summarize, condense, shorten, skip, or drop ANY information.\n- Remove filler sounds, stutters, speaker labels (**${lang.speaker} 1:**, etc.), and Q&A framing while keeping the full richness and content intact.\n- Match tone and continuity with BEFORE and AFTER without repeating them.\n- ${lang.scriptRule}\n- Return ONLY the rewritten ${lang.name} text.\n\nBEFORE: ${before || '(start)'}\n<<<SELECTED>>>\n${chunk}\n<<<END>>>\nAFTER: ${after || '(end)'}`;
-          const out = await callGemini([{ text: prompt }], Math.min(8192, Math.max(1024, chunk.length * 3)));
-          if (!out || !out.trim()) throw new Error(`Empty response for part ${i + 1} of ${chunks.length}`);
+          const out = await callGemini([{ text: prompt }], Math.min(16384, Math.max(2048, chunk.length * 4)));
+          if (!out || !out.trim() || (chunk.length >= 180 && out.trim().length < Math.floor(chunk.length * 0.35))) {
+            throw new Error(`Incomplete response for part ${i + 1} of ${chunks.length} — original kept safe`);
+          }
           parts.push(out.trim());
         }
         rewritten = parts.join('\n\n');
+      }
+      if (selected.length >= 180 && rewritten.trim().length < Math.floor(selected.length * 0.35)) {
+        throw new Error('AI Rewrite returned incomplete text — original kept safe.');
       }
       state.undoText = ta.value;
       ta.focus({ preventScroll: true });
@@ -1219,6 +1233,10 @@
               <button class="btn small" id="set-test">Test Connection</button>
               <span id="set-test-msg" style="font-size:12px;color:var(--text-secondary);"></span>
             </div>
+            <label style="display:flex;align-items:flex-start;gap:8px;font-size:12px;color:var(--text-secondary);line-height:1.45;cursor:pointer;margin-top:4px;">
+              <input type="checkbox" id="set-consent" ${state.settings.consentAccepted ? 'checked' : ''} style="margin-top:2px;accent-color:var(--accent);" />
+              <span>I agree to store these settings in my browser's <code>localStorage</code> and send content I choose directly to Google Gemini / my sync server. See <a href="../legal/privacy.html" target="_blank" rel="noopener noreferrer" style="color:var(--accent);text-decoration:underline;">Privacy</a> &amp; <a href="../legal/terms.html" target="_blank" rel="noopener noreferrer" style="color:var(--accent);text-decoration:underline;">Terms</a>.</span>
+            </label>
           </div>
           <div class="modal-foot">
             <button class="btn danger" id="set-clear" style="margin-right:auto;">Clear Keys</button>
@@ -1271,12 +1289,18 @@
         return toast('Sync URL must start with https://', 'red');
       }
       const keys = document.getElementById('set-gemini').value.split(/[\n,]+/).map(s => s.trim()).filter(Boolean);
+      const syncKey = document.getElementById('set-key').value.trim();
+      const consentAccepted = Boolean(document.getElementById('set-consent')?.checked);
+      if ((keys.length || url || syncKey) && !consentAccepted) {
+        return toast('Please tick the storage & privacy consent box before saving keys.', 'red');
+      }
       const lang = document.getElementById('set-lang').value || 'ml';
       state.settings = {
         geminiKeys: [...new Set(keys)],
         syncUrl: url,
-        syncKey: document.getElementById('set-key').value.trim(),
+        syncKey,
         language: lang,
+        consentAccepted,
       };
       state.manglishSuggestions = [];
       state.manglishCache.clear();

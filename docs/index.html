@@ -16,6 +16,7 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- Apple-style translucent global navbar -->
   <header class="navbar" id="top">
     <div class="container nav-inner">
@@ -62,7 +63,7 @@
     </div>
   </header>
 
-  <main>
+  <main id="main-content">
     <!-- Hero: Apple monumental restraint + Linear dark precision -->
     <section class="hero">
       <div class="container hero-grid">
@@ -204,7 +205,7 @@
               <span class="bp-tag">Zero omission</span>
             </div>
             <h3>AI Rewrite with completeness guard</h3>
-            <p>Convert selected Q&amp;A lines — or an entire interview chunk-by-chunk — into first-person book prose. Truncated outputs are rejected automatically, with native Undo and permanent Revert to Original.</p>
+            <p>Convert selected Q&amp;A lines — or an entire interview chunk-by-chunk — into first-person book prose. Severely shortened responses are rejected automatically, with native Undo and permanent Revert to Original. Always review AI output against your audio.</p>
 
             <div class="diff-preview" aria-label="Before and after AI Rewrite example">
               <div class="diff-col">
@@ -523,6 +524,10 @@
             <summary>Can I use it in a browser without installing?</summary>
             <p>Yes — launch the <a href="app/" class="inline-link">AI Recorder Web App</a> from the navigation bar. Your Gemini keys and sync credentials stay solely inside your browser's <code>localStorage</code>.</p>
           </details>
+          <details class="faq-item">
+            <summary>Are there any hidden fees or subscriptions?</summary>
+            <p>No. AI Recorder is free and open source with no subscriptions or hidden fees. You bring your own Google Gemini API key — usage beyond Google's free tier is billed directly by Google, never by AI Recorder. Optional tips via Buy Me a Coffee are strictly voluntary.</p>
+          </details>
         </div>
       </div>
     </section>
@@ -532,15 +537,19 @@
     <div class="container footer-inner">
       <div class="footer-brand">
         <span class="brand-name">AI Recorder</span>
-        <p>Built by <a href="https://github.com/faithpoovathingal" target="_blank" rel="noopener">Faith Poovathingal</a> for writers, journalists, and storytellers worldwide.</p>
+        <p>Free, open-source software by <a href="https://github.com/faithpoovathingal" target="_blank" rel="noopener noreferrer">Faith Poovathingal</a>. No analytics or tracking cookies.</p>
+        <p class="footer-legal-note">Android, Windows, macOS, and GitHub are trademarks of their respective owners. Demo screenshots use sample data.</p>
       </div>
       <div class="footer-links">
+        <a href="legal/privacy.html">Privacy</a>
+        <a href="legal/terms.html">Terms</a>
+        <a href="legal/cookies.html">Cookies</a>
+        <a href="legal/refund.html">Refunds</a>
         <a href="blog/">Guide</a>
         <a href="app/">Web App</a>
-        <a href="https://github.com/faithpoovathingal/AI-Recorder" target="_blank" rel="noopener">GitHub</a>
-        <a href="https://github.com/faithpoovathingal/AI-Recorder/releases" target="_blank" rel="noopener">Releases</a>
-        <a href="https://github.com/faithpoovathingal/AI-Recorder/issues" target="_blank" rel="noopener">Issues</a>
-        <a href="https://buymeacoffee.com/faithpoovathingal" target="_blank" rel="noopener" class="bmac-link">Buy Me a Coffee</a>
+        <a href="https://github.com/faithpoovathingal/AI-Recorder" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://github.com/faithpoovathingal/AI-Recorder/issues" target="_blank" rel="noopener noreferrer">Issues</a>
+        <a href="https://buymeacoffee.com/faithpoovathingal" target="_blank" rel="noopener noreferrer" class="bmac-link">Buy Me a Coffee</a>
       </div>
     </div>
   </footer>
@@ -548,7 +557,7 @@
   <!-- Lightbox -->
   <div class="lightbox" id="lightbox" hidden role="dialog" aria-modal="true" aria-label="Image preview">
     <button class="lightbox-close" id="lightbox-close" aria-label="Close preview">&times;</button>
-    <img id="lightbox-img" src="" alt="" />
+    <img id="lightbox-img" alt="" />
     <p class="lightbox-caption" id="lightbox-caption"></p>
   </div>
 

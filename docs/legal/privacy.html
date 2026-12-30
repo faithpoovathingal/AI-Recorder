@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Privacy Policy — AI Recorder</title>
+  <meta name="description" content="How AI Recorder handles data on the website, Web App, Android, Windows, and macOS apps. Zero analytics tracking, zero advertising cookies, local-first storage." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../styles.css" />
+  <link rel="stylesheet" href="legal.css" />
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+  <header class="navbar">
+    <div class="container nav-inner">
+      <a href="../" class="brand" aria-label="AI Recorder Home">
+        <svg class="app-logo-mark" width="24" height="24" viewBox="0 0 256 256" aria-hidden="true">
+          <rect class="logo-bg" x="4" y="4" width="248" height="248" rx="58" />
+          <rect x="44" y="90" width="24" height="76" rx="12" class="logo-bar" />
+          <rect x="80" y="62" width="24" height="132" rx="12" class="logo-bar" />
+          <rect x="116" y="40" width="24" height="176" rx="12" class="logo-bar" />
+          <rect x="152" y="70" width="24" height="116" rx="12" class="logo-bar" />
+          <rect x="188" y="98" width="24" height="60" rx="12" class="logo-bar" />
+        </svg>
+        <span class="brand-name">AI Recorder</span>
+      </a>
+      <div class="nav-actions">
+        <button class="icon-btn" id="theme-toggle" title="Toggle light / dark theme" aria-label="Toggle theme"></button>
+        <a href="../" class="btn btn-ghost btn-sm">Back to home</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" class="legal-wrap">
+    <div class="container container-narrow">
+      <div class="legal-header">
+        <h1>Privacy Policy</h1>
+        <p class="legal-updated">Last updated: December 31, 2026</p>
+        <nav class="legal-nav-pills" aria-label="Legal documents">
+          <a href="privacy.html" aria-current="page">Privacy Policy</a>
+          <a href="terms.html">Terms &amp; Conditions</a>
+          <a href="cookies.html">Cookie Policy</a>
+          <a href="refund.html">Refund Policy</a>
+        </nav>
+      </div>
+
+      <article class="legal-body">
+        <div class="legal-note">
+          <strong>Short summary:</strong> AI Recorder does not operate any central user database, does not run analytics or ad trackers, and does not sell or rent personal data. Your recordings, transcripts, and API keys stay locally on your own device unless you explicitly send them to Google Gemini or a sync server you configure yourself.
+        </div>
+
+        <h2>1. Data We Collect</h2>
+        <p><strong>None.</strong> The AI Recorder website (hosted on GitHub Pages) has no user accounts, no contact forms, no newsletters, no advertising pixels, and no analytics scripts. We only keep what is strictly necessary to make the site and apps function locally on your device.</p>
+
+        <h2>2. Data Stored Locally on Your Device</h2>
+        <ul>
+          <li><strong>Marketing Website:</strong> Stores only your chosen theme (<code>dark</code> or <code>light</code>) in browser <code>localStorage</code>.</li>
+          <li><strong>Web App (<code>/app/</code>):</strong> Stores your chosen theme, accent color, font size, language preference, transcripts you create or import, and — only if you enter them and provide consent — your Gemini API key(s) and optional Cloud Sync credentials inside your browser's <code>localStorage</code>. You can erase all saved credentials in one click via <strong>Settings → Clear Keys</strong>.</li>
+          <li><strong>Android, Windows &amp; macOS Apps:</strong> Store recordings, transcripts, original backups, snapshots, settings, and API keys locally on your device storage. Public installers contain zero pre-bundled API keys or developer server URLs.</li>
+        </ul>
+
+        <h2>3. Third-Party Services &amp; Network Requests</h2>
+        <p>Depending on what you load or trigger, your browser or device may make direct requests to these third-party services:</p>
+        <div class="legal-table-wrap">
+          <table class="legal-table">
+            <thead>
+              <tr><th>Service</th><th>When Used</th><th>Data Sent</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>GitHub Pages &amp; GitHub Releases API</strong></td>
+                <td>When visiting the website or checking for updates</td>
+                <td>Standard HTTP request metadata (such as IP address) handled by GitHub under <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener noreferrer">GitHub's Privacy Statement</a>.</td>
+              </tr>
+              <tr>
+                <td><strong>Google Fonts</strong></td>
+                <td>When loading page typography</td>
+                <td>Standard font request metadata (such as IP address) sent to Google under <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google's Privacy Policy</a>.</td>
+              </tr>
+              <tr>
+                <td><strong>Google Gemini API</strong></td>
+                <td>Only when you trigger transcription, OCR, voice dictation, or AI Rewrite with your own API key</td>
+                <td>The audio, image/PDF, or text you submit for processing, sent directly from your device to Google.</td>
+              </tr>
+              <tr>
+                <td><strong>Google Input Tools</strong></td>
+                <td>Only while typing with phonetic transliteration enabled</td>
+                <td>Individual Latin words being converted to your chosen script.</td>
+              </tr>
+              <tr>
+                <td><strong>Your Optional Cloud Sync Server</strong></td>
+                <td>Only if you manually enter a Sync Server URL &amp; API key</td>
+                <td>Transcripts and recordings you choose to sync to your own server.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>There are <strong>zero</strong> embedded iframes, social tracking widgets, or behavioral analytics tools on this website.</p>
+
+        <h2>4. Your Rights &amp; Data Control</h2>
+        <p>Because your data stays on your device, you have immediate full control to access, export (<code>.txt</code>, <code>.docx</code>, <code>.pdf</code>), or permanently delete any recording, transcript, or API key at any time without needing to contact us.</p>
+
+        <h2>5. Children's Privacy</h2>
+        <p>AI Recorder does not knowingly collect personal information from anyone, including children under 13 (or 16 in the EEA/UK).</p>
+
+        <h2>6. Changes &amp; Contact</h2>
+        <p>Updates to this policy will be posted on this page with an updated date. For privacy questions, open an issue on <a href="https://github.com/faithpoovathingal/AI-Recorder/issues" target="_blank" rel="noopener noreferrer">GitHub Issues</a>.</p>
+      </article>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <span class="brand-name">AI Recorder</span>
+        <p>Open-source software by <a href="https://github.com/faithpoovathingal" target="_blank" rel="noopener noreferrer">Faith Poovathingal</a>.</p>
+      </div>
+      <div class="footer-links">
+        <a href="privacy.html">Privacy</a>
+        <a href="terms.html">Terms</a>
+        <a href="cookies.html">Cookies</a>
+        <a href="refund.html">Refunds</a>
+      </div>
+    </div>
+  </footer>
+  <script src="../app.js"></script>
+</body>
+</html>
