@@ -31,6 +31,40 @@
     });
   }
 
+  // Interactive 20-language phonetic typing preview
+  const LANG_SAMPLES = {
+    hi: { meta: 'Hindi · India · Hinglish', latin: 'namaste', native: 'नमस्ते' },
+    ml: { meta: 'Malayalam · India · Manglish', latin: 'namaskaram', native: 'നമസ്കാരം' },
+    ta: { meta: 'Tamil · India · Tanglish', latin: 'vanakkam', native: 'வணக்கம்' },
+    te: { meta: 'Telugu · India · Tenglish', latin: 'namaskaram', native: 'నమస్కారం' },
+    kn: { meta: 'Kannada · India · Kanglish', latin: 'namaskara', native: 'ನಮಸ್ಕಾರ' },
+    bn: { meta: 'Bengali · India · Banglish', latin: 'nomoshkar', native: 'নমস্কার' },
+    gu: { meta: 'Gujarati · India · Gujlish', latin: 'namaste', native: 'નમસ્તે' },
+    zh: { meta: 'Chinese · China · Pinyin', latin: 'nihao', native: '你好' },
+    ja: { meta: 'Japanese · Japan · Romaji', latin: 'konnichiwa', native: 'こんにちは' },
+    ar: { meta: 'Arabic · Middle East · Arabizi', latin: 'marhaba', native: 'مرحبا' },
+    ru: { meta: 'Russian · Russia · Translit', latin: 'privet', native: 'Привет' },
+  };
+  const langSwitcher = document.getElementById('lang-switcher');
+  if (langSwitcher) {
+    const lpMeta = document.getElementById('lp-meta');
+    const lpLatin = document.getElementById('lp-latin');
+    const lpNative = document.getElementById('lp-native');
+    langSwitcher.querySelectorAll('button.lang-pill').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const sample = LANG_SAMPLES[btn.dataset.lang];
+        if (!sample) return;
+        langSwitcher.querySelectorAll('button.lang-pill').forEach((b) => {
+          b.classList.toggle('active', b === btn);
+          b.setAttribute('aria-selected', String(b === btn));
+        });
+        if (lpMeta) lpMeta.textContent = sample.meta;
+        if (lpLatin) lpLatin.textContent = sample.latin;
+        if (lpNative) lpNative.textContent = sample.native;
+      });
+    });
+  }
+
   // Mobile navigation
   const mobileBtn = document.getElementById('mobile-menu-btn');
   const mobileNav = document.getElementById('mobile-nav');

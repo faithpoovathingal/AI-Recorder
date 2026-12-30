@@ -3,6 +3,17 @@
   padding: 58px 0 38px;
   border-bottom: 1px solid var(--outline);
 }
+.hero-meta-top {
+  margin: 0 0 12px;
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  color: var(--accent);
+}
+.trust-line {
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  color: var(--text-subtle);
+}
 .blog-hero h1 {
   margin: 0 0 14px;
   font-family: var(--font-serif);
