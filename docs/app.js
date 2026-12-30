@@ -16,12 +16,7 @@
 
   function applyTheme(mode) {
     const next = mode === 'light' ? 'light' : 'dark';
-    const [accent, deep, container, soft] = PURPLE_THEME[next];
     root.setAttribute('data-theme', next);
-    root.style.setProperty('--accent', accent);
-    root.style.setProperty('--accent-deep', deep);
-    root.style.setProperty('--accent-container', container);
-    root.style.setProperty('--accent-soft', soft);
     if (themeBtn) themeBtn.innerHTML = next === 'dark' ? SUN_SVG : MOON_SVG;
     try { localStorage.setItem('air-site-theme', next); } catch {}
   }
