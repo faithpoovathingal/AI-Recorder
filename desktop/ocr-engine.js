@@ -21,10 +21,10 @@ function mimeForFile(filePath) {
 }
 
 const keepAliveAgent = new https.Agent({ keepAlive: true });
-const FAST_TEXT_MODELS = ['gemini-2.5-flash-lite', 'gemini-3.8-flash', 'gemini-2.5-flash', 'gemini-flash-latest', ...MODELS];
+const FAST_TEXT_MODELS = ['gemini-2.5-flash', 'gemini-3.8-flash', 'gemini-flash-latest', 'gemini-3-flash-preview', 'gemini-2.5-flash-lite', ...MODELS];
 let cachedFastTextModel = null;
 
-function callGeminiWithParts(parts, apiKey, model, maxOutputTokens = 16384, disableThinking = false) {
+function callGeminiWithParts(parts, apiKey, model, maxOutputTokens = 16384, disableThinking = false, timeoutMs = 120000) {
   return new Promise((resolve, reject) => {
     const genCfg = { maxOutputTokens, temperature: 0.1 };
     if (disableThinking) genCfg.thinkingConfig = { thinkingBudget: 0 };
@@ -34,7 +34,7 @@ function callGeminiWithParts(parts, apiKey, model, maxOutputTokens = 16384, disa
     });
     const req = https.request(
       `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
-      { method: 'POST', headers: { 'Content-Type': 'application/json' }, timeout: 120000, agent: keepAliveAgent },
+      { method: 'POST', headers: { 'Content-Type': 'application/json' }, timeout: timeoutMs, agent: keepAliveAgent },
       (res) => {
         const chunks = [];
         res.on('data', c => chunks.push(c));
@@ -45,14 +45,25 @@ function callGeminiWithParts(parts, apiKey, model, maxOutputTokens = 16384, disa
           }
           try {
             const json = JSON.parse(raw);
-            const text = json.candidates?.[0]?.content?.parts?.[0]?.text || '';
-            resolve(text.trim());
+            const cand = json.candidates?.[0];
+            const finishReason = cand?.finishReason || '';
+            const textParts = (cand?.content?.parts || [])
+              .filter(p => !p.thought && typeof p.text === 'string')
+              .map(p => p.text);
+            const text = textParts.join('').trim();
+            if (finishReason === 'MAX_TOKENS') {
+              return reject(new Error(`${model}: output truncated (MAX_TOKENS)`));
+            }
+            if (!text) {
+              return reject(new Error(`${model}: empty response (${finishReason || 'unknown'})`));
+            }
+            resolve(text);
           } catch (e) { reject(e); }
         });
       }
     );
     req.on('error', reject);
-    req.on('timeout', () => { req.destroy(); reject(new Error('OCR request timeout')); });
+    req.on('timeout', () => { req.destroy(); reject(new Error(`${model}: request timeout`)); });
     req.write(body);
     req.end();
   });
@@ -229,24 +240,31 @@ function splitTextIntoRewriteChunks(text, maxChars = 3200) {
   return chunks.length ? chunks : [clean];
 }
 
-async function callFastRewritePrompt(prompt, maxOut, keys) {
+async function callFastRewritePrompt(prompt, maxOut, keys, sourceLen = 0) {
   const modelOrder = [...new Set([cachedFastTextModel, ...FAST_TEXT_MODELS].filter(Boolean))];
+  const minExpectedLen = sourceLen >= 180 ? Math.floor(sourceLen * 0.35) : 0;
   let lastError = null;
   for (const apiKey of keys) {
     for (const model of modelOrder) {
       try {
         let out;
         try {
-          out = await callGeminiWithParts([{ text: prompt }], apiKey, model, maxOut, true);
+          out = await callGeminiWithParts([{ text: prompt }], apiKey, model, maxOut, true, 55000);
         } catch (e1) {
           if (/400|thinking/i.test(String(e1.message))) {
-            out = await callGeminiWithParts([{ text: prompt }], apiKey, model, maxOut, false);
+            out = await callGeminiWithParts([{ text: prompt }], apiKey, model, maxOut, false, 55000);
           } else {
             throw e1;
           }
         }
+        // Reject dangerously short / truncated rewrites so we NEVER destroy user content
+        if (minExpectedLen > 0 && out.trim().length < minExpectedLen) {
+          lastError = new Error(`${model}: incomplete rewrite (${out.trim().length} of ${sourceLen} chars) — trying next model`);
+          console.warn('[AI Rewrite]', lastError.message);
+          continue;
+        }
         cachedFastTextModel = model;
-        return out;
+        return out.trim();
       } catch (e) {
         lastError = e;
         if (/429|403|quota|rate|limit|exhausted/i.test(String(e.message))) {
@@ -256,7 +274,7 @@ async function callFastRewritePrompt(prompt, maxOut, keys) {
       }
     }
   }
-  throw lastError || new Error('AI Assist failed on all keys');
+  throw lastError || new Error('AI Rewrite failed — original text kept safe');
 }
 
 async function rewriteSelectionForBook({ selectedText, contextBefore = '', contextAfter = '', lang = null, fullDocument = false }, onProgress, keyOverrides) {
@@ -286,20 +304,20 @@ AFTER: ${ctxA || '(end)'}`;
     const ctxB = String(contextBefore || '').slice(-450);
     const ctxA = String(contextAfter || '').slice(0, 250);
     onProgress?.('Rewriting selection into book narrative…');
-    const maxOut = Math.min(8192, Math.max(512, selectedText.length * 3));
-    return await callFastRewritePrompt(buildPrompt(selectedText, ctxB, ctxA, false), maxOut, keys);
+    const maxOut = Math.min(16384, Math.max(2048, selectedText.length * 4));
+    return await callFastRewritePrompt(buildPrompt(selectedText, ctxB, ctxA, false), maxOut, keys, selectedText.length);
   }
 
   // Full-document mode: chunk on paragraph boundaries so NOTHING is ever truncated or dropped
-  const chunks = splitTextIntoRewriteChunks(selectedText, 3200);
+  const chunks = splitTextIntoRewriteChunks(selectedText, 2600);
   const rewrittenParts = [];
   for (let i = 0; i < chunks.length; i++) {
     const chunk = chunks[i];
     const ctxB = i === 0 ? '' : String(rewrittenParts[i - 1] || chunks[i - 1]).slice(-450);
     const ctxA = i === chunks.length - 1 ? '' : String(chunks[i + 1]).slice(0, 250);
     onProgress?.(`Rewriting full transcript (part ${i + 1} of ${chunks.length})…`);
-    const maxOut = Math.min(8192, Math.max(1024, chunk.length * 3));
-    const partOut = await callFastRewritePrompt(buildPrompt(chunk, ctxB, ctxA, true), maxOut, keys);
+    const maxOut = Math.min(16384, Math.max(2048, chunk.length * 4));
+    const partOut = await callFastRewritePrompt(buildPrompt(chunk, ctxB, ctxA, true), maxOut, keys, chunk.length);
     if (!partOut || !partOut.trim()) {
       throw new Error(`Empty response while rewriting part ${i + 1} of ${chunks.length}`);
     }

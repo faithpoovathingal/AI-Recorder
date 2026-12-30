@@ -35,6 +35,13 @@ fs.mkdirSync(INBOX_DIR, { recursive: true });
 fs.mkdirSync(BOOK_ASSETS_DIR, { recursive: true });
 
 let mainWindow = null;
+let dualWindow = null;
+let dualEnabled = false;
+let dualSwapped = false;
+let dualLastFile = null;
+let dualLastType = null; // 'txt' | 'audio'
+let lastDisplaySignature = '';
+let dualRepositioning = false;
 let syncServer = null;
 let tray = null;
 let quitting = false;
@@ -72,8 +79,281 @@ function createWindow() {
     if (!quitting) {
       e.preventDefault();
       mainWindow.hide();
+      if (dualWindow && !dualWindow.isDestroyed()) dualWindow.hide();
     }
   });
+}
+
+// ---------- Premiere Pro-style Dual-Monitor Workspace ----------
+function getSortedDisplays() {
+  const { screen } = require('electron');
+  return [...screen.getAllDisplays()].sort(
+    (a, b) => (b.workArea.width * b.workArea.height) - (a.workArea.width * a.workArea.height)
+  );
+}
+
+function getDualStatus() {
+  const sorted = getSortedDisplays();
+  const big = sorted[0] || null;
+  const small = sorted[1] || null;
+  const editorDisp = dualEnabled && sorted.length >= 2 ? (dualSwapped ? small : big) : big;
+  const libraryDisp = dualEnabled && sorted.length >= 2 ? (dualSwapped ? big : small) : big;
+  return {
+    active: Boolean(dualEnabled && dualWindow && !dualWindow.isDestroyed()),
+    displayCount: sorted.length,
+    swapped: dualSwapped,
+    autoDual: loadSettings().autoDualMonitor !== false,
+    displays: sorted.map((d, idx) => {
+      let role = 'Primary';
+      if (sorted.length >= 2) {
+        if (editorDisp && d.id === editorDisp.id) role = 'Editor (Big)';
+        else if (libraryDisp && d.id === libraryDisp.id) role = 'Library';
+      }
+      return {
+        id: d.id,
+        label: d.label || `Display ${idx + 1}`,
+        width: d.workArea.width,
+        height: d.workArea.height,
+        isBiggest: idx === 0,
+        role,
+      };
+    }),
+  };
+}
+
+function broadcastDualStatus() {
+  const status = getDualStatus();
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('dual-status', status);
+  }
+  if (dualWindow && !dualWindow.isDestroyed()) {
+    dualWindow.webContents.send('dual-status', status);
+  }
+}
+
+function fitWindowToWorkArea(win, workArea) {
+  if (!win || win.isDestroyed() || !workArea) return;
+  try {
+    if (win.isMaximized()) win.unmaximize();
+    win.setBounds({
+      x: Math.round(workArea.x),
+      y: Math.round(workArea.y),
+      width: Math.round(workArea.width),
+      height: Math.round(workArea.height),
+    });
+  } catch {}
+}
+
+function getDisplaySignature(displays) {
+  return (displays || [])
+    .map(d => `${d.id}:${d.bounds.x},${d.bounds.y},${d.bounds.width}x${d.bounds.height}`)
+    .sort()
+    .join('|');
+}
+
+function exitWindowFullscreen(win) {
+  if (!win || win.isDestroyed()) return;
+  try {
+    if (process.platform === 'darwin' && typeof win.isSimpleFullScreen === 'function' && win.isSimpleFullScreen()) {
+      win.setSimpleFullScreen(false);
+    }
+    if (win.isFullScreen()) win.setFullScreen(false);
+    if (win.isMaximized()) win.unmaximize();
+  } catch {}
+}
+
+function placeCleanOutputOnDisplay(win, display) {
+  if (!win || win.isDestroyed() || !display?.bounds) return;
+  const b = {
+    x: Math.round(display.bounds.x),
+    y: Math.round(display.bounds.y),
+    width: Math.round(display.bounds.width),
+    height: Math.round(display.bounds.height),
+  };
+  try {
+    win.setAutoHideMenuBar(true);
+    win.setMenuBarVisibility(false);
+    const alreadyFull = (process.platform === 'darwin' && typeof win.isSimpleFullScreen === 'function' && win.isSimpleFullScreen())
+      || win.isFullScreen();
+    if (!alreadyFull) {
+      win.setBounds(b);
+      if (process.platform === 'darwin') {
+        win.setSimpleFullScreen(true);
+      } else {
+        win.setFullScreen(true);
+      }
+    }
+  } catch {}
+}
+
+function positionDualWindows({ forceResetFullscreen = false } = {}) {
+  if (dualRepositioning) return;
+  if (!dualWindow || dualWindow.isDestroyed() || !mainWindow || mainWindow.isDestroyed()) return;
+  dualRepositioning = true;
+  try {
+    const sorted = getSortedDisplays();
+    lastDisplaySignature = getDisplaySignature(sorted);
+    if (sorted.length >= 2) {
+      const big = sorted[0];
+      const small = sorted[1];
+      const editorDisp = dualSwapped ? small : big;
+      const libraryDisp = dualSwapped ? big : small;
+      fitWindowToWorkArea(mainWindow, libraryDisp.workArea);
+      if (forceResetFullscreen) exitWindowFullscreen(dualWindow);
+      placeCleanOutputOnDisplay(dualWindow, editorDisp);
+    } else if (sorted.length === 1) {
+      // Preview mode on a single display: tile side-by-side cleanly (windowed)
+      exitWindowFullscreen(dualWindow);
+      const wa = sorted[0].workArea;
+      const leftW = Math.max(360, Math.round(wa.width * 0.31));
+      fitWindowToWorkArea(mainWindow, { x: wa.x, y: wa.y, width: leftW, height: wa.height });
+      fitWindowToWorkArea(dualWindow, { x: wa.x + leftW, y: wa.y, width: wa.width - leftW, height: wa.height });
+    }
+  } finally {
+    // Cooldown prevents macOS fullscreen/bounds events from re-triggering positioning in a loop
+    setTimeout(() => { dualRepositioning = false; }, 900);
+  }
+}
+
+function createDualEditorWindow() {
+  if (dualWindow && !dualWindow.isDestroyed()) {
+    dualWindow.show();
+    dualWindow.focus();
+    return dualWindow;
+  }
+  const sorted = getSortedDisplays();
+  const isRealDual = sorted.length >= 2;
+  const targetDisp = isRealDual ? (dualSwapped ? sorted[1] : sorted[0]) : sorted[0];
+  const tb = targetDisp?.bounds || { x: 0, y: 0, width: 1100, height: 780 };
+  dualWindow = new BrowserWindow({
+    x: isRealDual ? Math.round(tb.x) : undefined,
+    y: isRealDual ? Math.round(tb.y) : undefined,
+    width: isRealDual ? Math.round(tb.width) : 1100,
+    height: isRealDual ? Math.round(tb.height) : 780,
+    minWidth: 680,
+    minHeight: 520,
+    frame: !isRealDual,
+    autoHideMenuBar: true,
+    fullscreenable: true,
+    hasShadow: !isRealDual,
+    show: false,
+    backgroundColor: '#070708',
+    title: 'AI Recorder Studio — Editor Display',
+    icon: APP_ICON,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+    },
+  });
+  dualWindow.removeMenu();
+  dualWindow.loadFile(path.join(__dirname, 'app', 'index.html'), {
+    query: { role: 'editor', clean: isRealDual ? '1' : '0' },
+  });
+
+  dualWindow.once('ready-to-show', () => {
+    if (!dualWindow || dualWindow.isDestroyed()) return;
+    dualWindow.show();
+    positionDualWindows({ forceResetFullscreen: false });
+  });
+
+  dualWindow.webContents.once('did-finish-load', () => {
+    broadcastDualStatus();
+    if (dualLastFile && dualWindow && !dualWindow.isDestroyed()) {
+      dualWindow.webContents.send('dual-message', {
+        type: dualLastType === 'audio' ? 'open-audio' : 'open-file',
+        file: dualLastFile,
+      });
+    }
+  });
+
+  dualWindow.on('closed', () => {
+    const wasActive = dualEnabled;
+    dualWindow = null;
+    dualEnabled = false;
+    if (wasActive && !quitting && mainWindow && !mainWindow.isDestroyed()) {
+      broadcastDualStatus();
+      if (dualLastFile) {
+        mainWindow.webContents.send('dual-message', {
+          type: 'restore-active',
+          file: dualLastFile,
+          fileType: dualLastType,
+        });
+      }
+      mainWindow.show();
+      mainWindow.focus();
+    }
+  });
+  return dualWindow;
+}
+
+function enableDualMode({ force = false } = {}) {
+  const sorted = getSortedDisplays();
+  if (sorted.length < 2 && !force) {
+    return { ok: false, reason: 'single-display', status: getDualStatus() };
+  }
+  dualEnabled = true;
+  lastDisplaySignature = getDisplaySignature(sorted);
+  createDualEditorWindow();
+  broadcastDualStatus();
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.show();
+    if (sorted.length >= 2) {
+      mainWindow.webContents.send('toast', {
+        text: 'Dual Monitor Studio active — Editor moved to bigger screen',
+        color: 'green',
+      });
+    }
+  }
+  return { ok: true, status: getDualStatus() };
+}
+
+function disableDualMode(restoreActive = true) {
+  dualEnabled = false;
+  dualSwapped = false;
+  if (dualWindow && !dualWindow.isDestroyed()) {
+    exitWindowFullscreen(dualWindow);
+    try { dualWindow.destroy(); } catch {}
+  }
+  dualWindow = null;
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    const { screen } = require('electron');
+    const wa = screen.getPrimaryDisplay().workArea;
+    const winW = Math.min(1280, Math.max(980, wa.width - 40));
+    const winH = Math.min(840, Math.max(680, wa.height - 40));
+    fitWindowToWorkArea(mainWindow, {
+      x: wa.x + Math.round((wa.width - winW) / 2),
+      y: wa.y + Math.round((wa.height - winH) / 2),
+      width: winW,
+      height: winH,
+    });
+    mainWindow.show();
+    mainWindow.focus();
+    if (restoreActive && dualLastFile) {
+      mainWindow.webContents.send('dual-message', {
+        type: 'restore-active',
+        file: dualLastFile,
+        fileType: dualLastType,
+      });
+    }
+  }
+  broadcastDualStatus();
+  return { ok: true, status: getDualStatus() };
+}
+
+function swapDualMonitors() {
+  if (!dualEnabled || getSortedDisplays().length < 2) {
+    return { ok: false, status: getDualStatus() };
+  }
+  dualSwapped = !dualSwapped;
+  dualRepositioning = true;
+  if (dualWindow && !dualWindow.isDestroyed()) exitWindowFullscreen(dualWindow);
+  setTimeout(() => {
+    dualRepositioning = false;
+    positionDualWindows({ forceResetFullscreen: true });
+    broadcastDualStatus();
+  }, 220);
+  return { ok: true, status: getDualStatus() };
 }
 
 function createTray() {
@@ -87,7 +367,13 @@ function createTray() {
     { label: 'Open AI Recorder Companion', click: () => {
         if (mainWindow) { mainWindow.show(); mainWindow.focus(); }
         else createWindow();
+        if (dualEnabled && dualWindow && !dualWindow.isDestroyed()) dualWindow.show();
       } },
+    { label: 'Toggle Dual Monitor Studio', click: () => {
+        if (dualEnabled) disableDualMode(true);
+        else enableDualMode({ force: false });
+      } },
+    { label: 'Swap Dual Monitors', click: () => swapDualMonitors() },
     { type: 'separator' },
     { label: 'Cloud sync: active', enabled: false },
     { label: `Version ${app.getVersion()} — Check for updates`, click: () => checkAppUpdatesNow(true) },
@@ -367,9 +653,62 @@ app.whenReady().then(() => {
   createTray();
   startSyncServer();
   setupAutoUpdater();
+
+  // Live monitor hot-plug detection (auto-extends like Premiere Pro when a 2nd monitor is connected)
+  const { screen } = require('electron');
+  screen.on('display-added', () => {
+    setTimeout(() => {
+      const sorted = getSortedDisplays();
+      if (sorted.length >= 2 && loadSettings().autoDualMonitor !== false && !dualEnabled) {
+        enableDualMode({ force: false });
+      } else {
+        broadcastDualStatus();
+      }
+    }, 600);
+  });
+  screen.on('display-removed', () => {
+    setTimeout(() => {
+      const sorted = getSortedDisplays();
+      if (dualEnabled && sorted.length < 2) {
+        disableDualMode(true);
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          mainWindow.webContents.send('toast', {
+            text: 'Second monitor disconnected — returned to single window',
+            color: 'green',
+          });
+        }
+      } else {
+        broadcastDualStatus();
+      }
+    }, 400);
+  });
+  let metricsDebounce = null;
+  screen.on('display-metrics-changed', () => {
+    if (dualRepositioning) return;
+    const sig = getDisplaySignature(getSortedDisplays());
+    if (sig === lastDisplaySignature) return; // Ignore workArea-only changes (menu bar/dock auto-hide)
+    clearTimeout(metricsDebounce);
+    metricsDebounce = setTimeout(() => {
+      if (dualRepositioning) return;
+      const sigNow = getDisplaySignature(getSortedDisplays());
+      if (sigNow === lastDisplaySignature) return;
+      lastDisplaySignature = sigNow;
+      if (dualEnabled) positionDualWindows({ forceResetFullscreen: true });
+      broadcastDualStatus();
+    }, 350);
+  });
+
+  // Auto-activate Dual Monitor Studio on startup if 2+ displays are already attached
+  if (getSortedDisplays().length >= 2 && loadSettings().autoDualMonitor !== false) {
+    setTimeout(() => enableDualMode({ force: false }), 700);
+  }
+
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
-    else mainWindow.show();
+    else {
+      mainWindow.show();
+      if (dualEnabled && dualWindow && !dualWindow.isDestroyed()) dualWindow.show();
+    }
   });
 });
 
@@ -747,6 +1086,38 @@ ipcMain.handle('save-settings', (_e, s) => {
   const merged = { ...loadSettings(), ...(s || {}) };
   saveSettings(merged);
   return { ok: true, settings: merged };
+});
+
+// Dual-Monitor IPC handlers
+ipcMain.handle('dual-get-status', () => getDualStatus());
+ipcMain.handle('dual-toggle', (_e, opts = {}) => {
+  if (dualEnabled) return disableDualMode(true);
+  return enableDualMode({ force: Boolean(opts && opts.force) });
+});
+ipcMain.handle('dual-swap', () => swapDualMonitors());
+ipcMain.handle('dual-send', (event, msg) => {
+  if (!msg || typeof msg !== 'object') return { ok: false };
+  if (msg.type === 'open-file' && msg.file) {
+    dualLastFile = msg.file;
+    dualLastType = 'txt';
+  } else if (msg.type === 'open-audio' && msg.file) {
+    dualLastFile = msg.file;
+    dualLastType = 'audio';
+  } else if (msg.type === 'dual-book-enter' && msg.file) {
+    dualLastFile = msg.file;
+    dualLastType = 'txt';
+  } else if (msg.type === 'focus-editor' && dualWindow && !dualWindow.isDestroyed()) {
+    dualWindow.show();
+    dualWindow.focus();
+    return { ok: true };
+  }
+  const senderWin = BrowserWindow.fromWebContents(event.sender);
+  const target = (senderWin === mainWindow) ? dualWindow : mainWindow;
+  if (target && !target.isDestroyed()) {
+    target.webContents.send('dual-message', msg);
+    return { ok: true };
+  }
+  return { ok: false };
 });
 
 // Transcribe an audio file using Gemini API (PC-side transcription)

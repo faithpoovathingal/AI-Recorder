@@ -48,7 +48,15 @@ contextBridge.exposeInMainWorld('air', {
   getAppInfo: () => ipcRenderer.invoke('get-app-info'),
   checkUpdatesNow: () => ipcRenderer.invoke('check-updates-now'),
 
+  // Dual-monitor studio
+  dualGetStatus: () => ipcRenderer.invoke('dual-get-status'),
+  dualToggle: (opts) => ipcRenderer.invoke('dual-toggle', opts),
+  dualSwap: () => ipcRenderer.invoke('dual-swap'),
+  dualSend: (msg) => ipcRenderer.invoke('dual-send', msg),
+
   // events
+  onDualStatus: (cb) => ipcRenderer.on('dual-status', cb),
+  onDualMessage: (cb) => ipcRenderer.on('dual-message', cb),
   onInboxUpdated: (cb) => ipcRenderer.on('inbox-updated', cb),
   onSyncError: (cb) => ipcRenderer.on('sync-error', cb),
   onCloudFileSynced: (cb) => ipcRenderer.on('cloud-file-synced', cb),

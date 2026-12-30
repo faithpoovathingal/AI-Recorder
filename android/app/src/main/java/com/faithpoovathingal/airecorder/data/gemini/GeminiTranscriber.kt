@@ -679,7 +679,8 @@ Strict Rules:
                     ))
                     put("generationConfig", JSONObject().apply {
                         put("temperature", 0.1)
-                        put("maxOutputTokens", (chunk.length * 3).coerceIn(1024, 8192))
+                        put("maxOutputTokens", (chunk.length * 4).coerceIn(2048, 16384))
+                        put("thinkingConfig", JSONObject().put("thinkingBudget", 0))
                     })
                 }.toString()
 
@@ -714,16 +715,29 @@ Strict Rules:
                             }
                             val resp = conn.inputStream?.bufferedReader()?.use { it.readText() }.orEmpty()
                             val root = JSONObject(resp)
-                            val out = root.optJSONArray("candidates")
-                                ?.optJSONObject(0)
-                                ?.optJSONObject("content")
-                                ?.optJSONArray("parts")
-                                ?.optJSONObject(0)
-                                ?.optString("text", "")
-                                ?.trim()
-                                .orEmpty()
+                            val cand = root.optJSONArray("candidates")?.optJSONObject(0)
+                            val finishReason = cand?.optString("finishReason", "").orEmpty()
+                            if (finishReason == "MAX_TOKENS") {
+                                lastErr = RuntimeException("$model output truncated (MAX_TOKENS)")
+                                continue
+                            }
+                            val partsArr = cand?.optJSONObject("content")?.optJSONArray("parts")
+                            val outBuf = StringBuilder()
+                            if (partsArr != null) {
+                                for (idx in 0 until partsArr.length()) {
+                                    val p = partsArr.optJSONObject(idx) ?: continue
+                                    if (!p.optBoolean("thought", false)) {
+                                        outBuf.append(p.optString("text", ""))
+                                    }
+                                }
+                            }
+                            val out = outBuf.toString().trim()
                             if (out.isBlank()) {
                                 lastErr = RuntimeException("Empty response from $model")
+                                continue
+                            }
+                            if (chunk.length >= 180 && out.length < (chunk.length * 0.35).toInt()) {
+                                lastErr = RuntimeException("$model returned incomplete rewrite (${out.length}/${chunk.length} chars)")
                                 continue
                             }
                             android.util.Log.i("GeminiRewrite", "Rewrote chunk using $model")

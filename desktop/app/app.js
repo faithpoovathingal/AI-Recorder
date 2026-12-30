@@ -1,4 +1,10 @@
 const root = document.getElementById('root');
+const _roleParams = new URLSearchParams(location.search);
+const IS_EDITOR_DECK = _roleParams.get('role') === 'editor';
+const IS_CLEAN_OUT = _roleParams.get('clean') === '1';
+if (IS_EDITOR_DECK) document.body.classList.add('dual-editor-deck');
+if (IS_CLEAN_OUT) document.body.classList.add('dual-fullscreen-out');
+
 let state = {
   files: [],
   active: null,
@@ -8,13 +14,18 @@ let state = {
   searchQuery: '',
   currentAudio: null,
   playerApi: null,
-  settings: { playbackSpeed: 1, geminiApiKey: '', language: 'ml' },
+  settings: { playbackSpeed: 1, geminiApiKey: '', language: 'ml', autoDualMonitor: true },
   glossary: [],
   drawerOpen: false,
   editorMode: 'text', // 'text' | 'segments'
   segments: [],
   onLanguageChanged: null,
   onBookLanguageChanged: null,
+  dual: { active: false, displayCount: 1, swapped: false, autoDual: true, displays: [] },
+  dualRemoteActive: null,
+  dualBookMode: false,
+  bookApi: null,
+  liveBookTimer: null,
 };
 
 // ---------- Region & Language registry (mirrors desktop/languages.js) ----------
@@ -95,6 +106,8 @@ const ICON = {
   history: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg>',
   rotateCcw: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>',
   undo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5v0a5.5 5.5 0 0 1-5.5 5.5H11"/></svg>',
+  monitors: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="12" height="9" rx="1.5"/><rect x="10" y="10" width="12" height="9" rx="1.5"/><path d="M6 16h2M14 22h4"/></svg>',
+  swap: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10h14l-4-4M17 14H3l4 4"/></svg>',
   printer: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>',
 };
 
@@ -119,6 +132,8 @@ root.innerHTML = `
     </div>
     <div class="cloud-badge" id="cloud-badge">connecting…</div>
     <button class="lang-badge" id="lang-badge" title="Change Region &amp; Language"></button>
+    <button class="btn small dual-btn" id="btn-dual" title="Dual Monitor Studio (auto-uses bigger screen for Editor)">${ICON.monitors}<span>Dual</span></button>
+    <button class="btn small" id="btn-dual-swap" style="display:none;" title="Swap Library and Editor monitors">${ICON.swap}<span>Swap</span></button>
     <button class="btn small" id="btn-sync">${ICON.refresh} Sync</button>
     <button class="btn small" id="btn-settings" title="Settings">${ICON.settings} Settings</button>
     <button class="theme-toggle" id="theme-toggle" title="Toggle light / dark mode" aria-label="Toggle theme"></button>
@@ -184,6 +199,120 @@ function applyAccent(key) {
   try { localStorage.setItem('accentColor', k); } catch {}
 }
 
+// ---------- Dual Monitor Studio UI helpers ----------
+function renderDualDeckPane() {
+  if (IS_EDITOR_DECK || !state.dual.active) return;
+  const active = state.dualRemoteActive;
+  const editorDisp = (state.dual.displays || []).find(d => String(d.role).startsWith('Editor')) || state.dual.displays?.[0];
+  const dispLabel = editorDisp ? `${editorDisp.width}×${editorDisp.height}` : 'Second Screen';
+  const title = active?.name ? active.name.replace(/\.[^.]+$/, '') : '';
+  const isTxt = Boolean(active?.name && /\.txt$/i.test(active.name));
+
+  editorPane.innerHTML = `
+    <div class="dual-deck">
+      <div class="dual-deck-badge">${ICON.monitors} Dual Monitor Studio Active</div>
+      <div class="dual-deck-card">
+        <div class="dual-deck-screen-tag">Editor Display · ${escapeHtml(dispLabel)}</div>
+        ${active
+          ? `<h2>${escapeHtml(title)}</h2>
+             <p class="dual-deck-meta">${isTxt ? 'Transcript open on the bigger screen for comfortable reading &amp; editing.' : 'Audio recording open on the bigger screen.'}</p>
+             <div class="dual-deck-actions">
+               <button class="btn small primary" id="dd-focus">${ICON.monitors} Focus Editor</button>
+               ${isTxt ? `<button class="btn small" id="dd-book">${ICON.book} Book View</button>` : ''}
+               ${isTxt ? `<button class="btn small" id="dd-export">${ICON.download} Export DOCX + PDF</button>` : ''}
+             </div>`
+          : `<h2>Select a file on the left</h2>
+             <p class="dual-deck-meta">Any transcript or recording you click here opens full-size on the bigger monitor — just like Premiere Pro.</p>`}
+      </div>
+      <div class="dual-deck-foot">
+        ${state.dual.displayCount >= 2 ? `<button class="btn small" id="dd-swap">${ICON.swap} Swap Screens</button>` : ''}
+        <button class="btn small" id="dd-exit">Merge Back to 1 Screen</button>
+      </div>
+    </div>`;
+
+  editorPane.querySelector('#dd-focus')?.addEventListener('click', () => window.air.dualSend({ type: 'focus-editor' }));
+  editorPane.querySelector('#dd-book')?.addEventListener('click', () => {
+    if (!active || !isTxt) return;
+    enterDualBookMode(active);
+  });
+  editorPane.querySelector('#dd-export')?.addEventListener('click', () => window.air.dualSend({ type: 'do-export' }));
+  editorPane.querySelector('#dd-swap')?.addEventListener('click', () => window.air.dualSwap());
+  editorPane.querySelector('#dd-exit')?.addEventListener('click', () => window.air.dualToggle());
+}
+
+async function enterDualBookMode(file, initialText = null) {
+  if (IS_EDITOR_DECK || !state.dual.active || !file) return;
+  state.dualBookMode = true;
+  state.dualRemoteActive = file;
+  document.body.classList.remove('dual-library-deck');
+  document.body.classList.add('dual-book-editor');
+  await openFile(file);
+  const ta = document.getElementById('editor');
+  const txt = (typeof initialText === 'string') ? initialText : (ta ? ta.value : '');
+  const bvBtn = document.getElementById('btn-book-view');
+  if (bvBtn) {
+    bvBtn.classList.add('dual-book-live');
+    bvBtn.innerHTML = `${ICON.book} Book Live`;
+    bvBtn.title = 'Live 3D Book View is open on the bigger screen — click to close';
+  }
+  window.air.dualSend({ type: 'dual-book-enter', file, text: txt });
+}
+
+function exitDualBookMode(notifyRemote = true) {
+  if (IS_EDITOR_DECK) {
+    if (state.bookApi) state.bookApi.close(notifyRemote);
+    return;
+  }
+  state.dualBookMode = false;
+  document.body.classList.remove('dual-book-editor');
+  if (state.dual.active) {
+    document.body.classList.add('dual-library-deck');
+    renderDualDeckPane();
+  }
+  if (notifyRemote) {
+    window.air.dualSend({ type: 'dual-book-exit' });
+  }
+}
+
+function applyDualStatus(status) {
+  if (!status) return;
+  state.dual = status;
+  const dualBtn = document.getElementById('btn-dual');
+  const swapBtn = document.getElementById('btn-dual-swap');
+  if (dualBtn) {
+    dualBtn.classList.toggle('active', Boolean(status.active));
+    dualBtn.querySelector('span').textContent = status.active
+      ? (IS_EDITOR_DECK ? 'Editor Display' : 'Dual: ON')
+      : (status.displayCount >= 2 ? 'Dual Ready' : 'Dual');
+    dualBtn.title = status.active
+      ? 'Dual Monitor Studio active — click to merge back to 1 window'
+      : (status.displayCount >= 2
+          ? `${status.displayCount} monitors detected — click to split Library & Editor`
+          : 'Connect a second monitor to auto-enable Dual Monitor Studio');
+  }
+  if (swapBtn) {
+    swapBtn.style.display = (status.active && status.displayCount >= 2) ? '' : 'none';
+  }
+  if (!IS_EDITOR_DECK) {
+    if (!status.active) {
+      state.dualBookMode = false;
+      document.body.classList.remove('dual-book-editor');
+      document.body.classList.remove('dual-library-deck');
+    } else if (!state.dualBookMode) {
+      document.body.classList.add('dual-library-deck');
+      renderDualDeckPane();
+    }
+  }
+}
+
+document.getElementById('btn-dual')?.addEventListener('click', async () => {
+  const res = await window.air.dualToggle?.();
+  if (res && !res.ok && res.reason === 'single-display') {
+    toast('Connect a 2nd monitor (or use Settings → Dual Monitor → Preview Split)', 'green');
+  }
+});
+document.getElementById('btn-dual-swap')?.addEventListener('click', () => window.air.dualSwap?.());
+
 function applyTheme(theme) {
   document.documentElement.setAttribute('data-theme', theme);
   const btn = document.getElementById('theme-toggle');
@@ -202,6 +331,7 @@ document.getElementById('theme-toggle').onclick = () => {
   const next = cur === 'dark' ? 'light' : 'dark';
   applyTheme(next);
   try { localStorage.setItem('theme', next); } catch {}
+  window.air.dualSend?.({ type: 'settings-changed', settings: state.settings, theme: next });
 };
 
 // ---------- helpers ----------
@@ -440,6 +570,22 @@ async function openSettingsModal() {
           </div>
         </div>
 
+        <div class="settings-section">
+          <div class="settings-sec-title">Dual Monitor Studio</div>
+          <div id="set-displays-list" class="displays-list"></div>
+          <label class="settings-toggle-row" for="set-auto-dual">
+            <div>
+              <div class="settings-row-label" style="font-size:13px;">Auto-extend when a 2nd monitor connects</div>
+              <div class="settings-row-hint">Automatically moves the Editor to the bigger screen (Premiere Pro style)</div>
+            </div>
+            <input type="checkbox" id="set-auto-dual" ${state.settings.autoDualMonitor !== false ? 'checked' : ''}>
+          </label>
+          <div class="dual-settings-actions">
+            <button class="btn small settings-mini-btn" id="set-dual-toggle" type="button">${ICON.monitors} <span>${state.dual.active ? 'Merge to 1 Screen' : (state.dual.displayCount >= 2 ? 'Activate Dual Mode' : 'Preview Split')}</span></button>
+            ${state.dual.displayCount >= 2 ? `<button class="btn small settings-mini-btn" id="set-dual-swap" type="button">${ICON.swap} Swap Screens</button>` : ''}
+          </div>
+        </div>
+
         <div class="settings-section about-section">
           <div class="about-row">
             <div>
@@ -474,6 +620,31 @@ async function openSettingsModal() {
     backdrop.remove();
   };
   backdrop.querySelector('#set-close-x').onclick = cancelClose;
+
+  // Populate Dual Monitor status inside Settings
+  const dispListEl = backdrop.querySelector('#set-displays-list');
+  const dualNow = await window.air.dualGetStatus?.().catch(() => state.dual) || state.dual;
+  applyDualStatus(dualNow);
+  if (dispListEl) {
+    dispListEl.innerHTML = (dualNow.displays || []).map(d => `
+      <div class="disp-row">
+        <span class="disp-ic">${ICON.monitors}</span>
+        <span class="disp-name">${escapeHtml(d.label)} <small>${d.width}×${d.height}</small></span>
+        <span class="disp-role ${d.isBiggest ? 'big' : ''}">${escapeHtml(d.role)}</span>
+      </div>`).join('') || '<div class="settings-row-hint">1 display detected</div>';
+  }
+  const setDualToggle = backdrop.querySelector('#set-dual-toggle');
+  if (setDualToggle) {
+    setDualToggle.onclick = async () => {
+      const r = await window.air.dualToggle?.({ force: !dualNow.active && dualNow.displayCount < 2 });
+      if (r?.status) applyDualStatus(r.status);
+      cancelClose();
+    };
+  }
+  backdrop.querySelector('#set-dual-swap')?.addEventListener('click', async () => {
+    const r = await window.air.dualSwap?.();
+    if (r?.status) applyDualStatus(r.status);
+  });
 
   backdrop.querySelectorAll('.accent-swatch').forEach(sw => {
     sw.onclick = () => {
@@ -536,13 +707,15 @@ async function openSettingsModal() {
     const language = backdrop.querySelector('#set-language').value || 'ml';
     const syncServerUrl = backdrop.querySelector('#set-sync-url').value.trim();
     const syncApiKey = backdrop.querySelector('#set-sync-key').value.trim();
+    const autoDualMonitor = Boolean(backdrop.querySelector('#set-auto-dual')?.checked);
     const prevLang = state.settings.language || 'ml';
-    const res = await window.air.saveSettings({ geminiApiKeys, geminiApiKey, playbackSpeed, language, syncServerUrl, syncApiKey, accentColor: selectedAccent });
+    const res = await window.air.saveSettings({ geminiApiKeys, geminiApiKey, playbackSpeed, language, syncServerUrl, syncApiKey, accentColor: selectedAccent, autoDualMonitor });
     if (res.ok) {
       state.settings = res.settings;
       applyAccent(selectedAccent);
       if (state.currentAudio) state.currentAudio.playbackRate = playbackSpeed;
       updateLangBadge();
+      window.air.dualSend?.({ type: 'settings-changed', settings: state.settings, theme: document.documentElement.getAttribute('data-theme') });
       if (prevLang !== language) {
         translitCache.clear();
         const nextLang = getActiveLang();
@@ -603,7 +776,24 @@ function renderFileList() {
         ${isAudio ? (hasTxtTwin ? '✓ transcribed · ' : 'not transcribed · ') : (isTxt ? 'editable · ' : 'final · ')}
         ${fmtSize(f.size)} · ${fmtDate(f.mtime)}
       </div>`;
-    el.onclick = () => isAudio ? openAudio(f) : openFile(f);
+    el.onclick = () => {
+      if (!IS_EDITOR_DECK && state.dual.active) {
+        if (state.dualBookMode && !isAudio) {
+          enterDualBookMode(f);
+          return;
+        }
+        if (state.dualBookMode && isAudio) {
+          exitDualBookMode(true);
+        }
+        state.dualRemoteActive = f;
+        state.active = f;
+        renderFileList();
+        renderDualDeckPane();
+        window.air.dualSend({ type: isAudio ? 'open-audio' : 'open-file', file: f });
+        return;
+      }
+      isAudio ? openAudio(f) : openFile(f);
+    };
     fileListEl.appendChild(el);
   }
 }
@@ -1553,6 +1743,12 @@ function renderEditor(text) {
     state.dirty = true;
     updateStats();
     document.getElementById('stat-save').textContent = 'Saving…';
+    if (!IS_EDITOR_DECK && state.dualBookMode && state.active) {
+      clearTimeout(state.liveBookTimer);
+      state.liveBookTimer = setTimeout(() => {
+        window.air.dualSend({ type: 'book-live-text', path: state.active.path, text: ta.value });
+      }, 180);
+    }
     clearTimeout(state.saveTimer);
     state.saveTimer = setTimeout(saveNow, 800);
   }
@@ -1979,23 +2175,34 @@ function renderEditor(text) {
       selectedText = ta.value.trim();
     }
     const aiBtn = document.getElementById('btn-ai-assist');
-    const prevLabel = aiBtn.textContent;
+    const prevHtml = aiBtn.innerHTML;
     aiBtn.disabled = true;
-    aiBtn.textContent = isFullDoc ? '✨ Rewriting all…' : '✨ Rewriting…';
+    aiBtn.innerHTML = `${ICON.sparkle} ${isFullDoc ? 'Rewriting all…' : 'Rewriting…'}`;
 
-    // Exact-aligned gradient shimmer overlay over selected passage in textarea
+    // Pixel-exact mirror overlay matching textarea typography; hide textarea text underneath to eliminate ghosting
     const editorMain = ta.closest('.editor-main');
     const mirror = document.createElement('div');
     if (editorMain) {
+      const cs = getComputedStyle(ta);
       mirror.className = 'editor-ai-mirror';
       mirror.style.left = ta.offsetLeft + 'px';
       mirror.style.top = ta.offsetTop + 'px';
-      mirror.style.width = ta.clientWidth + 'px';
-      mirror.style.height = ta.clientHeight + 'px';
-      mirror.style.fontSize = getComputedStyle(ta).fontSize;
+      mirror.style.width = ta.offsetWidth + 'px';
+      mirror.style.height = ta.offsetHeight + 'px';
+      mirror.style.padding = cs.padding;
+      mirror.style.borderWidth = cs.borderWidth;
+      mirror.style.boxSizing = cs.boxSizing;
+      mirror.style.fontFamily = cs.fontFamily;
+      mirror.style.fontSize = cs.fontSize;
+      mirror.style.fontWeight = cs.fontWeight;
+      mirror.style.lineHeight = cs.lineHeight;
+      mirror.style.letterSpacing = cs.letterSpacing;
+      mirror.style.textAlign = cs.textAlign;
+      mirror.style.overflowY = (ta.scrollHeight > ta.clientHeight) ? 'scroll' : 'hidden';
       mirror.innerHTML = `${escapeHtml(ta.value.slice(0, start))}<span class="ai-rewriting-shimmer">${escapeHtml(selectedRaw)}</span>${escapeHtml(ta.value.slice(end))}`;
       editorMain.appendChild(mirror);
       mirror.scrollTop = ta.scrollTop;
+      ta.classList.add('ai-mirror-active');
     }
 
     try {
@@ -2004,6 +2211,11 @@ function renderEditor(text) {
       const contextAfter = isFullDoc ? '' : ta.value.slice(end, Math.min(ta.value.length, end + 500)).trim();
       const res = await window.air.rewriteForBook({ selectedText, contextBefore, contextAfter, fullDocument: isFullDoc });
       if (res?.ok && res.text) {
+        // Extra renderer-side safety guard: never overwrite user text with a truncated stub
+        if (selectedText.length >= 180 && res.text.trim().length < Math.floor(selectedText.length * 0.35)) {
+          toast('AI Rewrite returned incomplete text — original text kept safe.', 'red');
+          return;
+        }
         const prevScroll = ta.scrollTop;
         // Use execCommand('insertText') when possible so native Ctrl+Z / ⌘+Z Undo works cleanly!
         ta.focus({ preventScroll: true });
@@ -2025,23 +2237,48 @@ function renderEditor(text) {
           ? `Entire transcript rewritten ✓ (${isMac ? '⌘+Z' : 'Ctrl+Z'} to undo)`
           : `Rewritten into book narrative ✓ (${isMac ? '⌘+Z' : 'Ctrl+Z'} to undo)`, 'green');
       } else {
-        toast('AI Rewrite failed: ' + (res?.error || 'unknown error'), 'red');
+        toast('AI Rewrite stopped — original text kept safe: ' + (res?.error || 'unknown error'), 'red');
       }
     } finally {
+      ta.classList.remove('ai-mirror-active');
       mirror.remove();
       aiBtn.disabled = false;
-      aiBtn.textContent = prevLabel;
+      aiBtn.innerHTML = prevHtml;
     }
   };
 
-  document.getElementById('btn-book-view').onclick = () => {
+  const bvBtnInit = document.getElementById('btn-book-view');
+  if (bvBtnInit && !IS_EDITOR_DECK && state.dualBookMode) {
+    bvBtnInit.classList.add('dual-book-live');
+    bvBtnInit.innerHTML = `${ICON.book} Book Live`;
+    bvBtnInit.title = 'Live 3D Book View is open on the bigger screen — click to close';
+  }
+  bvBtnInit.onclick = () => {
+    if (state.dual.active && !IS_EDITOR_DECK) {
+      if (state.dualBookMode) exitDualBookMode(true);
+      else enterDualBookMode(state.active, ta.value);
+      return;
+    }
+    if (state.dual.active && IS_EDITOR_DECK) {
+      // Tell mainWindow to become Editor + Sidebar, while big screen displays clean Book View
+      window.air.dualSend({ type: 'dual-book-request', file: state.active, text: ta.value });
+    }
     openBookStudio(base, ta.value, state.active.path, {
+      dualBook: Boolean(state.dual.active && IS_EDITOR_DECK),
       onTextChange: (updatedText, immediate = false) => {
         if (updatedText === ta.value) return;
         ta.value = updatedText;
         if (state.editorMode === 'segments') renderSegmentCards();
+        if (IS_EDITOR_DECK && state.dual.active) {
+          window.air.dualSend({ type: 'book-live-text', path: state.active.path, text: updatedText });
+        }
         if (immediate) saveNow();
         else scheduleSave();
+      },
+      onClose: (notifyRemote) => {
+        if (IS_EDITOR_DECK && state.dual.active && notifyRemote !== false) {
+          window.air.dualSend({ type: 'dual-book-exit' });
+        }
       },
     });
   };
@@ -2109,107 +2346,172 @@ function openBookStudio(title, rawText, srcPath, opts = {}) {
   let parsedBlocks = parseBlocks(docText);
 
   const overlay = document.createElement('div');
-  overlay.className = 'book-overlay';
+  overlay.className = 'book-overlay book-entering' + (opts.dualBook ? ' dual-book-clean' : '');
+  requestAnimationFrame(() => requestAnimationFrame(() => overlay.classList.remove('book-entering')));
+  const ic = {
+    alignL: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h10M4 18h14"/></svg>',
+    alignC: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M7 12h10M5 18h14"/></svg>',
+    alignR: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M10 12h10M6 18h14"/></svg>',
+    alignJ: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>',
+    heading: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 4v16M18 4v16M6 12h12"/></svg>',
+    quote: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 11H6a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v6c0 2.667-1.333 4.333-4 5M19 11h-4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v6c0 2.667-1.333 4.333-4 5"/></svg>',
+    list: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg>',
+    pageBreak: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 12h2M10 12h4M18 12h2M6 4h12v4H6zM6 16h12v4H6z"/></svg>',
+    image: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>',
+    redo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5v0A5.5 5.5 0 0 0 9.5 20H13"/></svg>',
+    sliders: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>',
+  };
+
   overlay.innerHTML = `
     <div class="book-topbar">
-      <div style="font-weight:700;font-size:14px;display:flex;align-items:center;gap:8px;">
-        <span>📖</span>
-        <span>${escapeHtml(title)}</span>
+      <div class="bk-title-wrap" title="${escapeHtml(title)}">
+        <span class="bk-title-ic">${ICON.book}</span>
+        <span class="bk-title-text">${escapeHtml(title)}</span>
       </div>
-      <div class="ctl-group">
-        <label>Book Size</label>
-        <select id="bk-size">
-          ${Object.values(PAGE_SIZES).map(s => `<option value="${s.code}" ${bookCfg.size === s.code ? 'selected' : ''}>${s.label}</option>`).join('')}
-        </select>
+      <div class="bk-controls-row">
+        <div class="ctl-group" title="Book page size">
+          <label class="ctl-lbl">Size</label>
+          <select id="bk-size">
+            ${Object.values(PAGE_SIZES).map(s => `<option value="${s.code}" ${bookCfg.size === s.code ? 'selected' : ''}>${s.label}</option>`).join('')}
+          </select>
+        </div>
+        <div class="ctl-group" title="Font size">
+          <button class="mini" id="bk-font-dec" title="Smaller text">A-</button>
+          <span id="bk-font-lbl" style="min-width:34px;text-align:center;font-size:12px;">${bookCfg.fontPt}pt</span>
+          <button class="mini" id="bk-font-inc" title="Larger text">A+</button>
+        </div>
+        <div class="ctl-group" title="Page margins">
+          <label class="ctl-lbl">Margins</label>
+          <button class="mini ${bookCfg.margin === 'tight' ? 'active' : ''}" data-margin="tight">Tight</button>
+          <button class="mini ${bookCfg.margin === 'book' ? 'active' : ''}" data-margin="book">Book</button>
+          <button class="mini ${bookCfg.margin === 'wide' ? 'active' : ''}" data-margin="wide">Wide</button>
+        </div>
+        <div class="ctl-group" title="Line spacing">
+          <label class="ctl-lbl">Spacing</label>
+          <button class="mini ${bookCfg.lineHeight === 1.45 ? 'active' : ''}" data-lh="1.45">Compact</button>
+          <button class="mini ${bookCfg.lineHeight === 1.65 ? 'active' : ''}" data-lh="1.65">Normal</button>
+          <button class="mini ${bookCfg.lineHeight === 1.85 ? 'active' : ''}" data-lh="1.85">Airy</button>
+        </div>
       </div>
-      <div class="ctl-group">
-        <label>Text</label>
-        <button class="mini" id="bk-font-dec" title="Smaller text">A-</button>
-        <span id="bk-font-lbl" style="min-width:34px;text-align:center;">${bookCfg.fontPt}pt</span>
-        <button class="mini" id="bk-font-inc" title="Larger text">A+</button>
-      </div>
-      <div class="ctl-group">
-        <label>Margins</label>
-        <button class="mini ${bookCfg.margin === 'tight' ? 'active' : ''}" data-margin="tight">Tight</button>
-        <button class="mini ${bookCfg.margin === 'book' ? 'active' : ''}" data-margin="book">Book</button>
-        <button class="mini ${bookCfg.margin === 'wide' ? 'active' : ''}" data-margin="wide">Wide</button>
-      </div>
-      <div class="ctl-group">
-        <label>Spacing</label>
-        <button class="mini ${bookCfg.lineHeight === 1.45 ? 'active' : ''}" data-lh="1.45">Compact</button>
-        <button class="mini ${bookCfg.lineHeight === 1.65 ? 'active' : ''}" data-lh="1.65">Normal</button>
-        <button class="mini ${bookCfg.lineHeight === 1.85 ? 'active' : ''}" data-lh="1.85">Airy</button>
-      </div>
-      <button class="btn small designer-toggle" id="bk-designer" title="Designer Mode: edit text directly, phonetic typing, Mic, Bold/Italic/Underline, Images & Smart Guides">${ICON.edit} Designer Mode</button>
-      <div style="margin-left:auto;display:flex;gap:8px;align-items:center;">
-        <span class="book-save-pill" id="bk-save-pill" title="Changes auto-save & sync to editor">Saved ✓</span>
-        <button class="btn small primary" id="bk-export-pdf">${ICON.printer} Save Print-Ready PDF</button>
-        <button class="btn small" id="bk-close">✕ Back to Editor</button>
-      </div>
-    </div>
-    <div class="book-designer-bar" id="bk-designer-bar">
-      <div class="bd-group" title="Writing & Voice Tools">
-        <button class="bd-btn" id="bd-manglish" style="${getActiveLang().itc ? '' : 'display:none;'}" title="${escapeHtml(getActiveLang().kbLabel || 'Translit')} phonetic typing: type English letters for ${escapeHtml(getActiveLang().name)} (Ctrl+M)">${escapeHtml(getActiveLang().kbLabel || 'Translit')}: ${getActiveLang().itc ? 'ON' : 'OFF'}</button>
-        <button class="bd-btn" id="bd-mic" title="Voice dictate ${escapeHtml(getActiveLang().name)} at cursor (Alt+M)">🎤 Mic</button>
-        <button class="bd-btn ai-rewrite-btn" id="bd-ai-assist" title="AI Rewrite: rewrite selected Q&A lines into single-perspective book story with context continuity">✨ AI Rewrite</button>
-        <button class="bd-btn" id="bd-find" title="Find & Replace across book (Ctrl+F)">🔍 Find</button>
-      </div>
-      <div class="bd-group" title="Text Formatting">
-        <button class="bd-btn fmt" id="bd-bold" title="Bold (Ctrl+B)"><b>B</b></button>
-        <button class="bd-btn fmt" id="bd-italic" title="Italic (Ctrl+I)"><i>I</i></button>
-        <button class="bd-btn fmt" id="bd-underline" title="Underline (Ctrl+U)"><u>U</u></button>
-        <button class="bd-btn" id="bd-clearfmt" title="Clear Bold/Italic/Underline on selection">Tx</button>
-      </div>
-      <div class="bd-group" title="Paragraph Alignment (great for titles & quotes)">
-        <button class="bd-btn" id="bd-al-left" title="Align Left (Ctrl+Shift+L)">◧</button>
-        <button class="bd-btn" id="bd-al-center" title="Align Center — Title (Ctrl+Shift+E)">☰</button>
-        <button class="bd-btn" id="bd-al-right" title="Align Right (Ctrl+Shift+R)">◨</button>
-        <button class="bd-btn" id="bd-al-justify" title="Justify (Ctrl+Shift+J)">☷</button>
-      </div>
-      <div class="bd-group" title="Paragraph & Chapter Structure">
-        <button class="bd-btn" id="bd-heading" title="Toggle Chapter Heading with number badge (Ctrl+Shift+H)">H Chapter</button>
-        <button class="bd-btn" id="bd-quote" title="Toggle centered Quote / Epigraph">❝ Quote</button>
-        <button class="bd-btn" id="bd-bullet" title="Toggle Bullet point">• List</button>
-        <button class="bd-btn" id="bd-pagebreak" title="Insert manual Page Break (Ctrl+Enter)">📄 Break</button>
-      </div>
-      <div class="bd-group" title="Layout, Spacing & Images">
-        <button class="bd-btn" id="bd-style-btn" title="Line spacing, paragraph spacing, indent & alignment">Aa Style</button>
-        <button class="bd-btn" id="bd-add-img" title="Import an image onto the page (or drag & drop)">🖼 Image</button>
-        <button class="bd-btn" id="bd-reflow" style="display:none;" title="Rebalance text across pages after edits">↻ Reflow</button>
-      </div>
-      <div class="bd-group" title="History & Presets">
-        <button class="bd-btn" id="bd-undo" disabled title="Undo (Ctrl+Z)">↶</button>
-        <button class="bd-btn" id="bd-redo" disabled title="Redo (Ctrl+Y)">↷</button>
-        <button class="bd-btn" id="bd-reset-sample" title="Reset typography & margins to Sample Book layout">✨ Sample</button>
-      </div>
-      <span class="book-designer-hint" id="bk-designer-hint">Click any page text to edit · Ctrl+B/I/U${getActiveLang().itc ? ` · Ctrl+M ${escapeHtml(getActiveLang().kbLabel)}` : ''} · Alt+M Mic</span>
-    </div>
-    <div class="book-aux-bars">
-      <div class="manglish-bar" id="bk-manglish-bar" style="display:none;"></div>
-      <div class="dictation-bar" id="bk-dictation-bar" style="display:none;">
-        <span class="mic-dot"></span>
-        <span id="bk-dict-status" style="font-weight:600;">Listening… speak in ${escapeHtml(getActiveLang().name)}</span>
-        <div class="mic-meter"><div class="mic-meter-fill" id="bk-mic-meter"></div></div>
-        <span id="bk-dict-timer" style="font-size:12px;color:var(--text-secondary);font-variant-numeric:tabular-nums;">0:00</span>
-        <button class="btn small primary" id="bk-mic-insert">✓ Insert (Alt+M)</button>
-        <button class="btn small" id="bk-mic-cancel">✕ Cancel</button>
-      </div>
-      <div class="find-bar" id="bk-find-bar" style="display:none;">
-        <input type="text" id="bk-find-inp" placeholder="Find in book…">
-        <input type="text" id="bk-rep-inp" placeholder="Replace with…">
-        <button class="btn small" id="bk-find-next">Find Next</button>
-        <button class="btn small" id="bk-rep-one">Replace</button>
-        <button class="btn small primary" id="bk-rep-all">Replace All</button>
-        <button class="btn small" id="bk-find-close">✕</button>
+      <div class="bk-actions-row">
+        <button class="btn small designer-toggle" id="bk-designer" title="Designer Mode: edit text directly, phonetic typing, Mic, Bold/Italic/Underline, Images &amp; Smart Guides">${ICON.edit}<span>Designer</span></button>
+        <span class="book-save-pill" id="bk-save-pill" title="Changes auto-save &amp; sync to editor">Saved ✓</span>
+        <button class="btn small primary" id="bk-export-pdf" title="Save Print-Ready PDF">${ICON.printer}<span>Export PDF</span></button>
+        <button class="btn small bk-close-btn" id="bk-zen" title="Full-Screen Reading Mode (hide top bar · press Esc or move mouse to top to show)" aria-label="Full-Screen Reading Mode">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px;"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+        </button>
+        <button class="btn small bk-close-btn" id="bk-close" title="${opts.dualBook ? 'Close Book View' : 'Back to Editor'}" aria-label="Close Book View">✕</button>
       </div>
     </div>
+    <div class="book-workspace">
+      <div class="book-main-col">
+        <div class="book-aux-bars">
+          <div class="manglish-bar" id="bk-manglish-bar" style="display:none;"></div>
+          <div class="dictation-bar" id="bk-dictation-bar" style="display:none;">
+            <span class="mic-dot"></span>
+            <span id="bk-dict-status" style="font-weight:600;">Listening… speak in ${escapeHtml(getActiveLang().name)}</span>
+            <div class="mic-meter"><div class="mic-meter-fill" id="bk-mic-meter"></div></div>
+            <span id="bk-dict-timer" style="font-size:12px;color:var(--text-secondary);font-variant-numeric:tabular-nums;">0:00</span>
+            <button class="btn small primary" id="bk-mic-insert">✓ Insert (Alt+M)</button>
+            <button class="btn small" id="bk-mic-cancel">✕ Cancel</button>
+          </div>
+          <div class="find-bar" id="bk-find-bar" style="display:none;">
+            <input type="text" id="bk-find-inp" placeholder="Find in book…">
+            <input type="text" id="bk-rep-inp" placeholder="Replace with…">
+            <button class="btn small" id="bk-find-next">Find Next</button>
+            <button class="btn small" id="bk-rep-one">Replace</button>
+            <button class="btn small primary" id="bk-rep-all">Replace All</button>
+            <button class="btn small" id="bk-find-close">✕</button>
+          </div>
+        </div>
+        <div class="book-stage" id="bk-stage">
+          <button class="book-side-arrow left" id="bk-prev" title="Previous spread (←)" aria-label="Previous page">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+          </button>
+          <div class="book-cover" id="bk-cover">
+            <div class="book-spread" id="bk-spread">
+              <div class="book-page left" id="bk-left"></div>
+              <div class="book-spine-seam"></div>
+              <div class="book-page right" id="bk-right"></div>
+              <div class="page-hotspot left" id="bk-hot-left" title="Previous page"></div>
+              <div class="page-hotspot right" id="bk-hot-right" title="Next page"></div>
+              <div class="bk-design-hud" id="bk-design-hud" style="display:none;"></div>
+            </div>
+          </div>
+          <button class="book-side-arrow right" id="bk-next" title="Next spread (→)" aria-label="Next page">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+          </button>
+          <div class="book-page-pill" id="bk-counter">Pages 1 / 1</div>
+          <div class="bk-zen-hover-zone" id="bk-zen-zone" title="Move here to show controls"></div>
+        </div>
+      </div>
+
+      <aside class="book-designer-bar" id="bk-designer-bar" aria-label="Designer Inspector">
+        <div class="ins-head">
+          <span class="ins-title">${ICON.edit}<span>Designer Tools</span></span>
+          <div class="ins-history">
+            <button class="bd-btn icon-only" id="bd-undo" disabled title="Undo (Ctrl+Z)">${ICON.undo}</button>
+            <button class="bd-btn icon-only" id="bd-redo" disabled title="Redo (Ctrl+Y)">${ic.redo}</button>
+          </div>
+        </div>
+
+        <div class="ins-body">
+          <div class="ins-card">
+            <div class="ins-label">AI &amp; Writing</div>
+            <button class="bd-btn ins-full ai-rewrite-btn" id="bd-ai-assist" title="AI Rewrite: rewrite selected text or entire book into smooth first-person prose">${ICON.sparkle}<span>AI Rewrite</span></button>
+            <div class="ins-grid-2">
+              <button class="bd-btn" id="bd-manglish" style="${getActiveLang().itc ? '' : 'display:none;'}" title="${escapeHtml(getActiveLang().kbLabel || 'Translit')} phonetic typing (Ctrl+M)">${escapeHtml(getActiveLang().kbLabel || 'Translit')}: ${getActiveLang().itc ? 'ON' : 'OFF'}</button>
+              <button class="bd-btn" id="bd-mic" title="Voice dictate ${escapeHtml(getActiveLang().name)} at cursor (Alt+M)">${ICON.mic}<span>Mic</span></button>
+            </div>
+            <button class="bd-btn ins-full" id="bd-find" title="Find &amp; Replace across book (Ctrl+F)">${ICON.search}<span>Find &amp; Replace</span></button>
+          </div>
+
+          <div class="ins-card">
+            <div class="ins-label">Text &amp; Alignment</div>
+            <div class="ins-seg-4">
+              <button class="bd-btn fmt" id="bd-bold" title="Bold (Ctrl+B)"><b>B</b></button>
+              <button class="bd-btn fmt" id="bd-italic" title="Italic (Ctrl+I)"><i>I</i></button>
+              <button class="bd-btn fmt" id="bd-underline" title="Underline (Ctrl+U)"><u>U</u></button>
+              <button class="bd-btn fmt" id="bd-clearfmt" title="Clear formatting on selection">Tx</button>
+            </div>
+            <div class="ins-seg-4">
+              <button class="bd-btn icon-only" id="bd-al-left" title="Align Left (Ctrl+Shift+L)">${ic.alignL}</button>
+              <button class="bd-btn icon-only" id="bd-al-center" title="Align Center (Ctrl+Shift+E)">${ic.alignC}</button>
+              <button class="bd-btn icon-only" id="bd-al-right" title="Align Right (Ctrl+Shift+R)">${ic.alignR}</button>
+              <button class="bd-btn icon-only" id="bd-al-justify" title="Justify (Ctrl+Shift+J)">${ic.alignJ}</button>
+            </div>
+            <button class="bd-btn ins-full" id="bd-style-btn" title="Line spacing, paragraph spacing, indent &amp; headers">${ic.sliders}<span>Typography &amp; Layout</span></button>
+          </div>
+
+          <div class="ins-card">
+            <div class="ins-label">Structure</div>
+            <div class="ins-grid-2">
+              <button class="bd-btn" id="bd-heading" title="Toggle Chapter Heading (Ctrl+Shift+H)">${ic.heading}<span>Chapter</span></button>
+              <button class="bd-btn" id="bd-quote" title="Toggle centered Quote / Epigraph">${ic.quote}<span>Quote</span></button>
+              <button class="bd-btn" id="bd-bullet" title="Toggle Bullet list">${ic.list}<span>List</span></button>
+              <button class="bd-btn" id="bd-pagebreak" title="Insert manual Page Break (Ctrl+Enter)">${ic.pageBreak}<span>Break</span></button>
+            </div>
+          </div>
+
+          <div class="ins-card">
+            <div class="ins-label">Media &amp; Layout</div>
+            <button class="bd-btn ins-full" id="bd-add-img" title="Import an image onto the page (or drag &amp; drop)">${ic.image}<span>Insert Image</span></button>
+            <button class="bd-btn ins-full warn" id="bd-reflow" style="display:none;" title="Rebalance text across pages after edits">${ICON.refresh}<span>Reflow Pages</span></button>
+            <button class="bd-btn ins-full" id="bd-reset-sample" title="Reset typography &amp; margins to Sample Book layout">${ICON.sparkle}<span>Sample Book Preset</span></button>
+          </div>
+        </div>
+
+        <div class="book-designer-hint" id="bk-designer-hint">Click any page text to edit · Ctrl+B/I/U${getActiveLang().itc ? ` · Ctrl+M ${escapeHtml(getActiveLang().kbLabel)}` : ''} · Alt+M Mic</div>
+      </aside>
+    </div>
+
     <div class="bk-style-pop" id="bk-style-pop">
       <div class="bk-style-row">
         <label>Line Spacing</label>
         <div class="bk-style-pills" id="bsp-lh">
           <button data-v="1.35">Tight</button>
-          <button data-v="1.45">Sample 1.45</button>
-          <button data-v="1.65">Book 1.65</button>
+          <button data-v="1.45">1.45</button>
+          <button data-v="1.65">1.65</button>
           <button data-v="1.85">Airy</button>
         </div>
       </div>
@@ -2217,7 +2519,7 @@ function openBookStudio(title, rawText, srcPath, opts = {}) {
         <label>Para Spacing</label>
         <div class="bk-style-pills" id="bsp-pg">
           <button data-v="0">0pt</button>
-          <button data-v="1.5">Sample 1.5pt</button>
+          <button data-v="1.5">1.5pt</button>
           <button data-v="6">6pt</button>
           <button data-v="10">10pt</button>
         </div>
@@ -2225,8 +2527,8 @@ function openBookStudio(title, rawText, srcPath, opts = {}) {
       <div class="bk-style-row">
         <label>First-Line Indent</label>
         <div class="bk-style-pills" id="bsp-ind">
-          <button data-v="1.5">Sample Indent</button>
-          <button data-v="0">No Indent</button>
+          <button data-v="1.5">Indent</button>
+          <button data-v="0">None</button>
         </div>
       </div>
       <div class="bk-style-row">
@@ -2247,27 +2549,10 @@ function openBookStudio(title, rawText, srcPath, opts = {}) {
       <div class="bk-style-row">
         <label>Book Chromes</label>
         <div class="bk-style-pills">
-          <button id="bsp-badge">№ Badge</button>
+          <button id="bsp-badge">No. Badge</button>
           <button id="bsp-header">Header</button>
         </div>
       </div>
-    </div>
-    <div class="book-stage" id="bk-stage">
-      <div class="book-cover" id="bk-cover">
-        <div class="book-spread" id="bk-spread">
-          <div class="book-page left" id="bk-left"></div>
-          <div class="book-spine-seam"></div>
-          <div class="book-page right" id="bk-right"></div>
-          <div class="page-hotspot left" id="bk-hot-left" title="Previous page"></div>
-          <div class="page-hotspot right" id="bk-hot-right" title="Next page"></div>
-          <div class="bk-design-hud" id="bk-design-hud" style="display:none;"></div>
-        </div>
-      </div>
-    </div>
-    <div class="book-nav">
-      <button class="nav-arrow" id="bk-prev">◀ Previous</button>
-      <span class="page-counter" id="bk-counter">Pages 1 / 1</span>
-      <button class="nav-arrow" id="bk-next">Next ▶</button>
     </div>`;
   document.body.appendChild(overlay);
 
@@ -2684,9 +2969,10 @@ function openBookStudio(title, rawText, srcPath, opts = {}) {
     const spec = getSpec();
     const physW = Math.round(spec.wMm * MM_TO_PX);
     const physH = Math.round(spec.hMm * MM_TO_PX);
-    const availW = Math.max(300, stageEl.clientWidth - 60);
-    const availH = Math.max(300, stageEl.clientHeight - 40);
-    const scale = Math.min(availW / (physW * 2 + 32), availH / (physH + 26), 1.15);
+    const availW = Math.max(300, stageEl.clientWidth - 96);
+    const availH = Math.max(300, stageEl.clientHeight - 20);
+    // Remove artificial 1.15 cap so the book fills any screen (13" laptop, 27" monitor, 4K)
+    const scale = Math.min(availW / (physW * 2 + 18), availH / (physH + 16), 2.6);
     coverEl.style.zoom = String(Math.max(0.35, scale));
     if (designerMode) requestAnimationFrame(syncDesignHud);
   }
@@ -4294,7 +4580,7 @@ function openBookStudio(title, rawText, srcPath, opts = {}) {
     if (bkMic.audioCtx) { try { bkMic.audioCtx.close(); } catch {} }
     bkMic = { active: false, recorder: null, stream: null, chunks: [], timerId: 0, rafId: 0, audioCtx: null, startedAt: 0 };
     bkMicBtn?.classList.remove('recording');
-    if (bkMicBtn) bkMicBtn.textContent = '🎤 Mic';
+    if (bkMicBtn) bkMicBtn.innerHTML = `${ICON.mic}<span>Mic</span>`;
     if (bkDictBar) bkDictBar.style.display = 'none';
     if (bkMeterFill) bkMeterFill.style.width = '0%';
   }
@@ -4363,7 +4649,7 @@ function openBookStudio(title, rawText, srcPath, opts = {}) {
       bkMic.timerId = setInterval(() => { bkDictTimerEl.textContent = fmtT((Date.now() - bkMic.startedAt) / 1000); }, 250);
 
       bkMicBtn?.classList.add('recording');
-      if (bkMicBtn) bkMicBtn.textContent = '🎤 Listening…';
+      if (bkMicBtn) bkMicBtn.innerHTML = `${ICON.mic}<span>Listening…</span>`;
       bkDictStatus.textContent = `Listening… speak in ${getActiveLang().name}`;
       bkDictTimerEl.textContent = '0:00';
       bkDictBar.style.display = 'flex';
@@ -4678,6 +4964,8 @@ function openBookStudio(title, rawText, srcPath, opts = {}) {
     }
     applyEditableStateToSpread();
     syncDesignHud();
+    requestAnimationFrame(updateScale);
+    setTimeout(updateScale, 220);
   }
 
   designerBtn.onclick = () => toggleDesignerMode();
@@ -4777,13 +5065,17 @@ function openBookStudio(title, rawText, srcPath, opts = {}) {
       const confirmed = await confirmBookFullRewriteModal();
       if (!confirmed) return;
       const aiBtn = overlay.querySelector('#bd-ai-assist');
-      const prevLbl = aiBtn.textContent;
+      const prevHtml = aiBtn.innerHTML;
       aiBtn.disabled = true;
-      aiBtn.textContent = '✨ Rewriting all…';
+      aiBtn.innerHTML = `${ICON.sparkle}<span>Rewriting all…</span>`;
       try {
         commitAndReflowNow();
         const res = await window.air.rewriteForBook({ selectedText: docText.trim(), contextBefore: '', contextAfter: '', fullDocument: true });
         if (res?.ok && res.text) {
+          if (docText.trim().length >= 180 && res.text.trim().length < Math.floor(docText.trim().length * 0.35)) {
+            toast('AI Rewrite returned incomplete text — original kept safe.', 'red');
+            return;
+          }
           pushUndo();
           docText = res.text;
           pages = paginateBook(docText, bookCfg);
@@ -4792,13 +5084,13 @@ function openBookStudio(title, rawText, srcPath, opts = {}) {
           const isMac = /Mac/i.test(navigator.platform);
           toast(`Entire transcript rewritten ✓ (${isMac ? '⌘+Z' : 'Ctrl+Z'} to undo)`, 'green');
         } else {
-          toast('AI Rewrite failed: ' + (res?.error || 'unknown error'), 'red');
+          toast('AI Rewrite stopped — original kept safe: ' + (res?.error || 'unknown error'), 'red');
         }
       } catch (err) {
         toast('AI Rewrite failed: ' + (err?.message || err), 'red');
       } finally {
         aiBtn.disabled = false;
-        aiBtn.textContent = prevLbl;
+        aiBtn.innerHTML = prevHtml;
       }
       return;
     }
@@ -4807,9 +5099,9 @@ function openBookStudio(title, rawText, srcPath, opts = {}) {
     const selectedText = range.toString().trim();
 
     const aiBtn = overlay.querySelector('#bd-ai-assist');
-    const prevLbl = aiBtn.textContent;
+    const prevHtml = aiBtn.innerHTML;
     aiBtn.disabled = true;
-    aiBtn.textContent = '✨ Rewriting…';
+    aiBtn.innerHTML = `${ICON.sparkle}<span>Rewriting…</span>`;
 
     // Capture context BEFORE wrapping selection in shimmer span
     const snap = captureEditingSnapshot(bEl);
@@ -4875,7 +5167,7 @@ function openBookStudio(title, rawText, srcPath, opts = {}) {
       toast('AI Rewrite failed: ' + String(err), 'red');
     } finally {
       aiBtn.disabled = false;
-      aiBtn.textContent = prevLbl;
+      aiBtn.innerHTML = prevHtml;
     }
   };
 
@@ -4886,8 +5178,10 @@ function openBookStudio(title, rawText, srcPath, opts = {}) {
     const isOpen = stylePop.classList.toggle('open');
     if (isOpen) {
       const r = styleBtn.getBoundingClientRect();
-      stylePop.style.left = `${Math.min(window.innerWidth - 315, Math.max(12, r.left))}px`;
-      stylePop.style.top = `${r.bottom + 6}px`;
+      const popW = 296;
+      const leftPos = (r.left > popW + 24) ? (r.left - popW - 12) : Math.max(12, window.innerWidth - popW - 16);
+      stylePop.style.left = `${leftPos}px`;
+      stylePop.style.top = `${Math.min(window.innerHeight - 280, Math.max(60, r.top - 10))}px`;
       syncToolbarFromCfg();
     }
   };
@@ -5142,7 +5436,10 @@ function openBookStudio(title, rawText, srcPath, opts = {}) {
     }
   };
 
-  const closeBook = () => {
+  let isClosingBook = false;
+  const closeBook = (notifyRemote = true) => {
+    if (isClosingBook) return;
+    isClosingBook = true;
     commitAndReflowNow();
     if (bkMic.active) stopBkDictation(true);
     cleanupPaginator();
@@ -5152,7 +5449,26 @@ function openBookStudio(title, rawText, srcPath, opts = {}) {
     document.removeEventListener('keydown', bookKeys);
     document.removeEventListener('paste', pasteHandler);
     document.removeEventListener('selectionchange', selChangeHandler);
-    overlay.remove();
+    state.bookApi = null;
+    if (typeof opts.onClose === 'function') opts.onClose(notifyRemote);
+    overlay.classList.add('book-closing');
+    setTimeout(() => { overlay.remove(); }, 185);
+  };
+
+  // Live update API so typing/AI Rewrite on the other monitor streams seamlessly into Book View
+  state.bookApi = {
+    path: srcPath,
+    updateText: (newText) => {
+      const next = String(newText || '');
+      if (next === docText || isClosingBook) return;
+      docText = next;
+      parsedBlocks = parseBlocks(docText);
+      const keepSpread = spreadIdx;
+      paginateAndRender(false);
+      spreadIdx = Math.min(keepSpread, Math.max(0, Math.floor((pages.length - 1) / 2)));
+      renderSpread();
+    },
+    close: (notifyRemote = false) => closeBook(notifyRemote),
   };
   const bookKeys = (e) => {
     if (captionEditing) return;
@@ -5220,11 +5536,22 @@ function openBookStudio(title, rawText, srcPath, opts = {}) {
       e.preventDefault();
       if (stylePop.classList.contains('open')) stylePop.classList.remove('open');
       else if (bkFindBar.style.display === 'flex') toggleBkFind(false);
+      else if (overlay.classList.contains('book-zen')) setZenMode(false);
       else if (sel) { sel = null; syncDesignHud(); }
       else closeBook();
     }
   };
   overlay.querySelector('#bk-close').onclick = closeBook;
+  const zenBtn = overlay.querySelector('#bk-zen');
+  const setZenMode = (on) => {
+    overlay.classList.toggle('book-zen', Boolean(on));
+    requestAnimationFrame(updateScale);
+    setTimeout(updateScale, 200);
+  };
+  if (zenBtn) zenBtn.onclick = () => setZenMode(!overlay.classList.contains('book-zen'));
+  overlay.querySelector('#bk-zen-zone')?.addEventListener('mouseenter', () => {
+    if (overlay.classList.contains('book-zen')) setZenMode(false);
+  });
   window.addEventListener('resize', updateScale);
   document.addEventListener('keydown', bookKeys);
   document.addEventListener('paste', pasteHandler);
@@ -5313,6 +5640,7 @@ async function saveNow(force = false) {
       : 'Saved locally (will sync when online)';
   }
   refreshLibrary();
+  window.air.dualSend?.({ type: 'doc-saved', path: state.active.path, title });
 }
 
 async function doExport() {
@@ -5341,6 +5669,95 @@ async function doExport() {
 
   await refreshLibrary();
   clearEditor();
+
+  // Initialize Dual Monitor status & cross-window live sync
+  try {
+    const ds = await window.air.dualGetStatus?.();
+    if (ds) applyDualStatus(ds);
+  } catch {}
+  window.air.onDualStatus?.((_, ds) => applyDualStatus(ds));
+  window.air.onDualMessage?.(async (_, msg) => {
+    if (!msg) return;
+    if (msg.type === 'open-file' && msg.file) {
+      await refreshLibrary();
+      await openFile(msg.file);
+    } else if (msg.type === 'open-audio' && msg.file) {
+      await refreshLibrary();
+      await openAudio(msg.file);
+    } else if (msg.type === 'restore-active' && msg.file && !IS_EDITOR_DECK) {
+      await refreshLibrary();
+      if (msg.fileType === 'audio') await openAudio(msg.file);
+      else await openFile(msg.file);
+    } else if (msg.type === 'doc-saved') {
+      await refreshLibrary();
+      if (!IS_EDITOR_DECK && state.dual.active) renderDualDeckPane();
+    } else if (msg.type === 'settings-changed' && msg.settings) {
+      state.settings = { ...state.settings, ...msg.settings };
+      if (msg.theme) applyTheme(msg.theme);
+      applyAccent(state.settings.accentColor || 'purple');
+      updateLangBadge();
+      state.onLanguageChanged?.(getActiveLang());
+      state.onBookLanguageChanged?.(getActiveLang());
+    } else if (msg.type === 'open-book' && IS_EDITOR_DECK) {
+      document.getElementById('btn-book-view')?.click();
+    } else if (msg.type === 'dual-book-enter' && IS_EDITOR_DECK && msg.file) {
+      await refreshLibrary();
+      await openFile(msg.file);
+      const base = msg.file.name.replace(/\.txt$/i, '');
+      const ta = document.getElementById('editor');
+      const liveText = (typeof msg.text === 'string' && msg.text.length) ? msg.text : (ta ? ta.value : '');
+      if (ta && ta.value !== liveText) ta.value = liveText;
+      if (state.bookApi && state.bookApi.path === msg.file.path) {
+        state.bookApi.updateText(liveText);
+      } else {
+        if (state.bookApi) state.bookApi.close(false);
+        openBookStudio(base, liveText, msg.file.path, {
+          dualBook: true,
+          onTextChange: (updatedText, immediate = false) => {
+            if (ta && updatedText !== ta.value) ta.value = updatedText;
+            window.air.dualSend({ type: 'book-live-text', path: msg.file.path, text: updatedText });
+            if (state.active) {
+              clearTimeout(state.saveTimer);
+              if (immediate) saveNow();
+              else state.saveTimer = setTimeout(saveNow, 600);
+            }
+          },
+          onClose: (notifyRemote) => {
+            if (notifyRemote !== false) window.air.dualSend({ type: 'dual-book-exit' });
+          },
+        });
+      }
+    } else if (msg.type === 'dual-book-request' && !IS_EDITOR_DECK && msg.file) {
+      state.dualBookMode = true;
+      state.dualRemoteActive = msg.file;
+      document.body.classList.remove('dual-library-deck');
+      document.body.classList.add('dual-book-editor');
+      await openFile(msg.file);
+      const ta = document.getElementById('editor');
+      if (ta && typeof msg.text === 'string' && ta.value !== msg.text) ta.value = msg.text;
+    } else if (msg.type === 'dual-book-exit') {
+      if (IS_EDITOR_DECK && state.bookApi) state.bookApi.close(false);
+      if (!IS_EDITOR_DECK && state.dualBookMode) exitDualBookMode(false);
+    } else if (msg.type === 'book-live-text') {
+      if (IS_EDITOR_DECK && state.bookApi && state.bookApi.path === msg.path) {
+        const ta = document.getElementById('editor');
+        if (ta && ta.value !== msg.text) ta.value = msg.text;
+        state.bookApi.updateText(msg.text);
+      } else if (!IS_EDITOR_DECK && state.dualBookMode && state.active?.path === msg.path) {
+        const ta = document.getElementById('editor');
+        if (ta && ta.value !== msg.text) {
+          const prevStart = ta.selectionStart;
+          const prevScroll = ta.scrollTop;
+          ta.value = msg.text;
+          try { ta.setSelectionRange(prevStart, prevStart); } catch {}
+          ta.scrollTop = prevScroll;
+          updateStats();
+        }
+      }
+    } else if (msg.type === 'do-export' && IS_EDITOR_DECK) {
+      doExport();
+    }
+  });
 
   window.air.onInboxUpdated(() => { refreshLibrary(); });
   window.air.onCloudFileSynced(async (_, d) => {
