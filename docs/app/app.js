@@ -1865,6 +1865,24 @@
     });
   }
 
+  // iOS Home Screen standalone PWA viewport fix (eliminates the dead bottom band under black-translucent)
+  function syncIosStandaloneHeight() {
+    const isIos = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const isStandalone = window.navigator.standalone === true || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+    if (!isIos || !isStandalone) return;
+    const isPortrait = window.matchMedia ? window.matchMedia('(orientation: portrait)').matches : window.innerHeight >= window.innerWidth;
+    const screenH = isPortrait ? Math.max(window.screen.width, window.screen.height) : Math.min(window.screen.width, window.screen.height);
+    const vvH = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+    // If keyboard is open (< 78% of screen height), shrink to visualViewport so dock stays above keyboard; otherwise fill full physical screen
+    const targetH = vvH < screenH * 0.78 ? Math.round(vvH) : Math.max(Math.round(window.innerHeight), Math.round(screenH));
+    document.documentElement.style.setProperty('--app-h', `${targetH}px`);
+  }
+  syncIosStandaloneHeight();
+  window.addEventListener('resize', syncIosStandaloneHeight);
+  window.addEventListener('orientationchange', () => setTimeout(syncIosStandaloneHeight, 120));
+  window.addEventListener('pageshow', () => setTimeout(syncIosStandaloneHeight, 60));
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', syncIosStandaloneHeight);
+
   // Initial render
   renderLibrary();
   renderEmpty();
