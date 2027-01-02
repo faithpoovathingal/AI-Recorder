@@ -1,7 +1,7 @@
 // Lightweight offline app-shell cache for iPhone / mobile PWA installs.
 // Never caches third-party API calls (Gemini, Google Input Tools, or user Cloud Sync servers).
-const CACHE = 'air-web-v8';
-const SHELL = ['./', './index.html', './styles.css?v=8', './app.js?v=8', './manifest.json', './icon-180.png', './icon-512.png'];
+const CACHE = 'air-web-v9';
+const SHELL = ['./', './index.html', './styles.css?v=9', './app.js?v=9', './manifest.json', './icon-180.png', './icon-512.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).catch(() => {}));

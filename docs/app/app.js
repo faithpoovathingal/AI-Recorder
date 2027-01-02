@@ -1160,14 +1160,14 @@
       saveJson(LS.docs, state.docs);
     }
     const kbBtnHtml = lang.itc
-      ? `<button class="btn small ${state.manglishOn ? 'active' : ''}" id="btn-manglish">${ICON.pen} ${esc(lang.kbLabel)}: ${state.manglishOn ? 'ON' : 'OFF'}</button>`
+      ? `<button class="btn small ${state.manglishOn ? 'active' : ''}" id="btn-manglish">${ICON.pen} ${esc(lang.kbLabel)}</button>`
       : '';
     editorPane.innerHTML = `
       <div class="editor-head">
         <div class="editor-title" title="${esc(doc.title)}">${esc(doc.title)}</div>
-        <button class="btn small ${state.segmentsMode ? 'active' : ''}" id="btn-segments">${ICON.clock} Segments Mode</button>
+        <button class="btn small ${state.segmentsMode ? 'active' : ''}" id="btn-segments">${ICON.clock} Segments</button>
         ${kbBtnHtml}
-        <button class="btn small ${state.micListening ? 'listening' : ''}" id="btn-mic">${ICON.mic} ${state.micListening ? 'Stop' : `Mic (${esc(lang.code.toUpperCase())})`}</button>
+        <button class="btn small ${state.micListening ? 'listening' : ''}" id="btn-mic">${ICON.mic} ${state.micListening ? 'Stop' : 'Mic'}</button>
         <button class="btn small ${state.findOpen ? 'active' : ''}" id="btn-find">${ICON.search} Find</button>
         <div class="more-wrap">
           <button class="btn small" id="btn-more">${ICON.more} More</button>
@@ -1187,7 +1187,7 @@
           </div>
         </div>
         <button class="btn small ai-glow" id="btn-rewrite">${ICON.sparkle} AI Rewrite</button>
-        <button class="btn small" id="btn-book">${ICON.book} Book View</button>
+        <button class="btn small" id="btn-book">${ICON.book} Book</button>
         <button class="btn small primary" id="btn-export">${ICON.download} Export</button>
       </div>
       <div id="audio-slot"></div>
@@ -2011,7 +2011,7 @@
             <div class="security-note">Keys are stored only in this browser's <code>localStorage</code> and never sent to GitHub.</div>
             <div class="field">
               <label>Region &amp; Language <small>(sets transcription, keyboard, voice mic, AI Rewrite &amp; OCR)</small></label>
-              <select id="set-lang" style="width:100%;padding:9px 11px;border-radius:var(--radius-s);border:1px solid var(--outline-strong);background:var(--bg);color:var(--text-primary);font-size:13px;">
+              <select id="set-lang">
                 ${LANGUAGES.map(l => `<option value="${l.code}" ${(state.settings.language || 'ml') === l.code ? 'selected' : ''}>${esc(l.name)} — ${esc(l.nativeName)} (${esc(l.region)})${l.kbLabel ? ` · ${esc(l.kbLabel)}` : ''}</option>`).join('')}
               </select>
             </div>
