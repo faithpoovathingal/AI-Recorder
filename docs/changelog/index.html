@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Changelog — AI Recorder</title>
+  <meta name="description" content="Release history and what's new in AI Recorder across Android, macOS, Windows, and the Web App." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Crect x='4' y='4' width='248' height='248' rx='58' fill='%2313121A'/%3E%3Crect x='44' y='90' width='24' height='76' rx='12' fill='%23B69DFF'/%3E%3Crect x='80' y='62' width='24' height='132' rx='12' fill='%237170FF'/%3E%3Crect x='116' y='40' width='24' height='176' rx='12' fill='%23B69DFF'/%3E%3Crect x='152' y='70' width='24' height='116' rx='12' fill='%237170FF'/%3E%3Crect x='188' y='98' width='24' height='60' rx='12' fill='%23B69DFF'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="../styles.css" />
+  <style>
+    .cl-sheet { background: var(--paper); color: var(--paper-ink); border-radius: 0 0 var(--sheet-r) var(--sheet-r); padding: 128px 0 96px; position: relative; z-index: 2; }
+    .cl-header { text-align: center; max-width: 720px; margin: 0 auto 72px; }
+    .cl-header h1 { font-family: var(--font-display); font-size: clamp(2.4rem, 5vw, 4rem); font-weight: 700; letter-spacing: -0.045em; line-height: 1.03; margin: 0; }
+    .cl-entry { display: grid; grid-template-columns: 220px 1fr; gap: 36px; padding: 48px 0; border-top: 1px solid var(--paper-line-strong); align-items: start; }
+    .cl-meta { position: sticky; top: 96px; }
+    .cl-ver { font-family: var(--font-display); font-size: 1.65rem; font-weight: 700; letter-spacing: -0.03em; color: var(--paper-ink); display: flex; align-items: center; gap: 8px; }
+    .cl-latest { font-family: var(--font-mono); font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.08em; padding: 3px 8px; border-radius: 999px; background: rgba(113,112,255,0.14); color: var(--brand-deep); }
+    .cl-date { font-family: var(--font-mono); font-size: 0.78rem; color: var(--paper-subtle); margin-top: 6px; }
+    .cl-body h2 { font-family: var(--font-display); font-size: clamp(1.4rem, 2.4vw, 1.9rem); font-weight: 700; letter-spacing: -0.025em; margin: 0 0 14px; }
+    .cl-body p { color: var(--paper-muted); font-size: 0.96rem; line-height: 1.65; margin: 0 0 22px; }
+    .cl-shot { border-radius: 22px; overflow: hidden; background: #0C0C12; padding: 10px; box-shadow: 0 24px 60px -24px rgba(19,19,26,0.38); margin-bottom: 24px; }
+    .cl-shot img { width: 100%; border-radius: 14px; display: block; }
+    .cl-group { margin-top: 18px; }
+    .cl-tag { display: inline-block; font-family: var(--font-mono); font-size: 0.7rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; padding: 3px 10px; border-radius: 999px; margin-bottom: 10px; }
+    .cl-tag.new { background: rgba(113,112,255,0.14); color: var(--brand-deep); }
+    .cl-tag.imp { background: rgba(11,122,85,0.12); color: #0B7A55; }
+    .cl-tag.fix { background: rgba(217,119,6,0.14); color: #9A5B00; }
+    .cl-group ul { margin: 0; padding-left: 20px; color: var(--paper-muted); font-size: 0.92rem; line-height: 1.68; }
+    .cl-group li { margin-bottom: 4px; }
+    @media (max-width: 820px) {
+      .cl-entry { grid-template-columns: 1fr; gap: 16px; padding: 36px 0; }
+      .cl-meta { position: static; }
+    }
+  </style>
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+
+  <div class="pill-nav-wrap">
+    <header class="pill-nav" id="pill-nav" data-default-polarity="light">
+      <a href="../" class="pill-brand" aria-label="AI Recorder Home">
+        <svg viewBox="0 0 256 256" aria-hidden="true">
+          <rect x="4" y="4" width="248" height="248" rx="58" fill="#161425"/>
+          <rect x="44" y="90" width="24" height="76" rx="12" fill="#B69DFF"/>
+          <rect x="80" y="62" width="24" height="132" rx="12" fill="#7170FF"/>
+          <rect x="116" y="40" width="24" height="176" rx="12" fill="#B69DFF"/>
+          <rect x="152" y="70" width="24" height="116" rx="12" fill="#7170FF"/>
+          <rect x="188" y="98" width="24" height="60" rx="12" fill="#B69DFF"/>
+        </svg>
+        <span>AI Recorder</span>
+        <span class="nav-ver js-live-ver">v1.2.0</span>
+      </a>
+      <nav class="pill-links" aria-label="Primary navigation">
+        <a href="../#studio">Studio</a>
+        <a href="../#features">Features</a>
+        <a href="../blog/">Guide</a>
+        <a href="./" class="active">Changelog</a>
+        <a href="../#faq">FAQ</a>
+      </nav>
+      <div class="pill-actions">
+        <a href="../app/" class="pill-cta-ghost">Web App</a>
+        <a href="../#downloads" class="pill-cta-solid">Download</a>
+        <button class="pill-menu-btn" id="pill-menu-btn" aria-label="Toggle menu" aria-expanded="false">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
+      </div>
+      <div class="pill-progress" id="pill-progress" aria-hidden="true"></div>
+    </header>
+  </div>
+
+  <div class="mobile-drawer" id="mobile-drawer" hidden>
+    <a href="../">Home</a>
+    <a href="../blog/">Feature Guide</a>
+    <a href="./">Changelog</a>
+    <a href="../app/">Web App</a>
+    <a href="../#downloads">Download</a>
+  </div>
+
+  <main id="main-content">
+    <section class="cl-sheet" data-nav-polarity="light">
+      <div class="container">
+        <div class="cl-header">
+          <p class="eyebrow on-paper blur-reveal in-view"><span class="eyebrow-dot"></span> Release history</p>
+          <h1 class="blur-reveal in-view delay-1">What's new in AI Recorder.</h1>
+          <p class="display-sub on-paper blur-reveal in-view delay-2">Every milestone across Android, macOS, Windows, and the Web App — documented clearly with real screenshots.</p>
+        </div>
+
+        <article class="cl-entry blur-reveal">
+          <div class="cl-meta">
+            <div class="cl-ver">v1.2.0 <span class="cl-latest">Latest</span></div>
+            <div class="cl-date">January 2, 2027</div>
+          </div>
+          <div class="cl-body">
+            <h2>One unified Material 3 Expressive suite everywhere.</h2>
+            <p>Desktop Companion (macOS &amp; Windows), Web App (Desktop &amp; iPhone PWA), and Android now share the exact same borderless tonal design, live waveform Audio Recorder, inline row Rename &amp; Delete, and version number.</p>
+            <div class="cl-shot">
+              <img src="../assets/screenshots/v120-desktop-editor.jpg" alt="AI Recorder v1.2.0 unified desktop editor" class="zoomable" />
+            </div>
+            <div class="cl-group">
+              <span class="cl-tag new">New</span>
+              <ul>
+                <li>Live Audio Recorder Studio added to macOS &amp; Windows Companion and Web App (44-bar waveform, pause/resume/stop, instant Delete, and auto `.m4a` conversion).</li>
+                <li>Inline Rename &amp; Delete buttons added directly onto every Recordings &amp; Transcripts row across Web and Desktop Companion.</li>
+                <li>Offline TinyASR engine and Voice Quality Analyzer integrated across Android and Desktop.</li>
+                <li>Visible `v1.2.0` version pill added to topbar and Settings on Web and Desktop Companion.</li>
+              </ul>
+            </div>
+            <div class="cl-group">
+              <span class="cl-tag imp">Improved</span>
+              <ul>
+                <li>Full-width borderless writing canvas on Desktop Web &amp; Companion (zero wasted side gutters, single-line 54px toolbar).</li>
+                <li>Swipeable paginated Book Reader on mobile Web with clean formatted bold speakers.</li>
+                <li>Cross-platform `ffmpeg-static` resolution fixes macOS waveform &amp; audio conversion paths.</li>
+                <li>Android M3 Expressive redesign across Home, Record, Recordings, Scan &amp; OCR, YouTube, Settings, and Transcripts with spring motion tokens.</li>
+              </ul>
+            </div>
+            <div class="cl-group">
+              <span class="cl-tag fix">Fixed</span>
+              <ul>
+                <li>Fixed iOS standalone PWA white bottom bar clipping `Start Recording`.</li>
+                <li>Fixed Desktop Settings dropdown chevron tiling after tonal background update.</li>
+                <li>Fixed Android fresh-install Cloud Sync storage fallback when All Files Access isn't granted yet.</li>
+              </ul>
+            </div>
+          </div>
+        </article>
+
+        <article class="cl-entry blur-reveal">
+          <div class="cl-meta">
+            <div class="cl-ver">v1.1.9</div>
+            <div class="cl-date">December 2026</div>
+          </div>
+          <div class="cl-body">
+            <h2>Zero-omission AI Rewrite, Dual Monitor Studio &amp; Designer Mode.</h2>
+            <p>Built for long-form books and interviews with strict content preservation, second-display editing, and a clean full-bleed reading layout.</p>
+            <div class="cl-shot">
+              <img src="../assets/screenshots/desktop-book.jpg" alt="Two-page Book Studio in v1.1.9" class="zoomable" />
+            </div>
+            <div class="cl-group">
+              <span class="cl-tag new">New</span>
+              <ul>
+                <li>Warning modal before full-document AI Rewrite with `Ctrl+Z` undo and strict zero-omission rules.</li>
+                <li>Permanent `Revert to Original` snapshot option inside More menu.</li>
+                <li>Premiere Pro-style Dual Monitor Studio with automatic bigger-screen detection and clean Book View output.</li>
+                <li>Designer Mode right-hand editing toolbar for Book Studio typography &amp; layout.</li>
+              </ul>
+            </div>
+          </div>
+        </article>
+
+        <article class="cl-entry blur-reveal">
+          <div class="cl-meta">
+            <div class="cl-ver">v1.1.7</div>
+            <div class="cl-date">December 2026</div>
+          </div>
+          <div class="cl-body">
+            <h2>Global 20-language expansion.</h2>
+            <p>AI Recorder expanded beyond Malayalam &amp; English so speakers of Hindi, Tamil, Telugu, Kannada, Bengali, Gujarati, Chinese, Japanese, Arabic, French, Spanish, German, Russian, and more can switch everything from one dropdown.</p>
+            <div class="cl-group">
+              <span class="cl-tag new">New</span>
+              <ul>
+                <li>Dynamic phonetic keyboard labels (`Hinglish`, `Tenglish`, `Kanglish`, `Tanglish`, `Manglish`, `Pinyin`, `Romaji`, `Arabizi`).</li>
+                <li>Region &amp; Language pill in topbar for instant awareness.</li>
+                <li>Redesigned Settings modal and More menu with crisp padding and hierarchy.</li>
+              </ul>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="mega-footer" data-nav-polarity="dark">
+    <div class="container">
+      <div class="footer-top-row">
+        <div class="footer-brand-col">
+          <svg width="36" height="36" viewBox="0 0 256 256" aria-hidden="true">
+            <rect x="4" y="4" width="248" height="248" rx="58" fill="#181629"/>
+            <rect x="44" y="90" width="24" height="76" rx="12" fill="#B69DFF"/>
+            <rect x="80" y="62" width="24" height="132" rx="12" fill="#7170FF"/>
+            <rect x="116" y="40" width="24" height="176" rx="12" fill="#B69DFF"/>
+            <rect x="152" y="70" width="24" height="116" rx="12" fill="#7170FF"/>
+            <rect x="188" y="98" width="24" height="60" rx="12" fill="#B69DFF"/>
+          </svg>
+          <p>Free, open-source software by Faith Poovathingal. Zero analytics, zero tracking cookies.</p>
+        </div>
+        <div class="footer-nav-cols">
+          <div class="footer-col">
+            <h4>Product</h4>
+            <a href="../#studio">Interactive Studio</a>
+            <a href="../#downloads">Downloads</a>
+            <a href="../app/">Web App</a>
+          </div>
+          <div class="footer-col">
+            <h4>Learn</h4>
+            <a href="../blog/">Feature Guide</a>
+            <a href="./">Changelog</a>
+            <a href="../#faq">FAQ</a>
+          </div>
+        </div>
+      </div>
+      <div class="mega-wordmark" aria-hidden="true">AI Recorder</div>
+      <div class="footer-bottom-row">
+        <span>© 2027 Faith Poovathingal · MIT License</span>
+        <div class="footer-bottom-links">
+          <a href="../legal/privacy.html">Privacy</a>
+          <a href="../legal/terms.html">Terms</a>
+          <a href="../legal/cookies.html">Cookies</a>
+          <a href="../legal/refund.html">Refunds</a>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <div class="lightbox" id="lightbox" hidden role="dialog" aria-modal="true" aria-label="Image preview">
+    <button class="lightbox-close" id="lightbox-close" aria-label="Close preview">&times;</button>
+    <img id="lightbox-img" alt="" />
+    <p class="lightbox-caption" id="lightbox-caption"></p>
+  </div>
+
+  <script src="../motion.js"></script>
+</body>
+</html>

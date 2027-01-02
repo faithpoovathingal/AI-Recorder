@@ -1,99 +1,126 @@
-/* Shared styles for AI Recorder legal & compliance pages */
+/* Shared styles for AI Recorder legal & compliance pages — unified rounded paper sheet aesthetic */
+body { background: var(--ink-bg); color: var(--paper-ink); }
 .legal-wrap {
-  padding: 56px 0 84px;
+  padding: 118px 0 92px;
+  background: var(--paper);
+  border-radius: 0 0 var(--sheet-r) var(--sheet-r);
+  position: relative;
+  z-index: 2;
 }
 .legal-header {
-  padding-bottom: 28px;
-  border-bottom: 1px solid var(--outline);
-  margin-bottom: 36px;
+  padding-bottom: 26px;
+  border-bottom: 1px solid var(--paper-line-strong);
+  margin-bottom: 34px;
 }
 .legal-header h1 {
   margin: 0 0 10px;
-  font-family: var(--font-serif);
-  font-size: clamp(2rem, 4vw, 2.9rem);
-  font-weight: 500;
-  letter-spacing: -0.025em;
-  line-height: 1.1;
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 4.2vw, 3.1rem);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1.06;
+  color: var(--paper-ink);
 }
 .legal-updated {
   margin: 0;
   font-family: var(--font-mono);
   font-size: 0.78rem;
-  color: var(--text-subtle);
+  color: var(--paper-subtle);
+}
+.legal-body {
+  background: #FFFFFF;
+  border-radius: 28px;
+  padding: clamp(24px, 4vw, 44px);
+  box-shadow: 0 16px 40px -24px rgba(19, 19, 26, 0.14);
 }
 .legal-body h2 {
-  margin: 34px 0 10px;
+  margin: 30px 0 10px;
+  font-family: var(--font-display);
   font-size: 1.18rem;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  color: var(--text);
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: var(--paper-ink);
 }
+.legal-body h2:first-child { margin-top: 0; }
 .legal-body p,
 .legal-body li {
   font-size: 0.94rem;
-  line-height: 1.7;
-  color: var(--text-muted);
+  line-height: 1.72;
+  color: var(--paper-muted);
 }
 .legal-body p { margin: 0 0 12px; }
 .legal-body ul { margin: 0 0 14px; padding-left: 20px; }
 .legal-body li { margin-bottom: 6px; }
-.legal-body strong { color: var(--text); font-weight: 600; }
-.legal-body a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+.legal-body strong { color: var(--paper-ink); font-weight: 600; }
+.legal-body a { color: var(--brand-deep); text-decoration: underline; text-underline-offset: 2px; }
 .legal-note {
   margin: 20px 0;
   padding: 16px 20px;
-  border-radius: var(--radius);
-  background: var(--surface);
-  border: 1px solid var(--outline-strong);
+  border-radius: 18px;
+  background: rgba(113, 112, 255, 0.08);
+  border-left: 3px solid var(--brand-deep);
   font-size: 0.9rem;
   line-height: 1.6;
-  color: var(--text-muted);
+  color: var(--paper-ink);
 }
-.legal-note strong { color: var(--text); }
 .legal-table-wrap {
   margin: 16px 0 22px;
   overflow-x: auto;
-  border: 1px solid var(--outline);
-  border-radius: var(--radius);
-  background: var(--surface);
+  border-radius: 18px;
+  background: var(--paper);
 }
-.legal-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.88rem;
-}
-.legal-table th,
-.legal-table td {
+.legal-table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+.legal-table th, .legal-table td {
   text-align: left;
   padding: 12px 14px;
-  border-bottom: 1px solid var(--outline);
+  border-bottom: 1px solid var(--paper-line);
   vertical-align: top;
 }
 .legal-table tr:last-child td { border-bottom: none; }
-.legal-table th {
-  font-size: 0.78rem;
-  font-weight: 600;
-  color: var(--text);
-  background: var(--surface-elevated);
-}
-.legal-table td { color: var(--text-muted); }
-.legal-nav-pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 18px;
-}
+.legal-table th { font-size: 0.78rem; font-weight: 700; color: var(--paper-ink); background: rgba(113, 112, 255, 0.08); }
+.legal-table td { color: var(--paper-muted); }
+.legal-nav-pills { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
 .legal-nav-pills a {
   font-size: 0.82rem;
-  padding: 5px 12px;
-  border-radius: 7px;
-  border: 1px solid var(--outline);
-  background: var(--surface);
-  color: var(--text-muted);
+  font-weight: 600;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: #FFFFFF;
+  color: var(--paper-muted);
+  box-shadow: 0 2px 8px rgba(19, 19, 26, 0.06);
 }
-.legal-nav-pills a:hover,
-.legal-nav-pills a[aria-current="page"] {
-  border-color: var(--outline-strong);
-  color: var(--text);
-  background: var(--surface-elevated);
+.legal-nav-pills a:hover, .legal-nav-pills a[aria-current="page"] {
+  background: var(--brand-deep);
+  color: #FFFFFF;
 }
+/* Keep legacy navbar inside legal HTML pages crisp & readable on paper */
+.navbar {
+  background: rgba(244, 243, 249, 0.88);
+  backdrop-filter: blur(18px);
+  border-bottom: 1px solid var(--paper-line);
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  padding: 12px 0;
+}
+.nav-inner { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.brand { display: inline-flex; align-items: center; gap: 8px; font-family: var(--font-display); font-weight: 700; color: var(--paper-ink); }
+.nav-links { display: flex; gap: 18px; font-size: 0.86rem; color: var(--paper-muted); }
+.nav-links a:hover { color: var(--brand-deep); }
+.nav-actions { display: flex; gap: 8px; align-items: center; }
+.btn { display: inline-flex; align-items: center; padding: 8px 14px; border-radius: 999px; font-size: 0.82rem; font-weight: 600; }
+.btn-primary { background: var(--paper-ink); color: #FFFFFF; }
+.btn-ghost { background: rgba(113, 112, 255, 0.10); color: var(--brand-deep); }
+.icon-btn, .mobile-menu-btn, .mobile-nav { display: none; }
+.footer {
+  background: linear-gradient(180deg, #0D0D14 0%, #07070B 100%);
+  color: var(--ink-muted);
+  padding: 72px 0 36px;
+  margin-top: -36px;
+}
+.footer-inner { display: flex; justify-content: space-between; gap: 24px; flex-wrap: wrap; }
+.footer-links { display: flex; gap: 16px; flex-wrap: wrap; font-size: 0.82rem; }
+.footer-links a:hover { color: var(--brand-bright); }
+.app-logo-mark .logo-bg { fill: #161425; }
+.app-logo-mark .logo-bar { fill: #B69DFF; }
+.version-pill { font-family: var(--font-mono); font-size: 0.7rem; padding: 2px 7px; border-radius: 999px; background: rgba(113, 112, 255, 0.12); color: var(--brand-deep); }
