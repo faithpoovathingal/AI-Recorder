@@ -22,6 +22,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,14 +48,19 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccessTime
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import androidx.compose.material.icons.automirrored.outlined.MergeType
+import androidx.compose.material.icons.automirrored.outlined.Undo
 import androidx.compose.material.icons.outlined.Computer
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.MergeType
 import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.PictureAsPdf
@@ -108,12 +114,17 @@ import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import com.faithpoovathingal.airecorder.data.asr.TinyAsrEngine
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.material3.OutlinedButton
 import com.faithpoovathingal.airecorder.data.audio.AIRecorderStorage
 import com.faithpoovathingal.airecorder.data.audio.RecordingsRepository
+import com.faithpoovathingal.airecorder.data.audio.VoiceQualityAnalyzer
 import com.faithpoovathingal.airecorder.data.docx.DocxWriter
 import com.faithpoovathingal.airecorder.data.gemini.GeminiTranscriber
 import com.faithpoovathingal.airecorder.data.cloudsync.CloudSyncManager
@@ -130,6 +141,9 @@ import com.faithpoovathingal.airecorder.ui.theme.Background
 import com.faithpoovathingal.airecorder.ui.theme.DownloadGreen
 import com.faithpoovathingal.airecorder.ui.theme.LocalAccent
 import com.faithpoovathingal.airecorder.ui.theme.Outline
+import com.faithpoovathingal.airecorder.ui.theme.groupedItemShape
+import com.faithpoovathingal.airecorder.ui.theme.pressScale
+import com.faithpoovathingal.airecorder.ui.theme.rememberPressMorphShape
 import com.faithpoovathingal.airecorder.ui.theme.ShareBlue
 import com.faithpoovathingal.airecorder.ui.theme.Surface
 import com.faithpoovathingal.airecorder.ui.theme.SurfaceElevated
@@ -146,6 +160,7 @@ import kotlinx.coroutines.withContext
 
 sealed interface TranscriptState {
     data class Loading(val message: String, val partialText: String? = null) : TranscriptState
+    data class ChooseMode(val report: VoiceQualityAnalyzer.Report?) : TranscriptState
     data class QuotaLimit(val secondsLeft: Long, val details: String) : TranscriptState
     data class Success(val transcript: String, val docxFile: File, val pdfFile: File) : TranscriptState
     data class Error(val message: String) : TranscriptState
@@ -169,6 +184,7 @@ fun TranscriptScreen(
     var currentPdf by remember { mutableStateOf<File?>(null) }
     var currentTxt by remember { mutableStateOf<File?>(null) }
     var retryTrigger by remember { mutableIntStateOf(0) }
+    var selectedMode by remember { mutableStateOf<VoiceQualityAnalyzer.Recommendation?>(null) }
     var saveStatus by remember { mutableStateOf("") }
     var hasPendingEdit by remember { mutableStateOf(false) }
 
@@ -194,6 +210,10 @@ fun TranscriptScreen(
     var showLinkAudioDialog by remember { mutableStateOf(false) }
     var showFullRewriteConfirm by remember { mutableStateOf(false) }
     var showRevertOriginalConfirm by remember { mutableStateOf(false) }
+    var showRenameDialog by remember { mutableStateOf(false) }
+    var renameDraft by remember { mutableStateOf(title) }
+    var showDeleteConfirm by remember { mutableStateOf(false) }
+    var displayTitle by remember(title) { mutableStateOf(title) }
 
     // Preview vs Editor mode + Audio Player state
     var previewMode by remember { mutableStateOf(true) }
@@ -377,13 +397,14 @@ fun TranscriptScreen(
         }
     }
 
-    LaunchedEffect(sourcePath, retryTrigger) {
+    LaunchedEffect(sourcePath, retryTrigger, selectedMode) {
         val docxFile = File(docsDir, "$cleanTitle.docx")
         val pdfFile = File(docsDir, "$cleanTitle.pdf")
         val txtFile = File(docsDir, "$cleanTitle.txt")
+        val segFile = File(docsDir, "${cleanTitle}_segments.json")
 
         // If opening an existing transcript (not manual retry), load from disk instantly!
-        if (retryTrigger == 0 && txtFile.exists()) {
+        if (retryTrigger == 0 && selectedMode == null && txtFile.exists()) {
             val cachedText = runCatching { txtFile.readText() }.getOrDefault("")
             if (cachedText.isNotBlank()) {
                 withContext(Dispatchers.IO) {
@@ -399,19 +420,49 @@ fun TranscriptScreen(
             }
         }
 
-        state = TranscriptState.Loading("Preparing audio file...")
+        // First analyze voice clarity & distance (near vs far) and suggest Offline (TinyASR) vs Online (Gemini)
+        if (selectedMode == null) {
+            state = TranscriptState.Loading("Analyzing voice clarity & mic distance...")
+            val isYt = sourcePath.contains("extraction", ignoreCase = true) || sourcePath.contains("youtube", ignoreCase = true)
+            val report = withContext(Dispatchers.IO) {
+                VoiceQualityAnalyzer.analyze(context, sourcePath, isYouTube = isYt)
+            }
+            state = TranscriptState.ChooseMode(report)
+            return@LaunchedEffect
+        }
+
+        val mode = selectedMode!!
+        state = TranscriptState.Loading(
+            if (mode == VoiceQualityAnalyzer.Recommendation.OFFLINE) "Preparing offline TinyASR..."
+            else "Preparing audio file..."
+        )
         withContext(Dispatchers.IO) {
-            val apiKeys = runCatching { SettingsStore(context).geminiApiKeys.first() }
-                .getOrDefault(listOf(GeminiTranscriber.DEFAULT_API_KEY))
-            val res = GeminiTranscriber.transcribe(
-                context = context,
-                source = sourcePath,
-                apiKeys = apiKeys,
-                language = appLanguage,
-                onProgress = { msg, partial ->
-                    state = TranscriptState.Loading(msg, partial)
-                },
-            )
+            val res: Result<String> = if (mode == VoiceQualityAnalyzer.Recommendation.OFFLINE) {
+                TinyAsrEngine.transcribe(
+                    context = context,
+                    source = sourcePath,
+                    language = appLanguage,
+                    contextTitle = cleanTitle,
+                    onProgress = { msg -> state = TranscriptState.Loading(msg) },
+                ).map { out ->
+                    if (out.segmentsJson.isNotBlank() && out.segmentsJson != "[]") {
+                        runCatching { segFile.writeText(out.segmentsJson) }
+                    }
+                    out.text
+                }
+            } else {
+                val apiKeys = runCatching { SettingsStore(context).geminiApiKeys.first() }
+                    .getOrDefault(listOf(GeminiTranscriber.DEFAULT_API_KEY))
+                GeminiTranscriber.transcribe(
+                    context = context,
+                    source = sourcePath,
+                    apiKeys = apiKeys,
+                    language = appLanguage,
+                    onProgress = { msg, partial ->
+                        state = TranscriptState.Loading(msg, partial)
+                    },
+                )
+            }
 
             res.fold(
                 onSuccess = { transcriptText ->
@@ -474,40 +525,158 @@ fun TranscriptScreen(
             Modifier
                 .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.systemBars)
-                .padding(horizontal = 20.dp),
+                .padding(horizontal = 18.dp),
         ) {
-            AppHeader(onBack)
-
-            Spacer(Modifier.height(8.dp))
-            Text(
-                "${appLanguage.name.substringBefore(" (")} Transcript",
-                style = MaterialTheme.typography.headlineMedium,
-                color = TextPrimary,
-            )
-            Spacer(Modifier.height(4.dp))
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    title,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = TextSecondary,
-                    modifier = Modifier.weight(1f, fill = false),
-                    maxLines = 1,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                )
-                Text(
-                    "${appLanguage.region}${appLanguage.keyboardLabel?.let { " · $it" } ?: ""}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = accent.base,
+            // Single compact editorial header (replaces 3 stacked headers & reclaims ~100dp of reading space)
+            val wordCount = remember(editorValue.text) {
+                editorValue.text.trim().split(Regex("\\s+")).count { it.isNotBlank() }
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 6.dp, bottom = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(onClick = onBack, modifier = Modifier.size(38.dp)) {
+                    Icon(
+                        Icons.AutoMirrored.Outlined.ArrowBack,
+                        contentDescription = "Back",
+                        tint = TextPrimary,
+                    )
+                }
+                Spacer(Modifier.width(4.dp))
+                Column(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(accent.base.copy(alpha = 0.12f))
-                        .padding(horizontal = 8.dp, vertical = 2.dp),
-                )
+                        .weight(1f)
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable(enabled = state is TranscriptState.Success) {
+                            renameDraft = displayTitle
+                            showRenameDialog = true
+                        }
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                ) {
+                    Text(
+                        text = displayTitle,
+                        style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp, fontWeight = FontWeight.SemiBold),
+                        color = TextPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    val metaParts = buildList {
+                        add(appLanguage.name.substringBefore(" ("))
+                        if (state is TranscriptState.Success && wordCount > 0) add("$wordCount words")
+                        if (saveStatus.isNotBlank()) add(saveStatus)
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = metaParts.joinToString(" · "),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (saveStatus == "Saved") com.faithpoovathingal.airecorder.ui.theme.DownloadGreen else TextSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                if (aiRewriting) {
+                    Spacer(Modifier.width(8.dp))
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp,
+                        color = Color(0xFFEC4899),
+                    )
+                }
             }
 
-            Spacer(Modifier.height(16.dp))
-
             when (val s = state) {
+                is TranscriptState.ChooseMode -> {
+                    val qa = s.report
+                    val rec = qa?.recommended ?: VoiceQualityAnalyzer.Recommendation.ONLINE
+                    val isRecOffline = rec == VoiceQualityAnalyzer.Recommendation.OFFLINE
+                    val badgeColor = if (isRecOffline) DownloadGreen else accent.base
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(18.dp))
+                                .background(badgeColor.copy(alpha = 0.09f))
+                                .border(1.dp, badgeColor.copy(alpha = 0.42f), RoundedCornerShape(18.dp))
+                                .padding(18.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                text = if (isRecOffline) "✓ Offline Recommended (TinyASR)" else "✦ Online Recommended (Gemini)",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = badgeColor,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            if (qa != null) {
+                                Text(
+                                    text = "${qa.distance.label} · Clarity ${qa.clarityScore}/100 · SNR ${qa.snrDb.toInt()} dB",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = TextPrimary,
+                                )
+                                Text(
+                                    text = qa.reason,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = TextSecondary,
+                                )
+                            } else {
+                                Text(
+                                    text = "Choose how to transcribe this audio. Online Gemini handles noisy or multi-speaker interviews best; Offline TinyASR is fast, free & private.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = TextSecondary,
+                                )
+                            }
+                        }
+
+                        // Offline (TinyASR) button
+                        if (isRecOffline) {
+                            PrimaryButton(
+                                text = "Offline · TinyASR (Recommended)",
+                                onClick = { selectedMode = VoiceQualityAnalyzer.Recommendation.OFFLINE },
+                            )
+                        } else {
+                            OutlinedButton(
+                                onClick = { selectedMode = VoiceQualityAnalyzer.Recommendation.OFFLINE },
+                                shape = RoundedCornerShape(14.dp),
+                                border = BorderStroke(1.dp, Outline),
+                                modifier = Modifier.fillMaxWidth().height(52.dp),
+                            ) {
+                                Text("Offline · TinyASR (~37 MB pack, free)", color = TextPrimary)
+                            }
+                        }
+
+                        // Online (Gemini) button
+                        if (!isRecOffline) {
+                            PrimaryButton(
+                                text = "Online · Gemini AI (Recommended)",
+                                onClick = { selectedMode = VoiceQualityAnalyzer.Recommendation.ONLINE },
+                            )
+                        } else {
+                            OutlinedButton(
+                                onClick = { selectedMode = VoiceQualityAnalyzer.Recommendation.ONLINE },
+                                shape = RoundedCornerShape(14.dp),
+                                border = BorderStroke(1.dp, Outline),
+                                modifier = Modifier.fillMaxWidth().height(52.dp),
+                            ) {
+                                Text("Online · Gemini AI (Speaker labels & best names)", color = TextPrimary)
+                            }
+                        }
+
+                        Text(
+                            text = "Tip: TinyASR downloads only once for your selected language (~37 MB) and runs completely offline at high speed with word-level timestamps.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextSecondary,
+                        )
+                    }
+                }
+
                 is TranscriptState.Loading -> {
                     Column(
                         modifier = Modifier
@@ -717,85 +886,6 @@ fun TranscriptScreen(
                             .weight(1f)
                             .fillMaxWidth(),
                     ) {
-                        // Top row: Preview / Editor segmented toggle + subtle save/rewrite status
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(20.dp))
-                                    .background(Surface)
-                                    .border(1.dp, Outline, RoundedCornerShape(20.dp))
-                                    .padding(3.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(17.dp))
-                                        .background(if (previewMode) accent.base.copy(alpha = 0.2f) else Color.Transparent)
-                                        .clickable { previewMode = true }
-                                        .padding(horizontal = 12.dp, vertical = 5.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Icon(
-                                        Icons.Outlined.Visibility,
-                                        null,
-                                        tint = if (previewMode) accent.base else TextSecondary,
-                                        modifier = Modifier.size(14.dp),
-                                    )
-                                    Spacer(Modifier.width(5.dp))
-                                    Text(
-                                        "Preview",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = if (previewMode) accent.base else TextSecondary,
-                                    )
-                                }
-                                Row(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(17.dp))
-                                        .background(if (!previewMode) accent.base.copy(alpha = 0.2f) else Color.Transparent)
-                                        .clickable { previewMode = false }
-                                        .padding(horizontal = 12.dp, vertical = 5.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Icon(
-                                        Icons.Outlined.Edit,
-                                        null,
-                                        tint = if (!previewMode) accent.base else TextSecondary,
-                                        modifier = Modifier.size(14.dp),
-                                    )
-                                    Spacer(Modifier.width(5.dp))
-                                    Text(
-                                        "Editor",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = if (!previewMode) accent.base else TextSecondary,
-                                    )
-                                }
-                            }
-
-                            if (saveStatus.isNotBlank()) {
-                                Spacer(Modifier.width(8.dp))
-                                Text(
-                                    "· $saveStatus",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = if (saveStatus == "Saved") DownloadGreen else TextSecondary,
-                                )
-                            }
-                            Spacer(Modifier.weight(1f))
-                            if (aiRewriting) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(14.dp),
-                                    strokeWidth = 2.dp,
-                                    color = Color(0xFFEC4899),
-                                )
-                                Spacer(Modifier.width(6.dp))
-                                Text("Rewriting...", style = MaterialTheme.typography.labelSmall, color = Color(0xFFEC4899))
-                            }
-                        }
-
-                        Spacer(Modifier.height(8.dp))
-
                         if (previewMode) {
                             // PREVIEW MODE: Audio player + timestamped (or proportionally mapped) segments
                             val segments = remember(editorValue.text, audioDurationMs) {
@@ -819,10 +909,9 @@ fun TranscriptScreen(
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clip(RoundedCornerShape(14.dp))
+                                        .clip(RoundedCornerShape(20.dp))
                                         .background(Surface)
-                                        .border(1.dp, Outline, RoundedCornerShape(14.dp))
-                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                        .padding(horizontal = 14.dp, vertical = 12.dp),
                                 ) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
@@ -922,10 +1011,9 @@ fun TranscriptScreen(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clip(RoundedCornerShape(14.dp))
+                                        .clip(RoundedCornerShape(18.dp))
                                         .background(Surface)
-                                        .border(1.dp, Outline, RoundedCornerShape(14.dp))
-                                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                                        .padding(horizontal = 14.dp, vertical = 11.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Icon(Icons.Outlined.PlayArrow, null, tint = TextSecondary, modifier = Modifier.size(20.dp))
@@ -955,19 +1043,21 @@ fun TranscriptScreen(
                                 modifier = Modifier
                                     .weight(1f)
                                     .fillMaxWidth(),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.5.dp),
                             ) {
                                 itemsIndexed(segments) { idx, seg ->
                                     val isActive = idx == activeIndex
+                                    val parsedSeg = remember(seg.text) { parseDisplaySegment(seg.text) }
+                                    val segShape = groupedItemShape(idx, segments.size, outer = 20.dp, inner = 6.dp)
                                     Column(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .background(if (isActive) accent.base.copy(alpha = 0.16f) else Surface)
+                                            .clip(segShape)
+                                            .background(if (isActive) accent.base.copy(alpha = 0.14f) else Surface)
                                             .border(
-                                                1.dp,
-                                                if (isActive) accent.base else Outline,
-                                                RoundedCornerShape(12.dp),
+                                                width = if (isActive) 1.dp else 0.dp,
+                                                color = if (isActive) accent.base.copy(alpha = 0.65f) else Color.Transparent,
+                                                shape = segShape,
                                             )
                                             .clickable(enabled = mediaPlayer != null && seg.startMs >= 0L) {
                                                 val mp = mediaPlayer ?: return@clickable
@@ -983,274 +1073,61 @@ fun TranscriptScreen(
                                                     }
                                                 }
                                             }
-                                            .padding(12.dp),
+                                            .padding(horizontal = 16.dp, vertical = 13.dp),
                                     ) {
-                                        if (seg.timeLabel.isNotBlank()) {
-                                            Text(
-                                                seg.timeLabel,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = if (isActive) accent.base else TextSecondary,
-                                            )
-                                            Spacer(Modifier.height(4.dp))
+                                        if (parsedSeg.speaker.isNotBlank() || seg.timeLabel.isNotBlank()) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                            ) {
+                                                if (parsedSeg.speaker.isNotBlank()) {
+                                                    val spkColor = if (parsedSeg.speakerNum % 2 == 0) DownloadGreen else accent.base
+                                                    Text(
+                                                        parsedSeg.speaker,
+                                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                                        color = spkColor,
+                                                        modifier = Modifier
+                                                            .clip(RoundedCornerShape(50))
+                                                            .background(spkColor.copy(alpha = 0.12f))
+                                                            .padding(horizontal = 9.dp, vertical = 2.dp),
+                                                    )
+                                                } else {
+                                                    Spacer(Modifier.width(1.dp))
+                                                }
+                                                if (seg.timeLabel.isNotBlank()) {
+                                                    Text(
+                                                        seg.timeLabel,
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        fontWeight = FontWeight.Medium,
+                                                        color = if (isActive) accent.base else TextSecondary.copy(alpha = 0.8f),
+                                                    )
+                                                }
+                                            }
+                                            Spacer(Modifier.height(6.dp))
                                         }
                                         Text(
-                                            seg.text,
-                                            style = MaterialTheme.typography.bodyMedium.copy(
-                                                lineHeight = 22.sp,
-                                                fontWeight = if (isActive) FontWeight.Medium else FontWeight.Normal,
-                                            ),
+                                            parsedSeg.body,
+                                            style = if (parsedSeg.isHeading) {
+                                                MaterialTheme.typography.titleMedium.copy(
+                                                    fontSize = 16.5.sp,
+                                                    lineHeight = 24.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                )
+                                            } else {
+                                                MaterialTheme.typography.bodyLarge.copy(
+                                                    fontSize = 15.sp,
+                                                    lineHeight = 25.sp,
+                                                    fontWeight = if (isActive) FontWeight.Medium else FontWeight.Normal,
+                                                )
+                                            },
                                             color = TextPrimary,
                                         )
                                     }
                                 }
                             }
                         } else {
-                            // EDITOR MODE: Maximized editor + toolbar (segments & audio player hidden)
-
-                        // Minimal, uncluttered editor toolbar: Manglish | Voice Type | AI Rewrite | (Undo) | More
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .horizontalScroll(rememberScrollState()),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                // Phonetic keyboard toggle chip (shown when selected language supports transliteration)
-                                if (activeItc != null) Row(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(20.dp))
-                                        .background(if (manglishOn) accent.base.copy(alpha = 0.16f) else Surface)
-                                        .border(
-                                            1.dp,
-                                            if (manglishOn) accent.base else Outline,
-                                            RoundedCornerShape(20.dp),
-                                        )
-                                        .clickable {
-                                            manglishOn = !manglishOn
-                                            if (!manglishOn) {
-                                                manglishWord = ""
-                                                manglishWordRange = null
-                                                manglishSuggestions = emptyList()
-                                            }
-                                        }
-                                        .padding(horizontal = 10.dp, vertical = 6.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Icon(
-                                        Icons.Outlined.Translate,
-                                        null,
-                                        tint = if (manglishOn) accent.base else TextSecondary,
-                                        modifier = Modifier.size(15.dp),
-                                    )
-                                    Spacer(Modifier.width(5.dp))
-                                    Text(
-                                        if (manglishOn) "$activeKbLabel ON" else activeKbLabel,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = if (manglishOn) accent.base else TextSecondary,
-                                    )
-                                }
-
-                                // Mic voice-to-text chip
-                                Row(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(20.dp))
-                                        .background(if (micListening) YouTubeRed.copy(alpha = 0.16f) else Surface)
-                                        .border(
-                                            1.dp,
-                                            if (micListening) YouTubeRed else Outline,
-                                            RoundedCornerShape(20.dp),
-                                        )
-                                        .clickable {
-                                            if (micListening) {
-                                                speechRecognizer.stop()
-                                                micPartial = ""
-                                            } else {
-                                                val hasPerm = ContextCompat.checkSelfPermission(
-                                                    context,
-                                                    Manifest.permission.RECORD_AUDIO,
-                                                ) == PackageManager.PERMISSION_GRANTED
-                                                if (hasPerm) {
-                                                    speechRecognizer.start()
-                                                } else {
-                                                    micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                                                }
-                                            }
-                                        }
-                                        .padding(horizontal = 10.dp, vertical = 6.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Icon(
-                                        if (micListening) Icons.Outlined.Stop else Icons.Outlined.Mic,
-                                        null,
-                                        tint = if (micListening) YouTubeRed else TextSecondary,
-                                        modifier = Modifier.size(15.dp),
-                                    )
-                                    Spacer(Modifier.width(5.dp))
-                                    Text(
-                                        if (micListening) "Listening…" else "Voice Type",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = if (micListening) YouTubeRed else TextSecondary,
-                                    )
-                                }
-
-                                // AI Rewrite chip (USP gradient accent matching text shimmer)
-                                val aiBorderBrush = Brush.linearGradient(
-                                    colors = listOf(Color(0xFF7C5CFC), Color(0xFFEC4899), Color(0xFF38BDF8), Color(0xFF7C5CFC)),
-                                )
-                                val aiBgBrush = Brush.linearGradient(
-                                    colors = if (aiRewriting) {
-                                        listOf(Color(0xFF7C5CFC).copy(alpha = 0.26f), Color(0xFFEC4899).copy(alpha = 0.24f), Color(0xFF38BDF8).copy(alpha = 0.22f))
-                                    } else {
-                                        listOf(Color(0xFF7C5CFC).copy(alpha = 0.14f), Color(0xFFEC4899).copy(alpha = 0.10f), Color(0xFF38BDF8).copy(alpha = 0.10f))
-                                    },
-                                )
-                                Row(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(20.dp))
-                                        .background(aiBgBrush)
-                                        .border(
-                                            1.4.dp,
-                                            aiBorderBrush,
-                                            RoundedCornerShape(20.dp),
-                                        )
-                                        .clickable(enabled = !aiRewriting) {
-                                            val sel = editorValue.selection
-                                            val s = minOf(sel.start, sel.end).coerceIn(0, editorValue.text.length)
-                                            val e = maxOf(sel.start, sel.end).coerceIn(0, editorValue.text.length)
-                                            if (s == e || editorValue.text.substring(s, e).isBlank()) {
-                                                if (editorValue.text.isBlank()) {
-                                                    Toast.makeText(context, "This transcript is empty.", Toast.LENGTH_SHORT).show()
-                                                } else {
-                                                    showFullRewriteConfirm = true
-                                                }
-                                                return@clickable
-                                            }
-                                            val fullBefore = editorValue.text
-                                            val selectedPart = fullBefore.substring(s, e)
-                                            val ctxBefore = fullBefore.substring(0, s)
-                                            val ctxAfter = fullBefore.substring(e)
-                                            rewritingRange = s..e
-                                            aiRewriting = true
-                                            scope.launch {
-                                                val keys = runCatching { SettingsStore(context).geminiApiKeys.first() }
-                                                    .getOrDefault(emptyList())
-                                                val res = GeminiTranscriber.rewriteAsBookNarrative(
-                                                    selectedText = selectedPart,
-                                                    apiKeys = keys,
-                                                    contextBefore = ctxBefore,
-                                                    contextAfter = ctxAfter,
-                                                    language = appLanguage,
-                                                )
-                                                aiRewriting = false
-                                                rewritingRange = null
-                                                res.fold(
-                                                    onSuccess = { rewritten ->
-                                                        undoRewriteText = fullBefore
-                                                        val updated = fullBefore.replaceRange(s, e, rewritten)
-                                                        editorValue = TextFieldValue(updated, TextRange(s, s + rewritten.length))
-                                                        hasPendingEdit = true
-                                                        Toast.makeText(context, "Rewritten ✓ (tap Undo to revert)", Toast.LENGTH_SHORT).show()
-                                                    },
-                                                    onFailure = { err ->
-                                                        Toast.makeText(context, err.message ?: "AI Rewrite failed", Toast.LENGTH_LONG).show()
-                                                    },
-                                                )
-                                            }
-                                        }
-                                        .padding(horizontal = 10.dp, vertical = 6.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Icon(
-                                        Icons.Outlined.AutoAwesome,
-                                        null,
-                                        tint = if (aiRewriting) Color(0xFFEC4899) else accent.base,
-                                        modifier = Modifier.size(15.dp),
-                                    )
-                                    Spacer(Modifier.width(5.dp))
-                                    Text(
-                                        "AI Rewrite",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = if (aiRewriting) Color(0xFFEC4899) else TextPrimary,
-                                    )
-                                }
-
-                                if (undoRewriteText != null) {
-                                    Row(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(20.dp))
-                                            .background(VocalsAmber.copy(alpha = 0.15f))
-                                            .border(1.dp, VocalsAmber.copy(alpha = 0.5f), RoundedCornerShape(20.dp))
-                                            .clickable {
-                                                undoRewriteText?.let { prev ->
-                                                    editorValue = TextFieldValue(prev, TextRange(prev.length))
-                                                    hasPendingEdit = true
-                                                }
-                                                undoRewriteText = null
-                                            }
-                                            .padding(horizontal = 10.dp, vertical = 6.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        Icon(Icons.Outlined.Undo, null, tint = VocalsAmber, modifier = Modifier.size(15.dp))
-                                        Spacer(Modifier.width(4.dp))
-                                        Text("Undo", style = MaterialTheme.typography.labelMedium, color = VocalsAmber)
-                                    }
-                                }
-                            }
-
-                            // Overflow menu for secondary tools (Merge, Copy, Re-transcribe)
-                            Box {
-                                IconButton(
-                                    onClick = { showMoreMenu = true },
-                                    modifier = Modifier.size(32.dp),
-                                ) {
-                                    Icon(Icons.Outlined.MoreVert, "More tools", tint = TextSecondary)
-                                }
-                                DropdownMenu(
-                                    expanded = showMoreMenu,
-                                    onDismissRequest = { showMoreMenu = false },
-                                ) {
-                                    DropdownMenuItem(
-                                        text = { Text("Merge Documents…") },
-                                        leadingIcon = { Icon(Icons.Outlined.MergeType, null) },
-                                        onClick = {
-                                            showMoreMenu = false
-                                            showMergeDialog = true
-                                        },
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text("Copy Full Text") },
-                                        leadingIcon = { Icon(Icons.Outlined.ContentCopy, null) },
-                                        onClick = {
-                                            showMoreMenu = false
-                                            clipboard.setText(AnnotatedString(editorValue.text))
-                                            Toast.makeText(context, "Transcript copied to clipboard", Toast.LENGTH_SHORT).show()
-                                        },
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text("Revert to Original") },
-                                        leadingIcon = { Icon(Icons.Outlined.Undo, null) },
-                                        onClick = {
-                                            showMoreMenu = false
-                                            showRevertOriginalConfirm = true
-                                        },
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text("Re-transcribe Audio") },
-                                        leadingIcon = { Icon(Icons.Outlined.Refresh, null) },
-                                        onClick = {
-                                            showMoreMenu = false
-                                            retryTrigger++
-                                        },
-                                    )
-                                }
-                            }
-                        }
+                            // EDITOR MODE: Maximized editor (actions live in the sleek thumb-friendly bottom dock!)
 
                         // Live voice dictation preview line
                         AnimatedVisibility(visible = micListening && micPartial.isNotBlank()) {
@@ -1394,37 +1271,263 @@ fun TranscriptScreen(
                                 }
                             },
                             visualTransformation = shimmerTransformation,
+                            shape = RoundedCornerShape(16.dp),
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxWidth(),
-                            textStyle = MaterialTheme.typography.bodyMedium.copy(color = TextPrimary, lineHeight = 22.sp),
+                            textStyle = MaterialTheme.typography.bodyLarge.copy(color = TextPrimary, fontSize = 15.sp, lineHeight = 25.sp),
                             colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = accent.base,
-                                unfocusedBorderColor = Outline,
+                                focusedContainerColor = Surface,
+                                unfocusedContainerColor = Surface,
+                                focusedBorderColor = accent.base.copy(alpha = 0.45f),
+                                unfocusedBorderColor = Color.Transparent,
+                                cursorColor = accent.base,
                             ),
                         )
                         } // end if (!previewMode)
 
-                        Spacer(Modifier.height(10.dp))
+                        Spacer(Modifier.height(8.dp))
 
-                        // Single clean Share button (asks PDF / DOCX / Plain Text)
+                        // Compact Undo pill when an AI Rewrite can be reverted
+                        AnimatedVisibility(visible = undoRewriteText != null) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = 8.dp),
+                                horizontalArrangement = Arrangement.Center,
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(50))
+                                        .background(VocalsAmber.copy(alpha = 0.14f))
+                                        .border(1.dp, VocalsAmber.copy(alpha = 0.48f), RoundedCornerShape(50))
+                                        .clickable {
+                                            undoRewriteText?.let { prev ->
+                                                editorValue = TextFieldValue(prev, TextRange(prev.length))
+                                                hasPendingEdit = true
+                                            }
+                                            undoRewriteText = null
+                                        }
+                                        .padding(horizontal = 14.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Icon(Icons.AutoMirrored.Outlined.Undo, null, tint = VocalsAmber, modifier = Modifier.size(15.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Undo AI Rewrite", style = MaterialTheme.typography.labelMedium, color = VocalsAmber)
+                                }
+                            }
+                        }
+
+                        // Thumb-friendly M3E Floating Toolbar Bottom Action Dock (pure tonal containment, zero wireframe border)
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(accent.base.copy(alpha = 0.14f))
-                                .border(1.dp, accent.base.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
-                                .clickable { showShareDialog = true }
-                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                                .clip(RoundedCornerShape(24.dp))
+                                .background(Surface)
+                                .padding(horizontal = 4.dp, vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center,
+                            horizontalArrangement = Arrangement.SpaceEvenly,
                         ) {
-                            Icon(Icons.Outlined.Share, null, tint = accent.base, modifier = Modifier.size(20.dp))
-                            Spacer(Modifier.width(10.dp))
-                            Text("Share", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                            // 1. Sync / Edit toggle
+                            DockActionItem(
+                                modifier = Modifier.weight(1f),
+                                icon = if (previewMode) Icons.Outlined.Edit else Icons.Outlined.AccessTime,
+                                label = if (previewMode) "Edit" else "Sync",
+                                active = previewMode,
+                                activeColor = accent.base,
+                                onClick = { previewMode = !previewMode },
+                            )
+
+                            // 2. Phonetic keyboard (Manglish / Hinglish / etc.)
+                            if (activeItc != null) {
+                                DockActionItem(
+                                    modifier = Modifier.weight(1f),
+                                    icon = Icons.Outlined.Translate,
+                                    label = activeKbLabel,
+                                    active = manglishOn && !previewMode,
+                                    activeColor = accent.base,
+                                    onClick = {
+                                        if (previewMode) {
+                                            previewMode = false
+                                            manglishOn = true
+                                        } else {
+                                            manglishOn = !manglishOn
+                                            if (!manglishOn) {
+                                                manglishWord = ""
+                                                manglishWordRange = null
+                                                manglishSuggestions = emptyList()
+                                            }
+                                        }
+                                    },
+                                )
+                            }
+
+                            // 3. Voice typing Mic
+                            DockActionItem(
+                                modifier = Modifier.weight(1f),
+                                icon = if (micListening) Icons.Outlined.Stop else Icons.Outlined.Mic,
+                                label = if (micListening) "Stop" else "Mic",
+                                active = micListening,
+                                activeColor = YouTubeRed,
+                                onClick = {
+                                    if (previewMode) previewMode = false
+                                    if (micListening) {
+                                        speechRecognizer.stop()
+                                        micPartial = ""
+                                    } else {
+                                        val hasPerm = ContextCompat.checkSelfPermission(
+                                            context,
+                                            Manifest.permission.RECORD_AUDIO,
+                                        ) == PackageManager.PERMISSION_GRANTED
+                                        if (hasPerm) {
+                                            speechRecognizer.start()
+                                        } else {
+                                            micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                        }
+                                    }
+                                },
+                            )
+
+                            // 4. AI Rewrite (USP gradient icon + tint)
+                            DockActionItem(
+                                modifier = Modifier.weight(1f),
+                                icon = Icons.Outlined.AutoAwesome,
+                                label = if (aiRewriting) "Working" else "Rewrite",
+                                active = aiRewriting,
+                                activeColor = Color(0xFFEC4899),
+                                accentTint = Color(0xFFE879F9),
+                                enabled = !aiRewriting,
+                                onClick = {
+                                    if (previewMode) {
+                                        previewMode = false
+                                        if (editorValue.text.isNotBlank()) showFullRewriteConfirm = true
+                                        return@DockActionItem
+                                    }
+                                    val sel = editorValue.selection
+                                    val s = minOf(sel.start, sel.end).coerceIn(0, editorValue.text.length)
+                                    val e = maxOf(sel.start, sel.end).coerceIn(0, editorValue.text.length)
+                                    if (s == e || editorValue.text.substring(s, e).isBlank()) {
+                                        if (editorValue.text.isBlank()) {
+                                            Toast.makeText(context, "This transcript is empty.", Toast.LENGTH_SHORT).show()
+                                        } else {
+                                            showFullRewriteConfirm = true
+                                        }
+                                        return@DockActionItem
+                                    }
+                                    val fullBefore = editorValue.text
+                                    val selectedPart = fullBefore.substring(s, e)
+                                    val ctxBefore = fullBefore.substring(0, s)
+                                    val ctxAfter = fullBefore.substring(e)
+                                    rewritingRange = s..e
+                                    aiRewriting = true
+                                    scope.launch {
+                                        val keys = runCatching { SettingsStore(context).geminiApiKeys.first() }
+                                            .getOrDefault(emptyList())
+                                        val res = GeminiTranscriber.rewriteAsBookNarrative(
+                                            selectedText = selectedPart,
+                                            apiKeys = keys,
+                                            contextBefore = ctxBefore,
+                                            contextAfter = ctxAfter,
+                                            language = appLanguage,
+                                        )
+                                        aiRewriting = false
+                                        rewritingRange = null
+                                        res.fold(
+                                            onSuccess = { rewritten ->
+                                                undoRewriteText = fullBefore
+                                                val updated = fullBefore.replaceRange(s, e, rewritten)
+                                                editorValue = TextFieldValue(updated, TextRange(s, s + rewritten.length))
+                                                hasPendingEdit = true
+                                                Toast.makeText(context, "Rewritten ✓ (tap Undo to revert)", Toast.LENGTH_SHORT).show()
+                                            },
+                                            onFailure = { err ->
+                                                Toast.makeText(context, err.message ?: "AI Rewrite failed", Toast.LENGTH_LONG).show()
+                                            },
+                                        )
+                                    }
+                                },
+                            )
+
+                            // 5. Share (PDF / DOCX / Plain Text)
+                            DockActionItem(
+                                modifier = Modifier.weight(1f),
+                                icon = Icons.Outlined.Share,
+                                label = "Share",
+                                active = false,
+                                activeColor = accent.base,
+                                onClick = { showShareDialog = true },
+                            )
+
+                            // 6. More menu (anchored right above dock)
+                            Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                                DockActionItem(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    icon = Icons.Outlined.MoreHoriz,
+                                    label = "More",
+                                    active = showMoreMenu,
+                                    activeColor = accent.base,
+                                    onClick = { showMoreMenu = true },
+                                )
+                                DropdownMenu(
+                                    expanded = showMoreMenu,
+                                    onDismissRequest = { showMoreMenu = false },
+                                ) {
+                                    DropdownMenuItem(
+                                        text = { Text("Merge Documents…") },
+                                        leadingIcon = { Icon(Icons.AutoMirrored.Outlined.MergeType, null) },
+                                        onClick = {
+                                            showMoreMenu = false
+                                            showMergeDialog = true
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Copy Full Text") },
+                                        leadingIcon = { Icon(Icons.Outlined.ContentCopy, null) },
+                                        onClick = {
+                                            showMoreMenu = false
+                                            clipboard.setText(AnnotatedString(editorValue.text))
+                                            Toast.makeText(context, "Transcript copied to clipboard", Toast.LENGTH_SHORT).show()
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Revert to Original") },
+                                        leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Undo, null) },
+                                        onClick = {
+                                            showMoreMenu = false
+                                            showRevertOriginalConfirm = true
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Re-transcribe Audio") },
+                                        leadingIcon = { Icon(Icons.Outlined.Refresh, null) },
+                                        onClick = {
+                                            showMoreMenu = false
+                                            selectedMode = null
+                                            retryTrigger++
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Rename") },
+                                        leadingIcon = { Icon(Icons.Outlined.Edit, null) },
+                                        onClick = {
+                                            showMoreMenu = false
+                                            renameDraft = displayTitle
+                                            showRenameDialog = true
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Delete Transcript", color = com.faithpoovathingal.airecorder.ui.theme.Warning) },
+                                        leadingIcon = { Icon(Icons.Outlined.Delete, null, tint = com.faithpoovathingal.airecorder.ui.theme.Warning) },
+                                        onClick = {
+                                            showMoreMenu = false
+                                            showDeleteConfirm = true
+                                        },
+                                    )
+                                }
+                            }
                         }
 
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(6.dp))
                     }
                 }
             }
@@ -1509,7 +1612,72 @@ fun TranscriptScreen(
                 )
             }
 
-            if (showRevertOriginalConfirm) {
+            if (showRenameDialog) {
+        AlertDialog(
+            onDismissRequest = { showRenameDialog = false },
+            title = { Text("Rename Transcript") },
+            text = {
+                OutlinedTextField(
+                    value = renameDraft,
+                    onValueChange = { renameDraft = it },
+                    singleLine = true,
+                    label = { Text("New name") },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val newName = renameDraft.trim()
+                    showRenameDialog = false
+                    val targetFile = currentTxt ?: File(docsDir, "$cleanTitle.txt")
+                    if (newName.isNotBlank() && newName != displayTitle && targetFile.exists()) {
+                        scope.launch {
+                            val res = withContext(Dispatchers.IO) {
+                                RecordingsRepository.renameWithTwins(context, targetFile.absolutePath, newName)
+                            }
+                            res.fold(
+                                onSuccess = { moved ->
+                                    displayTitle = moved.nameWithoutExtension
+                                    currentTxt = moved
+                                    currentDocx = File(docsDir, "${moved.nameWithoutExtension}.docx").takeIf { it.exists() }
+                                    currentPdf = File(docsDir, "${moved.nameWithoutExtension}.pdf").takeIf { it.exists() }
+                                    Toast.makeText(context, "Renamed to ${moved.nameWithoutExtension} ✓", Toast.LENGTH_SHORT).show()
+                                },
+                                onFailure = {
+                                    Toast.makeText(context, it.message ?: "Rename failed", Toast.LENGTH_SHORT).show()
+                                },
+                            )
+                        }
+                    }
+                }) { Text("Rename") }
+            },
+            dismissButton = { TextButton(onClick = { showRenameDialog = false }) { Text("Cancel") } },
+        )
+    }
+
+    if (showDeleteConfirm) {
+        AlertDialog(
+            onDismissRequest = { showDeleteConfirm = false },
+            title = { Text("Delete Transcript?") },
+            text = { Text("Permanently delete \"$displayTitle\" (text, DOCX & PDF)? Your original audio recording stays safe.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showDeleteConfirm = false
+                    val targetFile = currentTxt ?: File(docsDir, "$cleanTitle.txt")
+                    scope.launch {
+                        withContext(Dispatchers.IO) {
+                            RecordingsRepository.deleteFile(context, targetFile.absolutePath, deleteTranscriptTwins = true)
+                        }
+                        Toast.makeText(context, "Transcript deleted", Toast.LENGTH_SHORT).show()
+                        onBack()
+                    }
+                }) { Text("Delete", color = com.faithpoovathingal.airecorder.ui.theme.Warning) }
+            },
+            dismissButton = { TextButton(onClick = { showDeleteConfirm = false }) { Text("Cancel") } },
+        )
+    }
+
+    if (showRevertOriginalConfirm) {
                 AlertDialog(
                     onDismissRequest = { showRevertOriginalConfirm = false },
                     title = { Text("Revert to original?") },
@@ -1899,5 +2067,84 @@ private fun shareFile(context: Context, file: File, mimeType: String) {
         context.startActivity(Intent.createChooser(intent, "Share ${file.name}"))
     } catch (t: Throwable) {
         Toast.makeText(context, "Could not share file: ${t.message}", Toast.LENGTH_SHORT).show()
+    }
+}
+
+private data class DisplaySegment(
+    val speaker: String,
+    val speakerNum: Int,
+    val isHeading: Boolean,
+    val body: String,
+)
+
+private fun parseDisplaySegment(raw: String): DisplaySegment {
+    val trimmed = raw.trim()
+    val spkRegex = Regex("""^(?:\*\*|__)?([^\n:*_]{1,42}?)\s*:\s*(?:\*\*|__)?\s*([\s\S]*)$""")
+    val match = spkRegex.find(trimmed)
+    if (match != null) {
+        val label = match.groupValues[1].trim()
+        val body = match.groupValues[2].trim().replace("**", "")
+        if (body.isNotBlank() && (trimmed.startsWith("**") || Regex("""\d""").containsMatchIn(label))) {
+            val num = Regex("""(\d+)""").find(label)?.groupValues?.get(1)?.toIntOrNull() ?: 1
+            return DisplaySegment(label, num, false, body)
+        }
+    }
+    if (Regex("""^#{1,3}\s+""").containsMatchIn(trimmed)) {
+        return DisplaySegment("", 0, true, trimmed.replace(Regex("""^#{1,3}\s+"""), "").replace("**", ""))
+    }
+    return DisplaySegment("", 0, false, trimmed.replace("**", ""))
+}
+
+@Composable
+private fun DockActionItem(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    active: Boolean,
+    activeColor: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    accentTint: Color? = null,
+    enabled: Boolean = true,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val itemShape = rememberPressMorphShape(interactionSource, restingRadius = 20.dp, pressedRadius = 10.dp)
+    val fgColor = when {
+        !enabled -> TextSecondary.copy(alpha = 0.45f)
+        active -> activeColor
+        accentTint != null -> accentTint
+        else -> TextSecondary
+    }
+    Column(
+        modifier = modifier
+            .pressScale(interactionSource, pressedScale = 0.92f)
+            .clip(itemShape)
+            .background(if (active) activeColor.copy(alpha = 0.15f) else Color.Transparent)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                enabled = enabled,
+                onClick = onClick,
+            )
+            .padding(vertical = 8.dp, horizontal = 2.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = fgColor,
+            modifier = Modifier.size(19.dp),
+        )
+        Spacer(Modifier.height(3.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = 10.5.sp,
+                fontWeight = if (active || accentTint != null) FontWeight.SemiBold else FontWeight.Medium,
+            ),
+            color = fgColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }

@@ -127,32 +127,29 @@ fun SplitFilesScreen(
                 .windowInsetsPadding(WindowInsets.systemBars)
                 .padding(horizontal = 20.dp),
         ) {
-            AppHeader(onBack = {
-                if (selectedFolder != null) {
-                    player.stop()
-                    playingPath = null
-                    selectedFolder = null
-                } else {
-                    onBack()
-                }
-            })
+            AppHeader(
+                onBack = {
+                    if (selectedFolder != null) {
+                        player.stop()
+                        playingPath = null
+                        selectedFolder = null
+                    } else {
+                        onBack()
+                    }
+                },
+                title = selectedFolder?.name ?: "Split Files",
+            )
 
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(6.dp))
 
             val current = selectedFolder
             if (current == null) {
                 Text(
-                    "Split Files",
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = TextPrimary,
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
                     "Saved in Internal storage > AI Splitter",
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodySmall,
                     color = TextSecondary,
                 )
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(14.dp))
 
                 if (folders.isEmpty()) {
                     Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {

@@ -179,4 +179,89 @@ object RecordingsRepository {
 
         return results.sortedByDescending { it.lastModified }
     }
+
+    /**
+     * Rename an audio recording (or transcript) and all matching twin files
+     * (.txt, .docx, .pdf, _segments.json, .originals/ backup) cleanly in one call.
+     */
+    fun renameWithTwins(context: Context, sourcePath: String, rawNewTitle: String): Result<File> = runCatching {
+        val src = File(sourcePath)
+        if (!src.exists()) throw IllegalStateException("File not found")
+        val cleanNew = AIRecorderStorage.sanitize(rawNewTitle).ifBlank {
+            throw IllegalArgumentException("Please enter a valid name")
+        }
+        val oldTitle = src.nameWithoutExtension.replace("\u200B", "").trim()
+        if (cleanNew == oldTitle) return@runCatching src
+
+        val ext = src.extension
+        val dest = File(src.parentFile, if (ext.isNotBlank()) "$cleanNew.$ext" else cleanNew)
+        if (dest.exists()) throw IllegalStateException("A file named \"$cleanNew\" already exists")
+        if (!src.renameTo(dest)) throw IllegalStateException("Could not rename file (check storage permission)")
+
+        // Rename matching transcript twins so links never break
+        val docs = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS)
+        val tDirs = listOf(
+            File(docs, AIRecorderStorage.transcripts),
+            File(docs, "AI Recorder/Transcripts"),
+        ).distinctBy { it.absolutePath }
+        val twinSuffixes = listOf(".txt", ".docx", ".pdf", "_segments.json")
+        for (dir in tDirs) {
+            for (suffix in twinSuffixes) {
+                val oldTwin = File(dir, "$oldTitle$suffix")
+                val newTwin = File(dir, "$cleanNew$suffix")
+                if (oldTwin.exists() && !newTwin.exists() && oldTwin.absolutePath != src.absolutePath) {
+                    runCatching { oldTwin.renameTo(newTwin) }
+                }
+            }
+            val origOld = File(File(dir, ".originals"), "$oldTitle.txt")
+            val origNew = File(File(dir, ".originals"), "$cleanNew.txt")
+            if (origOld.exists() && !origNew.exists()) runCatching { origOld.renameTo(origNew) }
+        }
+
+        // Migrate manual audio-link preference if present
+        val prefs = context.getSharedPreferences("transcript_audio_links", Context.MODE_PRIVATE)
+        val linked = prefs.getString(oldTitle, null)
+        prefs.edit().apply {
+            if (linked != null) {
+                remove(oldTitle)
+                putString(cleanNew, if (linked == src.absolutePath) dest.absolutePath else linked)
+            } else if (!ext.equals("txt", ignoreCase = true)) {
+                putString(cleanNew, dest.absolutePath)
+            }
+        }.apply()
+
+        runCatching {
+            android.media.MediaScannerConnection.scanFile(
+                context,
+                arrayOf(src.absolutePath, dest.absolutePath),
+                null,
+                null,
+            )
+        }
+        dest
+    }
+
+    /** Delete a recording or transcript file from disk (optionally removing matching transcript twins). */
+    fun deleteFile(context: Context, filePath: String, deleteTranscriptTwins: Boolean = false): Boolean {
+        val file = File(filePath)
+        if (!file.exists()) return false
+        val title = file.nameWithoutExtension.replace("\u200B", "").trim()
+        val deleted = runCatching { file.delete() }.getOrDefault(false)
+        if (deleted && deleteTranscriptTwins) {
+            val docs = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS)
+            val tDirs = listOf(File(docs, AIRecorderStorage.transcripts), File(docs, "AI Recorder/Transcripts"))
+            for (dir in tDirs) {
+                for (suffix in listOf(".txt", ".docx", ".pdf", "_segments.json")) {
+                    runCatching { File(dir, "$title$suffix").takeIf { it.exists() }?.delete() }
+                }
+                runCatching { File(File(dir, ".originals"), "$title.txt").takeIf { it.exists() }?.delete() }
+            }
+        }
+        if (deleted) {
+            runCatching {
+                android.media.MediaScannerConnection.scanFile(context, arrayOf(filePath), null, null)
+            }
+        }
+        return deleted
+    }
 }

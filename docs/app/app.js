@@ -190,7 +190,8 @@
           <input type="text" id="lib-search" placeholder="Search files…">
         </div>
         <div class="lib-actions">
-          <button class="btn small" id="btn-import" style="flex:1;justify-content:center;" title="Import audio, PDF, TXT, or book photo(s) with Malayalam OCR">${ICON.doc} Import / Scan</button>
+          <button class="btn small primary" id="btn-record-new" title="Record audio directly from your mic">${ICON.mic} Record</button>
+          <button class="btn small" id="btn-import" style="flex:1;justify-content:center;" title="Import audio, PDF, TXT, or book photo(s) with OCR">${ICON.doc} Import</button>
           <button class="btn small" id="btn-merge" title="Combine multiple transcripts into one chapter">Merge</button>
         </div>
         <div class="file-list" id="file-list"></div>
@@ -417,6 +418,7 @@
   });
   document.getElementById('btn-sync').addEventListener('click', () => syncNow(false));
   document.getElementById('btn-settings').addEventListener('click', openSettings);
+  document.getElementById('btn-record-new')?.addEventListener('click', () => { closeDrawer(); openRecorder(); });
   document.getElementById('btn-import').addEventListener('click', () => { closeDrawer(); document.getElementById('import-input').click(); });
   document.getElementById('btn-merge').addEventListener('click', openMergeModal);
 
@@ -498,15 +500,17 @@
       <div class="empty-state">
         <div class="empty-tile">${ICON.mic}</div>
         <h2 class="empty-title">AI Recorder Web</h2>
-        <p>Import audio, PDFs, or notes — or connect your Sync server in Settings. All keys stay strictly inside this browser.</p>
+        <p>Record directly from your mic, import audio or PDFs, or connect your Sync server in Settings. All keys stay inside this browser.</p>
         <div class="empty-actions">
-          <button class="btn primary" id="empty-import">${ICON.doc} Import / Scan Audio or TXT</button>
+          <button class="btn primary" id="empty-record">${ICON.mic} Record Audio</button>
+          <button class="btn" id="empty-import">${ICON.doc} Import / Scan Audio or TXT</button>
           <button class="btn" id="empty-new">${ICON.plus} New Blank Transcript</button>
           <button class="btn" id="empty-lib">${ICON.menu} Open Library</button>
           <button class="btn" id="empty-settings">${ICON.settings} Settings &amp; Keys</button>
         </div>
       </div>
     `;
+    document.getElementById('empty-record')?.addEventListener('click', openRecorder);
     document.getElementById('empty-import')?.addEventListener('click', () => document.getElementById('import-input')?.click());
     document.getElementById('empty-new')?.addEventListener('click', () => {
       const t = prompt('New transcript title:', `Note_${new Date().toISOString().slice(0, 10)}`);
@@ -517,6 +521,367 @@
       syncDrawerBackdrop();
     });
     document.getElementById('empty-settings')?.addEventListener('click', openSettings);
+  }
+
+  // ---------- Live Audio Recorder (Works on iPhone Safari / PWA & Desktop) ----------
+  const recState = {
+    mediaRecorder: null,
+    stream: null,
+    audioCtx: null,
+    analyser: null,
+    chunks: [],
+    mimeType: '',
+    ext: 'webm',
+    timerId: null,
+    rafId: null,
+    elapsedSec: 0,
+    isRecording: false,
+    isPaused: false,
+    blob: null,
+    blobUrl: null,
+    title: '',
+    bars: new Array(44).fill(0.08),
+    lastSampleMs: 0,
+    silentSinceMs: 0,
+    micSilent: false,
+  };
+
+  function pickRecorderMime() {
+    if (typeof MediaRecorder === 'undefined') return { mimeType: '', ext: 'webm' };
+    const candidates = [
+      { mimeType: 'audio/mp4', ext: 'm4a' },
+      { mimeType: 'audio/webm;codecs=opus', ext: 'webm' },
+      { mimeType: 'audio/webm', ext: 'webm' },
+      { mimeType: 'audio/ogg;codecs=opus', ext: 'ogg' },
+    ];
+    for (const c of candidates) {
+      try {
+        if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(c.mimeType)) return c;
+      } catch {}
+    }
+    return { mimeType: '', ext: 'webm' };
+  }
+
+  function fmtClock(sec) {
+    const s = Math.max(0, Math.floor(sec));
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const r = s % 60;
+    return h > 0
+      ? `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`
+      : `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+  }
+
+  function cleanupRecorderStream() {
+    if (recState.timerId) { clearInterval(recState.timerId); recState.timerId = null; }
+    if (recState.rafId) { cancelAnimationFrame(recState.rafId); recState.rafId = null; }
+    try { recState.stream?.getTracks().forEach(t => t.stop()); } catch {}
+    try { recState.audioCtx?.close(); } catch {}
+    recState.stream = null;
+    recState.audioCtx = null;
+    recState.analyser = null;
+    recState.mediaRecorder = null;
+  }
+
+  function drawRecWaveform() {
+    const canvas = document.getElementById('rec-wave-canvas');
+    if (!canvas) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const rect = canvas.getBoundingClientRect();
+    const w = Math.max(200, Math.round(rect.width));
+    const h = Math.max(56, Math.round(rect.height));
+    if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+    }
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+
+    const now = performance.now();
+    if (recState.isRecording && !recState.isPaused && recState.analyser && now - recState.lastSampleMs > 55) {
+      recState.lastSampleMs = now;
+      const data = new Uint8Array(recState.analyser.fftSize);
+      recState.analyser.getByteTimeDomainData(data);
+      let sum = 0;
+      for (let i = 0; i < data.length; i++) {
+        const v = (data[i] - 128) / 128;
+        sum += v * v;
+      }
+      const rms = Math.sqrt(sum / data.length);
+      const amp = Math.min(1, Math.max(0.06, rms * 4.5));
+      recState.bars.push(amp);
+      if (recState.bars.length > 44) recState.bars.shift();
+      if (rms < 0.008) {
+        if (!recState.silentSinceMs) recState.silentSinceMs = now;
+        recState.micSilent = now - recState.silentSinceMs > 3000;
+      } else {
+        recState.silentSinceMs = 0;
+        recState.micSilent = false;
+      }
+    }
+
+    const styles = getComputedStyle(document.documentElement);
+    const color = recState.micSilent
+      ? (styles.getPropertyValue('--amber').trim() || '#FFC766')
+      : recState.isRecording && !recState.isPaused
+        ? (styles.getPropertyValue('--accent').trim() || '#B69DFF')
+        : (styles.getPropertyValue('--text-tertiary').trim() || '#84859A');
+
+    const count = 44;
+    const gap = 4;
+    const barW = Math.max(2, (w - gap * (count - 1)) / count);
+    const cy = h / 2;
+    const maxH = h * 0.86;
+    const t = now * 0.0026;
+
+    ctx.fillStyle = color;
+    for (let i = 0; i < count; i++) {
+      const frac = i / (count - 1);
+      const edge = Math.max(0.24, Math.sin(Math.PI * frac));
+      const amp = recState.isRecording && !recState.isPaused
+        ? (recState.bars[i] || 0.06)
+        : recState.isPaused
+          ? (recState.bars[i] || 0.06) * 0.65
+          : 0.09 + 0.09 * (0.5 + 0.5 * Math.sin(t + i * 0.42));
+      const bh = Math.max(5, amp * maxH * edge);
+      const x = i * (barW + gap);
+      ctx.globalAlpha = (recState.micSilent ? 0.55 : 0.92) * Math.max(0.35, edge);
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(x, cy - bh / 2, barW, bh, barW / 2);
+      else ctx.rect(x, cy - bh / 2, barW, bh);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    if (state.activeType === 'recorder') {
+      recState.rafId = requestAnimationFrame(drawRecWaveform);
+    }
+  }
+
+  function openRecorder() {
+    closeDrawer();
+    cleanupRecorderStream();
+    if (recState.blobUrl) { URL.revokeObjectURL(recState.blobUrl); recState.blobUrl = null; }
+    recState.blob = null;
+    recState.chunks = [];
+    recState.elapsedSec = 0;
+    recState.isRecording = false;
+    recState.isPaused = false;
+    recState.micSilent = false;
+    recState.silentSinceMs = 0;
+    recState.bars = new Array(44).fill(0.08);
+    recState.title = `Recording_${new Date().toISOString().slice(0, 16).replace('T', '_').replace(':', '')}`;
+    state.activeType = 'recorder';
+    state.activeKey = null;
+    renderLibrary();
+    renderRecorderPane();
+  }
+
+  async function startWebRecording() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      return toast('Microphone recording requires HTTPS on Safari, Chrome, or Edge.', 'red');
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const chosen = pickRecorderMime();
+      const mr = chosen.mimeType
+        ? new MediaRecorder(stream, { mimeType: chosen.mimeType })
+        : new MediaRecorder(stream);
+      recState.stream = stream;
+      recState.mediaRecorder = mr;
+      recState.mimeType = mr.mimeType || chosen.mimeType || 'audio/webm';
+      recState.ext = recState.mimeType.includes('mp4') ? 'm4a' : recState.mimeType.includes('ogg') ? 'ogg' : 'webm';
+      recState.chunks = [];
+      recState.elapsedSec = 0;
+      recState.isRecording = true;
+      recState.isPaused = false;
+      recState.micSilent = false;
+      recState.silentSinceMs = 0;
+      recState.bars = new Array(44).fill(0.06);
+      if (recState.blobUrl) { URL.revokeObjectURL(recState.blobUrl); recState.blobUrl = null; }
+      recState.blob = null;
+
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) {
+          const ac = new AC();
+          const src = ac.createMediaStreamSource(stream);
+          const analyser = ac.createAnalyser();
+          analyser.fftSize = 256;
+          src.connect(analyser);
+          recState.audioCtx = ac;
+          recState.analyser = analyser;
+        }
+      } catch {}
+
+      mr.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) recState.chunks.push(ev.data);
+      };
+      mr.onstop = () => {
+        const blob = new Blob(recState.chunks, { type: recState.mimeType });
+        recState.blob = blob;
+        if (recState.blobUrl) URL.revokeObjectURL(recState.blobUrl);
+        recState.blobUrl = URL.createObjectURL(blob);
+        recState.isRecording = false;
+        recState.isPaused = false;
+        cleanupRecorderStream();
+        if (state.activeType === 'recorder') renderRecorderPane();
+      };
+      mr.start(250);
+      recState.timerId = setInterval(() => {
+        if (!recState.isPaused) {
+          recState.elapsedSec += 1;
+          const el = document.getElementById('rec-timer');
+          if (el) el.textContent = fmtClock(recState.elapsedSec);
+        }
+      }, 1000);
+      renderRecorderPane();
+    } catch (err) {
+      cleanupRecorderStream();
+      toast(`Microphone blocked: ${err.message}`, 'red');
+    }
+  }
+
+  function renderRecorderPane() {
+    const statusText = recState.isPaused
+      ? 'Paused'
+      : recState.isRecording
+        ? (recState.micSilent ? 'No mic input detected' : 'Recording')
+        : recState.blob
+          ? 'Saved — ready to use'
+          : 'Ready';
+    const statusCls = recState.isPaused
+      ? 'rec-pill paused'
+      : recState.isRecording
+        ? (recState.micSilent ? 'rec-pill paused' : 'rec-pill live')
+        : recState.blob
+          ? 'rec-pill saved'
+          : 'rec-pill';
+
+    editorPane.innerHTML = `
+      <div class="editor-head book-head-bar">
+        <button class="btn small" id="rec-back">← Back</button>
+        <div class="editor-title" style="text-align:center;">Record Audio</div>
+        <div style="width:68px;"></div>
+      </div>
+      <div class="rec-studio">
+        <input type="text" class="rec-title-input" id="rec-title-input" value="${esc(recState.title)}" placeholder="Session title" ${recState.isRecording ? 'disabled' : ''} />
+        <div class="rec-wave-card">
+          <div class="${statusCls}"><span class="rec-dot"></span>${esc(statusText)}</div>
+          <div class="rec-timer" id="rec-timer">${fmtClock(recState.elapsedSec)}</div>
+          <canvas id="rec-wave-canvas" class="rec-wave-canvas" aria-label="Live audio waveform"></canvas>
+        </div>
+        ${recState.blob && !recState.isRecording ? `
+          <div class="rec-after-card">
+            <audio controls playsinline src="${recState.blobUrl}"></audio>
+            <div class="rec-after-actions">
+              <button class="btn primary" id="rec-transcribe">${ICON.sparkle} Transcribe</button>
+              <button class="btn" id="rec-download">${ICON.download} Download</button>
+              ${hasSync() ? `<button class="btn" id="rec-upload">${ICON.refresh} Cloud Sync</button>` : ''}
+              <button class="btn danger" id="rec-delete">${ICON.trash} Delete</button>
+            </div>
+          </div>
+        ` : ''}
+        <div class="rec-controls">
+          ${recState.isRecording ? `
+            <button class="rec-ctrl-secondary" id="rec-pause" aria-label="${recState.isPaused ? 'Resume' : 'Pause'}">
+              ${recState.isPaused ? '▶' : '❚❚'}
+            </button>
+            <button class="rec-ctrl-stop" id="rec-stop" aria-label="Stop recording">■</button>
+            <div style="width:58px;"></div>
+          ` : `
+            <button class="btn primary rec-start-btn" id="rec-start">${ICON.mic} ${recState.blob ? 'Record Again' : 'Start Recording'}</button>
+          `}
+        </div>
+      </div>
+    `;
+
+    document.getElementById('rec-back')?.addEventListener('click', () => {
+      if (recState.isRecording) {
+        if (!confirm('Stop and discard current recording?')) return;
+        try { recState.mediaRecorder?.stop(); } catch {}
+        cleanupRecorderStream();
+      }
+      state.activeType = null;
+      renderEmpty();
+    });
+    document.getElementById('rec-title-input')?.addEventListener('input', (e) => {
+      recState.title = e.target.value;
+    });
+    document.getElementById('rec-start')?.addEventListener('click', startWebRecording);
+    document.getElementById('rec-pause')?.addEventListener('click', () => {
+      if (!recState.mediaRecorder) return;
+      if (recState.isPaused) {
+        try { recState.mediaRecorder.resume(); } catch {}
+        recState.isPaused = false;
+      } else {
+        try { recState.mediaRecorder.pause(); } catch {}
+        recState.isPaused = true;
+      }
+      renderRecorderPane();
+    });
+    document.getElementById('rec-stop')?.addEventListener('click', () => {
+      try { recState.mediaRecorder?.stop(); } catch {}
+    });
+    document.getElementById('rec-download')?.addEventListener('click', () => {
+      if (!recState.blob) return;
+      const name = `${cleanTitle(recState.title)}.${recState.ext}`;
+      const a = document.createElement('a');
+      a.href = recState.blobUrl;
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      toast(`Downloaded ${name}`, 'green');
+    });
+    document.getElementById('rec-upload')?.addEventListener('click', async () => {
+      if (!recState.blob || !hasSync()) return;
+      showBusy('Uploading recording to Cloud Sync…');
+      try {
+        const resp = await fetch(`${syncBase()}/upload?title=${encodeURIComponent(cleanTitle(recState.title))}&kind=${encodeURIComponent(recState.ext)}&origin=web`, {
+          method: 'POST',
+          headers: { 'X-API-Key': state.settings.syncKey, 'Content-Type': recState.mimeType || 'audio/mp4' },
+          body: recState.blob,
+        });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        toast('Uploaded to Cloud Sync ✓', 'green');
+        syncNow(true);
+      } catch (e) { toast(`Upload failed: ${e.message}`, 'red'); }
+      finally { hideBusy(); }
+    });
+    document.getElementById('rec-transcribe')?.addEventListener('click', async () => {
+      if (!recState.blob) return;
+      if (recState.blob.size > 18 * 1024 * 1024) {
+        return toast('Recording exceeds 18 MB browser inline limit — download & transcribe on Desktop/Android.', 'red');
+      }
+      showBusy('Transcribing recording with Gemini…');
+      try {
+        const lang = getLang();
+        const b64 = await blobToBase64(recState.blob);
+        const text = await callGemini([
+          { inline_data: { mime_type: recState.mimeType || 'audio/mp4', data: b64 } },
+          { text: `Transcribe this audio verbatim into accurate ${lang.name} with [MM:SS] timestamps and speaker turns (**${lang.speaker} 1:**, etc.). ${lang.scriptRule} Output ONLY the transcript.` },
+        ], 16384);
+        createLocalDoc(recState.title, text);
+        toast('Transcription complete ✓', 'green');
+      } catch (err) { toast(err.message || 'Transcription failed', 'red'); }
+      finally { hideBusy(); }
+    });
+    document.getElementById('rec-delete')?.addEventListener('click', () => {
+      if (!confirm(`Delete "${cleanTitle(recState.title)}"?`)) return;
+      if (recState.blobUrl) { URL.revokeObjectURL(recState.blobUrl); recState.blobUrl = null; }
+      recState.blob = null;
+      recState.chunks = [];
+      recState.elapsedSec = 0;
+      recState.bars = new Array(44).fill(0.08);
+      toast('Recording deleted', 'accent');
+      renderRecorderPane();
+    });
+
+    if (recState.rafId) cancelAnimationFrame(recState.rafId);
+    recState.rafId = requestAnimationFrame(drawRecWaveform);
   }
 
   // Open Transcript

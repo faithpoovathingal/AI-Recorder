@@ -9,6 +9,8 @@ import androidx.compose.animation.AnimatedContentTransitionScope.SlideDirection
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -132,19 +134,57 @@ fun AIRecorderNavHost(
             onConsumeIncomingAudio()
         }
     }
-    val duration = 300
+    val fluidEase = com.faithpoovathingal.airecorder.ui.theme.AirMotion.FluidEase
+    val duration = com.faithpoovathingal.airecorder.ui.theme.AirMotion.ScreenDurationMs
     NavHost(
         navController = navController,
         startDestination = Routes.HOME,
-        enterTransition = { slideIntoContainer(SlideDirection.Left, tween(duration)) + fadeIn(tween(duration)) },
-        exitTransition = { slideOutOfContainer(SlideDirection.Left, tween(duration)) + fadeOut(tween(duration)) },
-        popEnterTransition = { slideIntoContainer(SlideDirection.Right, tween(duration)) + fadeIn(tween(duration)) },
-        popExitTransition = { slideOutOfContainer(SlideDirection.Right, tween(duration)) + fadeOut(tween(duration)) },
+        enterTransition = {
+            slideIntoContainer(
+                SlideDirection.Left,
+                animationSpec = tween(duration, easing = fluidEase),
+                initialOffset = { (it * 0.16f).toInt() },
+            ) + scaleIn(
+                initialScale = 0.965f,
+                animationSpec = tween(duration, easing = fluidEase),
+            ) + fadeIn(tween(duration - 60, easing = fluidEase))
+        },
+        exitTransition = {
+            slideOutOfContainer(
+                SlideDirection.Left,
+                animationSpec = tween(duration, easing = fluidEase),
+                targetOffset = { (it * 0.10f).toInt() },
+            ) + scaleOut(
+                targetScale = 0.975f,
+                animationSpec = tween(duration, easing = fluidEase),
+            ) + fadeOut(tween(duration - 80, easing = fluidEase))
+        },
+        popEnterTransition = {
+            slideIntoContainer(
+                SlideDirection.Right,
+                animationSpec = tween(duration, easing = fluidEase),
+                initialOffset = { (it * 0.10f).toInt() },
+            ) + scaleIn(
+                initialScale = 0.975f,
+                animationSpec = tween(duration, easing = fluidEase),
+            ) + fadeIn(tween(duration - 60, easing = fluidEase))
+        },
+        popExitTransition = {
+            slideOutOfContainer(
+                SlideDirection.Right,
+                animationSpec = tween(duration, easing = fluidEase),
+                targetOffset = { (it * 0.16f).toInt() },
+            ) + scaleOut(
+                targetScale = 0.965f,
+                animationSpec = tween(duration, easing = fluidEase),
+            ) + fadeOut(tween(duration - 80, easing = fluidEase))
+        },
     ) {
         composable(Routes.HOME) {
             val context = LocalContext.current
             val homeViewModel: HomeViewModel = viewModel(factory = HomeViewModel.Factory)
             val recents by homeViewModel.recents.collectAsStateWithLifecycle()
+            val syncStatus by homeViewModel.syncStatus.collectAsStateWithLifecycle()
             val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
                 uri?.let { navController.navigate(Routes.audioSplit(displayName(context, it), it.toString(), 0L, 0L)) }
             }
@@ -162,6 +202,8 @@ fun AIRecorderNavHost(
             Box {
                 HomeScreen(
                     recents = recents,
+                    syncStatus = syncStatus,
+                    onRefreshSync = homeViewModel::refresh,
                     onRecordInterview = { navController.navigate(Routes.record()) },
                     onChooseFile = { picker.launch("audio/*") },
                     onYouTubeUrl = { navController.navigate(Routes.youtube(mode = "split")) },
@@ -172,7 +214,12 @@ fun AIRecorderNavHost(
                     onOpenSplits = { navController.navigate(Routes.splitFiles()) },
                     onOpenSettings = { navController.navigate(Routes.SETTINGS) },
                     onRecentClick = { openLibraryItem(navController, it) },
-                    onRecentDelete = { homeViewModel.delete(it.id) },
+                    onRecentDelete = { homeViewModel.delete(it) },
+                    onRecentRename = { item, newName ->
+                        homeViewModel.rename(item, newName) { _, msg ->
+                            android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_SHORT).show()
+                        }
+                    },
                 )
                 if (showHomeMergeDialog) {
                     MergeTranscriptsDialog(

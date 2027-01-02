@@ -162,24 +162,54 @@ object CloudSyncManager {
 
     private val AUDIO_KINDS = setOf("mp3", "m4a", "wav", "ogg", "aac", "flac", "3gp", "webm", "opus")
 
+    /** Resolves writable transcripts dir (public Documents if allowed, else app-private filesDir so sync always works). */
+    fun writableTranscriptsDir(context: Context): File {
+        val pub = File(
+            android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOCUMENTS),
+            com.faithpoovathingal.airecorder.data.audio.AIRecorderStorage.transcripts,
+        )
+        return runCatching {
+            pub.mkdirs()
+            val probe = File(pub, ".wprobe")
+            probe.writeText("ok")
+            probe.delete()
+            pub
+        }.getOrElse {
+            File(context.filesDir, "Transcripts").apply { mkdirs() }
+        }
+    }
+
+    /** Resolves writable recordings dir (public Documents if allowed, else app-private filesDir). */
+    fun writableRecordingsDir(context: Context): File {
+        val pub = File(
+            android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOCUMENTS),
+            com.faithpoovathingal.airecorder.data.audio.AIRecorderStorage.recordings,
+        )
+        return runCatching {
+            pub.mkdirs()
+            val probe = File(pub, ".wprobe")
+            probe.writeText("ok")
+            probe.delete()
+            pub
+        }.getOrElse {
+            File(context.filesDir, "Recordings").apply { mkdirs() }
+        }
+    }
+
     /**
      * Pulls any transcripts and audio files from Oracle Cloud that are missing locally or newer
-     * on the server, saving transcripts to Documents/AI Recorder/Transcripts/ and audio to
-     * Documents/AI Recorder/Recordings/.
+     * on the server. Falls back to app-private filesDir when All Files Access isn't granted.
      */
-    suspend fun pullMissingTranscripts(context: Context): Int = withContext(Dispatchers.IO) {
+    suspend fun pullMissingTranscripts(context: Context): Result<Int> = withContext(Dispatchers.IO) {
         try {
             val store = SettingsStore(context)
-            if (!store.cloudSyncEnabled.first()) return@withContext 0
-            val remote = listRemote(context, 0L).getOrNull() ?: return@withContext 0
-            val docsDir = File(
-                android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOCUMENTS),
-                com.faithpoovathingal.airecorder.data.audio.AIRecorderStorage.transcripts,
-            ).apply { mkdirs() }
-            val audioDir = File(
-                android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOCUMENTS),
-                com.faithpoovathingal.airecorder.data.audio.AIRecorderStorage.recordings,
-            ).apply { mkdirs() }
+            if (!store.cloudSyncEnabled.first()) return@withContext Result.success(0)
+            val remote = listRemote(context, 0L).getOrElse { err ->
+                Log.w(TAG, "Cloud list failed: ${err.message}")
+                return@withContext Result.failure(err)
+            }
+            val docsDir = writableTranscriptsDir(context)
+            val audioDir = writableRecordingsDir(context)
 
             val sanitize = { s: String ->
                 com.faithpoovathingal.airecorder.data.audio.AIRecorderStorage.sanitize(s)
@@ -256,10 +286,10 @@ object CloudSyncManager {
             }
 
             Log.i(TAG, "Cloud sync finished: pulled=$pulled, pushedTxt=$pushedTxt, pushedAudio=$pushedAudio (remote=${remote.size})")
-            pulled
+            Result.success(pulled)
         } catch (t: Throwable) {
             Log.w(TAG, "Cloud pull skipped: ${t.message}")
-            0
+            Result.failure(t)
         }
     }
 

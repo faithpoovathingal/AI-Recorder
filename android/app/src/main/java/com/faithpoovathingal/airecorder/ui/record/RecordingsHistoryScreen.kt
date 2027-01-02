@@ -29,11 +29,24 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ContentCut
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Stop
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.TextButton
+import androidx.core.content.FileProvider
+import android.widget.Toast
+import androidx.compose.runtime.rememberCoroutineScope
+import com.faithpoovathingal.airecorder.ui.theme.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -68,6 +81,13 @@ import com.faithpoovathingal.airecorder.ui.theme.Surface
 import com.faithpoovathingal.airecorder.ui.theme.SurfaceElevated
 import com.faithpoovathingal.airecorder.ui.theme.TextPrimary
 import com.faithpoovathingal.airecorder.ui.theme.TextSecondary
+import com.faithpoovathingal.airecorder.ui.theme.groupedItemShape
+import com.faithpoovathingal.airecorder.ui.theme.pressScale
+import com.faithpoovathingal.airecorder.ui.theme.rememberPressMorphShape
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -85,10 +105,14 @@ fun RecordingsHistoryScreen(
 ) {
     val context = LocalContext.current
     val accent = LocalAccent.current
+    val scope = rememberCoroutineScope()
 
     var allRecordings by remember { mutableStateOf<List<RecordingItem>>(emptyList()) }
     var filter by remember { mutableStateOf(RecordingFilter.ALL) }
     var searchQuery by remember { mutableStateOf("") }
+    var renameTarget by remember { mutableStateOf<RecordingItem?>(null) }
+    var renameText by remember { mutableStateOf("") }
+    var deleteTarget by remember { mutableStateOf<RecordingItem?>(null) }
 
     val player = remember { ExoPlayer.Builder(context).build() }
     var playingPath by remember { mutableStateOf<String?>(null) }
@@ -165,46 +189,37 @@ fun RecordingsHistoryScreen(
                 .windowInsetsPadding(WindowInsets.systemBars)
                 .padding(horizontal = 20.dp),
         ) {
-            AppHeader(onBack)
-
-            Spacer(Modifier.height(8.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    "All Recordings",
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = TextPrimary,
-                )
-                Row(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(SurfaceElevated)
-                        .clickable(onClick = onOpenSplits)
-                        .padding(horizontal = 12.dp, vertical = 7.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(Icons.Outlined.ContentCut, null, tint = accent.base, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Split Files", style = MaterialTheme.typography.labelLarge, color = TextPrimary)
-                }
-            }
+            AppHeader(
+                onBack = onBack,
+                title = "All Recordings",
+                actions = {
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(Surface)
+                            .clickable(onClick = onOpenSplits)
+                            .padding(horizontal = 12.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Outlined.ContentCut, null, tint = accent.base, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Splits", style = MaterialTheme.typography.labelLarge, color = TextPrimary)
+                    }
+                },
+            )
             Text(
-                "MIUI Sound Recorder & AI Recorder recordings",
-                style = MaterialTheme.typography.bodyMedium,
+                "Saved & imported audio recordings",
+                style = MaterialTheme.typography.bodySmall,
                 color = TextSecondary,
             )
 
             if (!hasAllFilesAccess) {
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(12.dp))
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(20.dp))
                         .background(accent.base.copy(alpha = 0.14f))
-                        .border(1.dp, accent.base.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
                         .padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -233,35 +248,41 @@ fun RecordingsHistoryScreen(
                     )
                 }
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(12.dp))
 
-            // Search Bar
+            // Full-pill borderless M3E Search Bar
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
-                placeholder = { Text("Search recordings by name...") },
-                leadingIcon = { Icon(Icons.Outlined.Search, null, tint = TextSecondary) },
+                placeholder = { Text("Search recordings…", color = TextSecondary) },
+                leadingIcon = { Icon(Icons.Outlined.Search, null, tint = TextSecondary, modifier = Modifier.size(20.dp)) },
                 singleLine = true,
+                shape = RoundedCornerShape(28.dp),
                 modifier = Modifier.fillMaxWidth(),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = accent.base,
-                    unfocusedBorderColor = Outline,
+                    focusedContainerColor = Surface,
+                    unfocusedContainerColor = Surface,
+                    focusedBorderColor = accent.base.copy(alpha = 0.4f),
+                    unfocusedBorderColor = Color.Transparent,
+                    cursorColor = accent.base,
                 ),
             )
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(10.dp))
 
-            // Filter Chips
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Connected M3E Filter Button Group
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
                 val miuiCount = allRecordings.count { it.isMiui }
                 val appCount = allRecordings.count { !it.isMiui }
-
-                FilterChip("All (${allRecordings.size})", filter == RecordingFilter.ALL) { filter = RecordingFilter.ALL }
-                FilterChip("MIUI Recorder ($miuiCount)", filter == RecordingFilter.MIUI_ONLY) { filter = RecordingFilter.MIUI_ONLY }
-                FilterChip("App ($appCount)", filter == RecordingFilter.APP_ONLY) { filter = RecordingFilter.APP_ONLY }
+                SegmentedFilterChip("All (${allRecordings.size})", filter == RecordingFilter.ALL, 0, 3, Modifier.weight(1f)) { filter = RecordingFilter.ALL }
+                SegmentedFilterChip("App ($appCount)", filter == RecordingFilter.APP_ONLY, 1, 3, Modifier.weight(1f)) { filter = RecordingFilter.APP_ONLY }
+                SegmentedFilterChip("MIUI ($miuiCount)", filter == RecordingFilter.MIUI_ONLY, 2, 3, Modifier.weight(1f)) { filter = RecordingFilter.MIUI_ONLY }
             }
 
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(14.dp))
 
             if (filteredList.isEmpty()) {
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -270,11 +291,13 @@ fun RecordingsHistoryScreen(
             } else {
                 LazyColumn(
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.5.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 18.dp),
                 ) {
-                    items(filteredList, key = { it.filePath }) { item ->
+                    itemsIndexed(filteredList, key = { _, it -> it.filePath }) { idx, item ->
                         RecordingCard(
                             item = item,
+                            shape = groupedItemShape(idx, filteredList.size, outer = 22.dp, inner = 6.dp),
                             isPlaying = playingPath == item.filePath,
                             onPlayToggle = {
                                 if (playingPath == item.filePath) {
@@ -290,156 +313,226 @@ fun RecordingsHistoryScreen(
                             },
                             onTranscribe = { onTranscribe(item.title, item.filePath) },
                             onSplit = { onSplit(item.title, item.filePath) },
+                            onRename = {
+                                renameTarget = item
+                                renameText = item.title
+                            },
+                            onShare = {
+                                runCatching {
+                                    val file = File(item.filePath)
+                                    val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+                                    val intent = Intent(Intent.ACTION_SEND).apply {
+                                        type = "audio/*"
+                                        putExtra(Intent.EXTRA_STREAM, uri)
+                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    }
+                                    context.startActivity(Intent.createChooser(intent, "Share ${item.title}"))
+                                }.onFailure {
+                                    Toast.makeText(context, "Could not share file", Toast.LENGTH_SHORT).show()
+                                }
+                            },
+                            onDelete = { deleteTarget = item },
                         )
                     }
                 }
             }
 
         }
+
+        // Rename dialog
+        renameTarget?.let { target ->
+            AlertDialog(
+                onDismissRequest = { renameTarget = null },
+                title = { Text("Rename Recording") },
+                text = {
+                    OutlinedTextField(
+                        value = renameText,
+                        onValueChange = { renameText = it },
+                        singleLine = true,
+                        label = { Text("New name") },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        val newName = renameText.trim()
+                        renameTarget = null
+                        if (newName.isNotBlank() && newName != target.title) {
+                            scope.launch {
+                                val res = withContext(Dispatchers.IO) {
+                                    RecordingsRepository.renameWithTwins(context, target.filePath, newName)
+                                }
+                                res.fold(
+                                    onSuccess = {
+                                        Toast.makeText(context, "Renamed to ${it.nameWithoutExtension} ✓", Toast.LENGTH_SHORT).show()
+                                        reloadRecordings()
+                                    },
+                                    onFailure = {
+                                        Toast.makeText(context, it.message ?: "Rename failed", Toast.LENGTH_SHORT).show()
+                                    },
+                                )
+                            }
+                        }
+                    }) { Text("Rename") }
+                },
+                dismissButton = { TextButton(onClick = { renameTarget = null }) { Text("Cancel") } },
+            )
+        }
+
+        // Delete confirmation dialog
+        deleteTarget?.let { target ->
+            AlertDialog(
+                onDismissRequest = { deleteTarget = null },
+                title = { Text("Delete Recording?") },
+                text = { Text("Permanently delete \"${target.title}\" from this device?") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        deleteTarget = null
+                        if (playingPath == target.filePath) {
+                            player.stop()
+                            playingPath = null
+                        }
+                        scope.launch {
+                            val ok = withContext(Dispatchers.IO) {
+                                RecordingsRepository.deleteFile(context, target.filePath, deleteTranscriptTwins = false)
+                            }
+                            Toast.makeText(context, if (ok) "Deleted" else "Could not delete file", Toast.LENGTH_SHORT).show()
+                            reloadRecordings()
+                        }
+                    }) { Text("Delete", color = Warning) }
+                },
+                dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text("Cancel") } },
+            )
+        }
     }
 }
 
 @Composable
-private fun FilterChip(label: String, selected: Boolean, onClick: () -> Unit) {
+private fun SegmentedFilterChip(
+    label: String,
+    selected: Boolean,
+    index: Int,
+    count: Int,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
     val accent = LocalAccent.current
-    Text(
-        text = label,
-        style = MaterialTheme.typography.labelMedium,
-        color = if (selected) Background else TextSecondary,
-        modifier = Modifier
-            .clip(RoundedCornerShape(50))
-            .background(if (selected) accent.base else SurfaceElevated)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 7.dp),
-    )
+    val shape = if (selected) RoundedCornerShape(24.dp) else groupedItemShape(index, count, outer = 20.dp, inner = 6.dp)
+    val intSrc = remember { MutableInteractionSource() }
+    Box(
+        modifier = modifier
+            .height(40.dp)
+            .pressScale(intSrc, 0.95f)
+            .clip(shape)
+            .background(if (selected) accent.base.copy(alpha = 0.20f) else Surface)
+            .clickable(interactionSource = intSrc, indication = null, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium.copy(fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium),
+            color = if (selected) accent.base else TextSecondary,
+            maxLines = 1,
+        )
+    }
 }
 
 @Composable
 private fun RecordingCard(
     item: RecordingItem,
+    shape: androidx.compose.ui.graphics.Shape,
     isPlaying: Boolean,
     onPlayToggle: () -> Unit,
     onTranscribe: () -> Unit,
     onSplit: () -> Unit,
+    onRename: () -> Unit,
+    onShare: () -> Unit,
+    onDelete: () -> Unit,
 ) {
     val accent = LocalAccent.current
+    var menuOpen by remember { mutableStateOf(false) }
 
-    Column(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(Surface)
-            .border(1.dp, Outline, RoundedCornerShape(16.dp))
-            .padding(16.dp),
+            .clip(shape)
+            .background(if (isPlaying) accent.base.copy(alpha = 0.12f) else Surface)
+            .clickable(onClick = onTranscribe)
+            .padding(start = 12.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(if (isPlaying) accent.base else SurfaceElevated)
-                    .clickable(onClick = onPlayToggle),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    if (isPlaying) Icons.Outlined.Stop else Icons.Outlined.PlayArrow,
-                    contentDescription = if (isPlaying) "Stop" else "Play",
-                    tint = if (isPlaying) Background else accent.base,
-                    modifier = Modifier.size(22.dp),
-                )
-            }
-
-            Spacer(Modifier.width(12.dp))
-
-            Column(Modifier.weight(1f)) {
-                Text(
-                    item.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = TextPrimary,
-                    maxLines = 2,
-                )
-                Spacer(Modifier.height(2.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (item.formattedDuration.isNotBlank()) {
-                        Text(item.formattedDuration, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = accent.base)
-                        Text("  ·  ", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
-                    }
-                    Text(item.formattedSize, style = MaterialTheme.typography.labelSmall, color = TextSecondary)
-                    Text("  ·  ", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
-                    Text(item.formattedDate, style = MaterialTheme.typography.labelSmall, color = TextSecondary)
-                }
-            }
-
-            // Badge: Transcript Done or Folder source
-            if (item.hasTranscript) {
-                Text(
-                    "Transcript Done ✓",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = DownloadGreen,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(DownloadGreen.copy(alpha = 0.16f))
-                        .padding(horizontal = 8.dp, vertical = 3.dp),
-                )
-            } else {
-                Text(
-                    item.sourceFolder,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (item.isMiui) DownloadGreen else accent.base,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .background((if (item.isMiui) DownloadGreen else accent.base).copy(alpha = 0.12f))
-                        .padding(horizontal = 8.dp, vertical = 3.dp),
-                )
-            }
+        val playInt = remember { MutableInteractionSource() }
+        Box(
+            modifier = Modifier
+                .size(42.dp)
+                .pressScale(playInt, 0.90f)
+                .clip(rememberPressMorphShape(playInt, 21.dp, 12.dp))
+                .background(if (isPlaying) accent.base else SurfaceElevated)
+                .clickable(interactionSource = playInt, indication = null, onClick = onPlayToggle),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                if (isPlaying) Icons.Outlined.Stop else Icons.Outlined.PlayArrow,
+                contentDescription = if (isPlaying) "Stop" else "Play",
+                tint = if (isPlaying) accent.onAccent else accent.base,
+                modifier = Modifier.size(21.dp),
+            )
         }
 
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.width(12.dp))
 
-        // Action Buttons: Transcribe & Split
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            // Transcribe Button
-            // Transcribe / View Transcript Button
-            Row(
-                modifier = Modifier
-                    .weight(1.3f)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(if (item.hasTranscript) DownloadGreen.copy(alpha = 0.20f) else accent.base.copy(alpha = 0.15f))
-                    .clickable(onClick = onTranscribe)
-                    .padding(vertical = 10.dp, horizontal = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center,
-            ) {
-                Icon(
-                    if (item.hasTranscript) Icons.Outlined.CheckCircle else Icons.Outlined.Description,
-                    null,
-                    tint = if (item.hasTranscript) DownloadGreen else accent.base,
-                    modifier = Modifier.size(16.dp),
-                )
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    if (item.hasTranscript) "View Transcript" else "Transcribe to Docs",
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = if (item.hasTranscript) FontWeight.Bold else FontWeight.Medium,
-                    color = TextPrimary,
-                )
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(
+                item.title,
+                style = MaterialTheme.typography.titleMedium.copy(fontSize = 14.5.sp),
+                color = TextPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            val meta = buildList {
+                if (item.formattedDuration.isNotBlank()) add(item.formattedDuration)
+                add(item.formattedSize)
+                if (item.hasTranscript) add("Done ✓")
+            }.joinToString(" · ")
+            Text(
+                text = meta,
+                style = MaterialTheme.typography.labelSmall,
+                color = if (item.hasTranscript) DownloadGreen else TextSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+
+        Box {
+            IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(38.dp)) {
+                Icon(Icons.Outlined.MoreVert, contentDescription = "More options", tint = TextSecondary, modifier = Modifier.size(19.dp))
             }
-            // Split Button
-            Row(
-                modifier = Modifier
-                    .weight(0.8f)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(SurfaceElevated)
-                    .clickable(onClick = onSplit)
-                    .padding(vertical = 10.dp, horizontal = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center,
-            ) {
-                Icon(Icons.Outlined.ContentCut, null, tint = TextSecondary, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("Split", style = MaterialTheme.typography.labelLarge, color = TextSecondary)
+            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                DropdownMenuItem(
+                    text = { Text(if (item.hasTranscript) "Open Transcript" else "Transcribe") },
+                    leadingIcon = { Icon(if (item.hasTranscript) Icons.Outlined.CheckCircle else Icons.Outlined.Description, null, modifier = Modifier.size(18.dp)) },
+                    onClick = { menuOpen = false; onTranscribe() },
+                )
+                DropdownMenuItem(
+                    text = { Text("Split Audio") },
+                    leadingIcon = { Icon(Icons.Outlined.ContentCut, null, modifier = Modifier.size(18.dp)) },
+                    onClick = { menuOpen = false; onSplit() },
+                )
+                DropdownMenuItem(
+                    text = { Text("Rename") },
+                    leadingIcon = { Icon(Icons.Outlined.Edit, null, modifier = Modifier.size(18.dp)) },
+                    onClick = { menuOpen = false; onRename() },
+                )
+                DropdownMenuItem(
+                    text = { Text("Share audio") },
+                    leadingIcon = { Icon(Icons.Outlined.Share, null, modifier = Modifier.size(18.dp)) },
+                    onClick = { menuOpen = false; onShare() },
+                )
+                DropdownMenuItem(
+                    text = { Text("Delete", color = Warning) },
+                    leadingIcon = { Icon(Icons.Outlined.Delete, null, tint = Warning, modifier = Modifier.size(18.dp)) },
+                    onClick = { menuOpen = false; onDelete() },
+                )
             }
         }
     }

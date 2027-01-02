@@ -109,15 +109,14 @@ fun SettingsScreen(
             .windowInsetsPadding(WindowInsets.systemBars)
             .padding(horizontal = 20.dp),
     ) {
-        AppHeader(onBack)
+        AppHeader(onBack, title = stringResource(R.string.settings_title))
 
         Column(
             Modifier
                 .weight(1f)
                 .verticalScroll(rememberScrollState()),
         ) {
-            Spacer(Modifier.height(8.dp))
-            Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.headlineMedium, color = TextPrimary)
+            Spacer(Modifier.height(4.dp))
             Spacer(Modifier.height(22.dp))
 
             // 1. Appearance
@@ -537,9 +536,8 @@ private fun SettingRow(
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(18.dp))
             .background(Surface)
-            .border(1.dp, Outline, RoundedCornerShape(16.dp))
             .clickable(onClick = onClick)
             .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -573,9 +571,8 @@ private fun ToggleSettingRow(
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(18.dp))
             .background(Surface)
-            .border(1.dp, Outline, RoundedCornerShape(16.dp))
             .clickable { onCheckedChange(!checked) }
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,

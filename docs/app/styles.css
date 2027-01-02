@@ -324,7 +324,7 @@ a { color: inherit; text-decoration: none; }
   overscroll-behavior-y: contain;
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 2.5px;
   padding: 2px 2px 16px 0;
 }
 .file-item {
@@ -333,9 +333,9 @@ a { color: inherit; text-decoration: none; }
   min-height: 60px;
   height: auto;
   text-align: left;
-  padding: 11px 13px;
-  border-radius: var(--radius-m);
-  border: 1px solid var(--outline);
+  padding: 12px 14px;
+  border-radius: 6px;
+  border: none;
   background: var(--surface-2);
   cursor: pointer;
   display: flex;
@@ -343,10 +343,12 @@ a { color: inherit; text-decoration: none; }
   justify-content: center;
   gap: 4px;
   overflow: visible;
-  transition: border-color 0.14s, background 0.14s;
+  transition: border-color 0.14s, background 0.14s, transform 0.2s var(--spring-bouncy);
 }
-.file-item:hover { background: var(--surface-elevated); border-color: var(--outline-strong); }
-.file-item.active { border-color: var(--accent); background: var(--accent-soft); }
+.file-item:first-child { border-top-left-radius: 20px; border-top-right-radius: 20px; }
+.file-item:last-child { border-bottom-left-radius: 20px; border-bottom-right-radius: 20px; }
+.file-item:hover { background: var(--surface-elevated); }
+.file-item.active { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
 .file-item-title {
   font-size: 13.5px;
   font-weight: 600;
@@ -595,13 +597,13 @@ a { color: inherit; text-decoration: none; }
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 11px;
+  gap: 2.5px;
   padding-bottom: 18px;
 }
 .seg-card {
   padding: 14px 16px;
-  border-radius: var(--radius-m);
-  border: 1px solid var(--outline);
+  border-radius: 6px;
+  border: none;
   background: var(--surface);
   cursor: pointer;
   display: flex;
@@ -609,10 +611,11 @@ a { color: inherit; text-decoration: none; }
   gap: 7px;
   flex: 0 0 auto;
 }
+.seg-card:first-child { border-top-left-radius: 20px; border-top-right-radius: 20px; }
+.seg-card:last-child { border-bottom-left-radius: 20px; border-bottom-right-radius: 20px; }
 .seg-card.active {
-  border-color: var(--accent);
   background: var(--accent-soft);
-  box-shadow: 0 0 0 1px var(--accent-soft), 0 6px 18px rgba(0, 0, 0, 0.2);
+  box-shadow: inset 0 0 0 1px var(--accent);
 }
 .seg-head {
   display: flex;
@@ -1043,6 +1046,128 @@ a { color: inherit; text-decoration: none; }
   margin: 0 auto;
 }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+/* ---------- Live Audio Recorder Studio (M3 Expressive, mirrors Android RecordScreenV2) ---------- */
+.rec-studio {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  width: min(560px, 100%);
+  margin: 0 auto;
+  padding: 20px 18px max(24px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.rec-title-input {
+  width: 100%;
+  height: 48px;
+  padding: 0 16px;
+  border-radius: 16px;
+  border: none;
+  background: var(--surface);
+  color: var(--text-primary);
+  font-size: 15px;
+  font-weight: 500;
+  outline: none;
+}
+.rec-title-input:focus { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.rec-wave-card {
+  background: var(--surface);
+  border-radius: 28px;
+  padding: 24px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+.rec-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: var(--surface-elevated);
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.rec-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.rec-pill.live { background: rgba(240, 49, 46, 0.16); color: #FF6B6B; }
+.rec-pill.live .rec-dot { animation: recPulse 1.1s ease-in-out infinite; }
+.rec-pill.paused { background: rgba(255, 199, 102, 0.16); color: var(--amber); }
+.rec-pill.saved { background: var(--green-soft); color: var(--green); }
+@keyframes recPulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.4; transform: scale(0.8); } }
+.rec-timer {
+  font-size: 52px;
+  font-weight: 600;
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+.rec-wave-canvas {
+  width: 100%;
+  height: 76px;
+  display: block;
+}
+.rec-after-card {
+  background: var(--surface);
+  border-radius: 24px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.rec-after-card audio { width: 100%; height: 42px; }
+.rec-after-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.rec-after-actions .btn { flex: 1 1 calc(50% - 4px); height: 44px; justify-content: center; }
+.rec-controls {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  padding: 10px 0 6px;
+}
+.rec-start-btn {
+  height: 60px;
+  padding: 0 32px;
+  font-size: 16px;
+  border-radius: 30px;
+}
+.rec-ctrl-secondary {
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  border: none;
+  background: var(--surface-elevated);
+  color: var(--text-primary);
+  font-size: 18px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.rec-ctrl-stop {
+  width: 78px;
+  height: 78px;
+  border-radius: 28px;
+  border: none;
+  background: #F0312E;
+  color: #fff;
+  font-size: 24px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.2s var(--spring-bouncy), border-radius 0.2s var(--spring-bouncy);
+}
+.rec-ctrl-stop:active { transform: scale(0.92); border-radius: 16px; }
 
 /* ---------- Fluid Motion System (Spring Physics, Shared Axis & Fade Through) ---------- */
 :root {

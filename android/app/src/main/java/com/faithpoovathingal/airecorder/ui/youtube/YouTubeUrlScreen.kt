@@ -54,6 +54,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import com.faithpoovathingal.airecorder.data.audio.VoiceQualityAnalyzer
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -64,6 +68,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.faithpoovathingal.airecorder.R
 import com.faithpoovathingal.airecorder.ui.components.AppHeader
@@ -78,6 +83,12 @@ import com.faithpoovathingal.airecorder.ui.theme.Surface
 import com.faithpoovathingal.airecorder.ui.theme.TextPrimary
 import com.faithpoovathingal.airecorder.ui.theme.TextSecondary
 import com.faithpoovathingal.airecorder.ui.theme.YouTubeRed
+import com.faithpoovathingal.airecorder.ui.theme.groupedItemShape
+import com.faithpoovathingal.airecorder.ui.theme.pressScale
+import com.faithpoovathingal.airecorder.ui.theme.rememberPressMorphShape
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.font.FontWeight
 
 @Composable
 fun YouTubeUrlScreen(
@@ -129,12 +140,10 @@ fun YouTubeUrlScreen(
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState()),
         ) {
-            AppHeader(onBack)
-            Spacer(Modifier.height(8.dp))
-            Text(stringResource(R.string.youtube_title), style = MaterialTheme.typography.headlineMedium, color = TextPrimary)
+            AppHeader(onBack, title = stringResource(R.string.youtube_title))
             Spacer(Modifier.height(4.dp))
-            Text(stringResource(R.string.youtube_subtitle), style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
-            Spacer(Modifier.height(20.dp))
+            Text(stringResource(R.string.youtube_subtitle), style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+            Spacer(Modifier.height(16.dp))
 
             LinkCard(
                 url = uiState.url,
@@ -154,11 +163,6 @@ fun YouTubeUrlScreen(
                 onSeek = onSeek,
                 onDownload = { showDownloadSheet = true },
             )
-
-            if (uiState.status == ExtractionStatus.Idle) {
-                Spacer(Modifier.height(20.dp))
-                HowItWorksCard()
-            }
 
             Spacer(Modifier.height(24.dp))
             RecentLinksSection(recents = uiState.recentLinks, onClearAll = onClearRecents, onOpenLink = onOpenLink)
@@ -205,41 +209,49 @@ private fun LinkCard(
     onDownload: () -> Unit,
 ) {
     val editable = status != ExtractionStatus.Processing
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
-            .background(Surface)
-            .border(1.dp, Outline, RoundedCornerShape(22.dp))
-            .padding(18.dp),
-    ) {
-        Text(stringResource(R.string.youtube_link_label), style = MaterialTheme.typography.titleMedium, color = TextPrimary)
-        Spacer(Modifier.height(12.dp))
+    val accent = LocalAccent.current
+    val clipboard = LocalClipboardManager.current
+    Column(modifier = Modifier.fillMaxWidth()) {
+        // Direct borderless tonal URL pill bar with inline Paste action (no nested card-in-card!)
         OutlinedTextField(
             value = url,
             onValueChange = onUrlChange,
             enabled = editable,
             singleLine = true,
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(28.dp),
             modifier = Modifier.fillMaxWidth(),
             placeholder = { Text(stringResource(R.string.youtube_url_hint), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            leadingIcon = { Icon(Icons.Outlined.Link, null, tint = LocalAccent.current.base, modifier = Modifier.size(20.dp)) },
+            leadingIcon = { Icon(Icons.Outlined.Link, null, tint = accent.base, modifier = Modifier.size(20.dp)) },
             trailingIcon = {
                 if (url.isNotEmpty() && editable) {
                     IconButton(onClick = { onUrlChange("") }) {
                         Icon(Icons.Outlined.Cancel, stringResource(R.string.cd_clear), tint = TextSecondary, modifier = Modifier.size(20.dp))
                     }
+                } else if (editable) {
+                    Text(
+                        "Paste",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = accent.base,
+                        modifier = Modifier
+                            .padding(end = 8.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(accent.base.copy(alpha = 0.14f))
+                            .clickable {
+                                clipboard.getText()?.text?.trim()?.takeIf { it.isNotBlank() }?.let(onUrlChange)
+                            }
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                    )
                 }
             },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
             colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = LocalAccent.current.base,
-                unfocusedBorderColor = Outline,
-                disabledBorderColor = Outline,
-                focusedContainerColor = Background,
-                unfocusedContainerColor = Background,
-                disabledContainerColor = Background,
-                cursorColor = LocalAccent.current.base,
+                focusedBorderColor = accent.base.copy(alpha = 0.45f),
+                unfocusedBorderColor = Color.Transparent,
+                disabledBorderColor = Color.Transparent,
+                focusedContainerColor = Surface,
+                unfocusedContainerColor = Surface,
+                disabledContainerColor = Surface.copy(alpha = 0.6f),
+                cursorColor = accent.base,
                 focusedTextColor = TextPrimary,
                 unfocusedTextColor = TextPrimary,
                 disabledTextColor = TextSecondary,
@@ -247,19 +259,26 @@ private fun LinkCard(
                 unfocusedPlaceholderColor = TextSecondary,
             ),
         )
-        Spacer(Modifier.height(10.dp))
-        Text(
-            stringResource(R.string.youtube_support_note),
-            style = MaterialTheme.typography.bodySmall,
-            color = TextSecondary,
-        )
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(12.dp))
 
-        PrimaryButton(
-            text = stringResource(R.string.extract_audio),
-            onClick = onExtract,
-            enabled = url.isNotBlank() && status != ExtractionStatus.Processing,
-        )
+        val extInt = remember { MutableInteractionSource() }
+        val extEnabled = url.isNotBlank() && status != ExtractionStatus.Processing
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(54.dp)
+                .pressScale(extInt, 0.96f)
+                .clip(rememberPressMorphShape(extInt, 27.dp, 14.dp))
+                .background(if (extEnabled) accent.base else Surface)
+                .clickable(interactionSource = extInt, indication = null, enabled = extEnabled, onClick = onExtract),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = if (status == ExtractionStatus.Processing) "Extracting…" else stringResource(R.string.extract_audio),
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                color = if (extEnabled) accent.onAccent else TextSecondary.copy(alpha = 0.5f),
+            )
+        }
 
         if (status == ExtractionStatus.Processing) {
             Spacer(Modifier.height(16.dp))
@@ -283,6 +302,39 @@ private fun LinkCard(
             }
             Spacer(Modifier.height(10.dp))
             ResultRow(result, isPlaying, playbackProgress, isSaving, saveProgress, onPlayPause, onSeek, onDownload)
+            // Analyze extracted YouTube voice quality (near/far + SNR → Offline TinyASR vs Online Gemini hint)
+            val ytContext = LocalContext.current
+            var qaReport by remember(result.localPath) { mutableStateOf<VoiceQualityAnalyzer.Report?>(null) }
+            LaunchedEffect(result.localPath) {
+                qaReport = withContext(Dispatchers.IO) {
+                    VoiceQualityAnalyzer.analyze(ytContext, result.localPath, isYouTube = true)
+                }
+            }
+            qaReport?.let { qa ->
+                val isOff = qa.recommended == VoiceQualityAnalyzer.Recommendation.OFFLINE
+                val pillColor = if (isOff) DownloadGreen else LocalAccent.current.base
+                Spacer(Modifier.height(10.dp))
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(pillColor.copy(alpha = 0.10f))
+                        .border(1.dp, pillColor.copy(alpha = 0.38f), RoundedCornerShape(12.dp))
+                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                ) {
+                    Text(
+                        if (isOff) "✓ Offline Recommended (TinyASR)" else "✦ Online Recommended (Gemini)",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = pillColor,
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        "${qa.distance.label} · Clarity ${qa.clarityScore}/100 · SNR ${qa.snrDb.toInt()} dB",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary,
+                    )
+                }
+            }
             if (isSaving) {
                 Spacer(Modifier.height(8.dp))
                 Text(
@@ -309,9 +361,8 @@ private fun ProcessingIndicator(progress: Int) {
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(Background)
-            .border(1.dp, Outline, RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(18.dp))
+            .background(Surface)
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -343,9 +394,8 @@ private fun ResultRow(
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(Background)
-            .border(1.dp, Outline, RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(18.dp))
+            .background(Surface)
             .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -387,42 +437,6 @@ private fun ResultRow(
 }
 
 @Composable
-private fun HowItWorksCard() {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
-            .background(Surface)
-            .border(1.dp, Outline, RoundedCornerShape(22.dp))
-            .padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
-    ) {
-        Text(stringResource(R.string.how_it_works), style = MaterialTheme.typography.titleMedium, color = TextPrimary)
-        HowItWorksRow(Icons.Outlined.Link, stringResource(R.string.hiw_1_title), stringResource(R.string.hiw_1_desc))
-        HowItWorksRow(Icons.Outlined.GraphicEq, stringResource(R.string.hiw_2_title), stringResource(R.string.hiw_2_desc))
-        HowItWorksRow(Icons.Outlined.CheckCircle, stringResource(R.string.hiw_3_title), stringResource(R.string.hiw_3_desc))
-    }
-}
-
-@Composable
-private fun HowItWorksRow(icon: ImageVector, title: String, desc: String) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(LocalAccent.current.base.copy(alpha = 0.14f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(icon, null, tint = LocalAccent.current.base, modifier = Modifier.size(20.dp))
-        }
-        Spacer(Modifier.width(14.dp))
-        Column {
-            Text(title, style = MaterialTheme.typography.titleMedium, color = TextPrimary)
-            Spacer(Modifier.height(2.dp))
-            Text(desc, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
-        }
-    }
-}
-
-@Composable
 private fun RecentLinksSection(
     recents: List<RecentLink>,
     onClearAll: () -> Unit,
@@ -444,14 +458,21 @@ private fun RecentLinksSection(
     if (recents.isEmpty()) {
         RecentLinksEmpty()
     } else {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            recents.take(10).forEach { RecentLinkRow(it, onOpenLink) }
+        val visible = recents.take(10)
+        Column(verticalArrangement = Arrangement.spacedBy(2.5.dp)) {
+            visible.forEachIndexed { idx, link ->
+                RecentLinkRow(link, groupedItemShape(idx, visible.size, outer = 20.dp, inner = 6.dp), onOpenLink)
+            }
         }
     }
 }
 
 @Composable
-private fun RecentLinkRow(link: RecentLink, onOpenLink: (RecentLink) -> Unit) {
+private fun RecentLinkRow(
+    link: RecentLink,
+    shape: androidx.compose.ui.graphics.Shape,
+    onOpenLink: (RecentLink) -> Unit,
+) {
     val hasSavedTranscript = remember(link.title) {
         val clean = com.faithpoovathingal.airecorder.data.audio.AIRecorderStorage
             .sanitize(link.title).ifBlank { "Transcript" }
@@ -464,22 +485,21 @@ private fun RecentLinkRow(link: RecentLink, onOpenLink: (RecentLink) -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(shape)
             .background(Surface)
-            .border(1.dp, Outline, RoundedCornerShape(16.dp))
             .clickable { onOpenLink(link) }
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            Modifier.size(30.dp).clip(RoundedCornerShape(8.dp)).background(YouTubeRed),
+            Modifier.size(32.dp).clip(RoundedCornerShape(10.dp)).background(YouTubeRed.copy(alpha = 0.16f)),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(Icons.Rounded.PlayArrow, null, tint = Color.White, modifier = Modifier.size(16.dp))
+            Icon(Icons.Rounded.PlayArrow, null, tint = YouTubeRed, modifier = Modifier.size(18.dp))
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(link.title, style = MaterialTheme.typography.titleMedium, color = TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(link.title, style = MaterialTheme.typography.titleMedium.copy(fontSize = 14.5.sp), color = TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(2.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(link.duration, style = MaterialTheme.typography.labelSmall, color = TextSecondary)
@@ -493,7 +513,7 @@ private fun RecentLinkRow(link: RecentLink, onOpenLink: (RecentLink) -> Unit) {
             }
         }
         Spacer(Modifier.width(8.dp))
-        Icon(Icons.AutoMirrored.Outlined.OpenInNew, stringResource(R.string.cd_open_link), tint = LocalAccent.current.base, modifier = Modifier.size(18.dp))
+        Icon(Icons.AutoMirrored.Outlined.OpenInNew, stringResource(R.string.cd_open_link), tint = TextSecondary, modifier = Modifier.size(18.dp))
     }
 }
 
@@ -502,13 +522,10 @@ private fun RecentLinksEmpty() {
     Box(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(Surface)
-            .border(1.dp, Outline, RoundedCornerShape(16.dp))
-            .padding(vertical = 28.dp),
+            .padding(vertical = 32.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(stringResource(R.string.recent_links_empty), style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+        Text(stringResource(R.string.recent_links_empty), style = MaterialTheme.typography.bodyMedium, color = TextSecondary.copy(alpha = 0.7f))
     }
 }
 

@@ -74,6 +74,12 @@ import com.faithpoovathingal.airecorder.ui.theme.SurfaceElevated
 import com.faithpoovathingal.airecorder.ui.theme.TextPrimary
 import com.faithpoovathingal.airecorder.ui.theme.TextSecondary
 import com.faithpoovathingal.airecorder.ui.theme.YouTubeRed
+import com.faithpoovathingal.airecorder.ui.theme.groupedItemShape
+import com.faithpoovathingal.airecorder.ui.theme.pressScale
+import com.faithpoovathingal.airecorder.ui.theme.rememberPressMorphShape
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.runtime.collectAsState
+import com.faithpoovathingal.airecorder.data.settings.AppLanguage
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -206,43 +212,47 @@ fun ScanOcrScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .windowInsetsPadding(WindowInsets.systemBars)
-            .padding(horizontal = 20.dp),
+            .padding(horizontal = 18.dp),
     ) {
-        AppHeader(onBack)
+        val appLanguage by remember(context) { SettingsStore(context).appLanguage }
+            .collectAsState(initial = AppLanguage.MALAYALAM)
+        val langShort = appLanguage.name.substringBefore(" (")
+
+        AppHeader(onBack, title = "Scan & OCR")
         Spacer(Modifier.height(6.dp))
 
-        Text("Scan & OCR", style = MaterialTheme.typography.headlineMedium, color = TextPrimary)
-        Text(
-            "Extract clean Unicode Malayalam from book photos or scanned PDFs",
-            style = MaterialTheme.typography.bodySmall,
-            color = TextSecondary,
-        )
-        Spacer(Modifier.height(16.dp))
-
+        // Borderless tonal title input
         OutlinedTextField(
             value = docTitle,
             onValueChange = { docTitle = it },
-            label = { Text("Document title") },
+            placeholder = { Text("Document title", color = TextSecondary) },
             singleLine = true,
             enabled = !isProcessing,
+            shape = RoundedCornerShape(16.dp),
             modifier = Modifier.fillMaxWidth(),
             colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = accent.base,
-                unfocusedBorderColor = Outline,
+                focusedContainerColor = Surface,
+                unfocusedContainerColor = Surface,
+                disabledContainerColor = Surface.copy(alpha = 0.6f),
+                focusedBorderColor = accent.base.copy(alpha = 0.4f),
+                unfocusedBorderColor = Color.Transparent,
+                disabledBorderColor = Color.Transparent,
                 focusedTextColor = TextPrimary,
                 unfocusedTextColor = TextPrimary,
             ),
         )
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(10.dp))
 
+        // Connected M3E 3-segment capture bar (zero wireframe borders)
         Row(
             Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             SourcePickCard(
                 modifier = Modifier.weight(1f),
                 icon = Icons.Outlined.PhotoCamera,
                 label = "Camera",
+                shape = groupedItemShape(0, 3, outer = 20.dp, inner = 6.dp),
                 enabled = !isProcessing,
                 onClick = ::launchCamera,
             )
@@ -250,6 +260,7 @@ fun ScanOcrScreen(
                 modifier = Modifier.weight(1f),
                 icon = Icons.Outlined.Image,
                 label = "Images",
+                shape = groupedItemShape(1, 3, outer = 20.dp, inner = 6.dp),
                 enabled = !isProcessing,
                 onClick = { galleryLauncher.launch("image/*") },
             )
@@ -257,22 +268,22 @@ fun ScanOcrScreen(
                 modifier = Modifier.weight(1f),
                 icon = Icons.Outlined.PictureAsPdf,
                 label = "PDF",
+                shape = groupedItemShape(2, 3, outer = 20.dp, inner = 6.dp),
                 enabled = !isProcessing,
                 onClick = { pdfLauncher.launch(arrayOf("application/pdf")) },
             )
         }
 
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(14.dp))
 
-        // Selection preview / list
+        // Calm borderless tonal preview canvas
         Box(
             Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
+                .clip(RoundedCornerShape(28.dp))
                 .background(Surface)
-                .border(1.dp, Outline, RoundedCornerShape(16.dp))
-                .padding(14.dp),
+                .padding(18.dp),
         ) {
             when {
                 selectedPdf != null -> {
@@ -420,26 +431,28 @@ fun ScanOcrScreen(
         }
 
         Spacer(Modifier.height(14.dp))
-        Button(
-            onClick = ::runOcr,
-            enabled = !isProcessing && (selectedPdf != null || selectedImages.isNotEmpty()),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = accent.base,
-                contentColor = Color.White,
-            ),
-            shape = RoundedCornerShape(14.dp),
+        val ocrInt = remember { MutableInteractionSource() }
+        val ocrEnabled = !isProcessing && (selectedPdf != null || selectedImages.isNotEmpty())
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(52.dp),
+                .height(56.dp)
+                .pressScale(ocrInt, 0.96f)
+                .clip(rememberPressMorphShape(ocrInt, 28.dp, 14.dp))
+                .background(if (ocrEnabled) accent.base else Surface)
+                .clickable(interactionSource = ocrInt, indication = null, enabled = ocrEnabled, onClick = ::runOcr),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
         ) {
-            Icon(Icons.Outlined.AutoAwesome, null, modifier = Modifier.size(19.dp))
+            Icon(Icons.Outlined.AutoAwesome, null, tint = if (ocrEnabled) accent.onAccent else TextSecondary.copy(alpha = 0.5f), modifier = Modifier.size(19.dp))
             Spacer(Modifier.width(8.dp))
             Text(
-                if (isProcessing) "Scanning…" else "Extract Malayalam Text",
+                if (isProcessing) "Scanning…" else "Extract $langShort Text",
                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                color = if (ocrEnabled) accent.onAccent else TextSecondary.copy(alpha = 0.5f),
             )
         }
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(16.dp))
     }
 }
 
@@ -447,21 +460,23 @@ fun ScanOcrScreen(
 private fun SourcePickCard(
     icon: ImageVector,
     label: String,
+    shape: androidx.compose.ui.graphics.Shape,
     enabled: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val accent = LocalAccent.current
+    val intSrc = remember { MutableInteractionSource() }
     Column(
         modifier
-            .clip(RoundedCornerShape(16.dp))
+            .pressScale(intSrc, 0.94f)
+            .clip(shape)
             .background(Surface)
-            .border(1.dp, Outline, RoundedCornerShape(16.dp))
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(vertical = 14.dp, horizontal = 8.dp),
+            .clickable(interactionSource = intSrc, indication = null, enabled = enabled, onClick = onClick)
+            .padding(vertical = 15.dp, horizontal = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Icon(icon, null, tint = accent.base, modifier = Modifier.size(24.dp))
+        Icon(icon, null, tint = accent.base, modifier = Modifier.size(22.dp))
         Spacer(Modifier.height(6.dp))
         Text(label, style = MaterialTheme.typography.labelMedium, color = TextPrimary)
     }

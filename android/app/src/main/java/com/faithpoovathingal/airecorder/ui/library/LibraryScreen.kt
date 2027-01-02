@@ -87,8 +87,8 @@ fun LibraryScreen(
             .windowInsetsPadding(WindowInsets.systemBars)
             .padding(horizontal = 20.dp),
     ) {
-        AppHeader(if (uiState.selectionMode) onExitSelection else onBack)
-        Spacer(Modifier.height(8.dp))
+        AppHeader(if (uiState.selectionMode) onExitSelection else onBack, title = stringResource(R.string.library_title))
+        Spacer(Modifier.height(4.dp))
 
         if (uiState.selectionMode) {
             SelectionBar(
@@ -97,8 +97,6 @@ fun LibraryScreen(
                 onDelete = { if (uiState.selected.isNotEmpty()) confirm = Confirm.DeleteSelected },
             )
         } else {
-            Text(stringResource(R.string.library_title), style = MaterialTheme.typography.headlineMedium, color = TextPrimary)
-            Spacer(Modifier.height(6.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     stringResource(R.string.library_storage, uiState.totalLabel, uiState.entries.size),

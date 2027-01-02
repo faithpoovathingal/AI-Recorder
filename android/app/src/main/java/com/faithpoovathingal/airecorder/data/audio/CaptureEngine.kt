@@ -40,6 +40,7 @@ class CaptureEngine(
     private val distanceMode: DistanceMode = DistanceMode.NORMAL,
     private val onSpeechSegment: ((startMs: Long, endMs: Long) -> Unit)? = null,
     private val onAmplitude: ((Int) -> Unit)? = null,
+    private val onSilenceWarning: ((Boolean) -> Unit)? = null,
     private val onError: ((String) -> Unit)? = null,
 ) {
     enum class DistanceMode(val agcTargetDb: Int, val highPassHz: Int, val label: String) {
@@ -62,6 +63,7 @@ class CaptureEngine(
     }
 
     private val running = AtomicBoolean(false)
+    @Volatile private var paused = false
     private var recordThread: Thread? = null
     private var audioRecord: AudioRecord? = null
     private var codec: MediaCodec? = null
@@ -69,6 +71,10 @@ class CaptureEngine(
     private var aec: AcousticEchoCanceler? = null
     private var agc: AutomaticGainControl? = null
     private var ns: NoiseSuppressor? = null
+
+    fun setPaused(value: Boolean) { paused = value }
+    @Volatile var peakLevelOverall: Int = 0
+        private set
 
     // ASR stream consumers (live STT wrapper reads from here)
     @Volatile var asrBufferListener: ((ShortArray, Int, Long) -> Unit)? = null
@@ -95,6 +101,11 @@ class CaptureEngine(
                 AudioFormat.ENCODING_PCM_16BIT,
                 max(minBuf, 8192),
             )
+            if (audioRecord?.state != AudioRecord.STATE_INITIALIZED) {
+                throw IllegalStateException("Microphone failed to initialize (check permission or host mic)")
+            }
+            peakLevelOverall = 0
+            paused = false
 
             // Hardware effects (best-effort; device-dependent)
             audioRecord?.audioSessionId?.let { sid ->
@@ -160,11 +171,14 @@ class CaptureEngine(
         val vadFrameSamples = ASR_SAMPLE_RATE * VAD_FRAME_MS / 1000
         var vadFrameCount = 0
         var vadEnergyAcc = 0.0
+        var silentSamplesSinceCheck = 0L
+        var silenceWarningActive = false
 
         try {
             while (running.get()) {
                 val n = audioRecord?.read(masterBuf, 0, masterBuf.size) ?: break
                 if (n <= 0) continue
+                if (paused) continue
                 totalSamples += n
 
                 // ---- Feed master AAC encoder ----
@@ -257,10 +271,24 @@ class CaptureEngine(
                     }
                 }
 
-                // Amplitude for UI waveform
+                // Amplitude for UI waveform & silent-mic warning (e.g., muted headset / emulator without host mic)
                 var peak = 0
                 for (i in 0 until n) peak = max(peak, abs(masterBuf[i].toInt()))
+                if (peak > peakLevelOverall) peakLevelOverall = peak
                 onAmplitude?.invoke(peak)
+                if (peak < 40) {
+                    silentSamplesSinceCheck += n
+                    if (silentSamplesSinceCheck >= MASTER_SAMPLE_RATE * 3L && !silenceWarningActive) {
+                        silenceWarningActive = true
+                        onSilenceWarning?.invoke(true)
+                    }
+                } else {
+                    silentSamplesSinceCheck = 0L
+                    if (silenceWarningActive) {
+                        silenceWarningActive = false
+                        onSilenceWarning?.invoke(false)
+                    }
+                }
             }
 
             // Close any open VAD segment at stop
