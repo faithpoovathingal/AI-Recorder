@@ -1,10 +1,12 @@
-/* AI Recorder Companion — Web Edition (Exact Desktop Companion UI, zero hardcoded secrets) */
+/* AI Recorder Companion — Web Edition (Unified M3 Expressive UI, zero hardcoded secrets) */
 (function () {
+  const APP_VERSION = '1.2.0';
   const LS = {
     theme: 'theme',
     accent: 'accentColor',
     settings: 'air-web-settings',
     docs: 'air-web-docs',
+    recAliases: 'air-web-rec-aliases',
     fontSize: 'air-web-font-size',
   };
 
@@ -167,6 +169,7 @@
           <rect x="188" y="98" width="24" height="60"  rx="12" fill="url(#air-bar-grad)"/>
         </svg>
         <span><b>AI</b> Recorder Companion</span>
+        <span class="ver-pill" title="Web App version">v${APP_VERSION}</span>
       </a>
       <div class="cloud-badge" id="cloud-badge">not connected</div>
       <button class="lang-badge" id="lang-badge" title="Change Region &amp; Language"></button>
@@ -294,7 +297,10 @@
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       const data = await resp.json();
       const files = Array.isArray(data.files) ? data.files : [];
-      state.remoteAudio = files.filter(f => AUDIO_KINDS.has(String(f.kind || '').toLowerCase()));
+      const recAliases = loadJson(LS.recAliases, {});
+      state.remoteAudio = files
+        .filter(f => AUDIO_KINDS.has(String(f.kind || '').toLowerCase()))
+        .map(f => ({ ...f, title: recAliases[String(f.id)] || f.title }));
       const remoteTxt = files.filter(f => String(f.kind || '').toLowerCase() === 'txt');
 
       for (const rf of remoteTxt) {
@@ -351,6 +357,94 @@
     }
   }
 
+  // Unified Rename & Delete helpers (work from listing rows AND open view)
+  function renameTranscriptByKey(key) {
+    const doc = state.docs[key];
+    if (!doc) return;
+    const next = prompt('Rename transcript to:', doc.title);
+    if (!next || !next.trim() || next.trim() === doc.title) return;
+    const clean = cleanTitle(next.trim());
+    const newKey = clean.toLowerCase();
+    if (newKey !== key && state.docs[newKey]) {
+      return toast('A transcript with that name already exists.', 'red');
+    }
+    doc.title = clean;
+    doc.updatedAt = Date.now();
+    doc.synced = false;
+    if (newKey !== key) {
+      state.docs[newKey] = doc;
+      delete state.docs[key];
+      if (state.activeType === 'transcript' && state.activeKey === key) {
+        state.activeKey = newKey;
+      }
+    }
+    saveJson(LS.docs, state.docs);
+    renderLibrary();
+    if (state.activeType === 'transcript' && state.activeKey === newKey) renderTranscriptPane();
+    if (hasSync()) pushDoc(doc);
+    toast('Renamed transcript ✓', 'green');
+  }
+
+  async function deleteTranscriptByKey(key) {
+    const doc = state.docs[key];
+    if (!doc) return;
+    if (!confirm(`Delete "${doc.title}"?`)) return;
+    if (doc.cloudId && hasSync()) {
+      try {
+        await fetch(`${syncBase()}/file?id=${encodeURIComponent(doc.cloudId)}`, {
+          method: 'DELETE',
+          headers: { 'X-API-Key': state.settings.syncKey },
+        });
+      } catch {}
+    }
+    delete state.docs[key];
+    saveJson(LS.docs, state.docs);
+    if (state.activeType === 'transcript' && state.activeKey === key) {
+      state.activeKey = null;
+      state.activeType = null;
+      renderEmpty();
+    }
+    renderLibrary();
+    toast('Deleted transcript', 'green');
+  }
+
+  function renameRecordingById(id) {
+    const rec = state.remoteAudio.find(a => String(a.id) === String(id));
+    if (!rec) return;
+    const next = prompt('Rename recording to:', rec.title);
+    if (!next || !next.trim() || next.trim() === rec.title) return;
+    const clean = cleanTitle(next.trim());
+    rec.title = clean;
+    const aliases = loadJson(LS.recAliases, {});
+    aliases[String(rec.id)] = clean;
+    saveJson(LS.recAliases, aliases);
+    renderLibrary();
+    if (state.activeType === 'recording' && String(state.activeKey) === String(rec.id)) openRecording(rec.id);
+    toast('Renamed recording ✓', 'green');
+  }
+
+  async function deleteRecordingById(id) {
+    const rec = state.remoteAudio.find(a => String(a.id) === String(id));
+    if (!rec) return;
+    if (!confirm(`Delete recording "${rec.title}" from server?`)) return;
+    try {
+      if (hasSync()) {
+        await fetch(`${syncBase()}/file?id=${encodeURIComponent(rec.id)}`, {
+          method: 'DELETE',
+          headers: { 'X-API-Key': state.settings.syncKey },
+        });
+      }
+      state.remoteAudio = state.remoteAudio.filter(a => String(a.id) !== String(rec.id));
+      if (state.activeType === 'recording' && String(state.activeKey) === String(rec.id)) {
+        state.activeKey = null;
+        state.activeType = null;
+        renderEmpty();
+      }
+      renderLibrary();
+      toast('Deleted recording', 'green');
+    } catch (e) { toast(e.message, 'red'); }
+  }
+
   // Library Rendering
   function renderLibrary() {
     const recCount = state.remoteAudio.length;
@@ -371,40 +465,69 @@
       }
       fileListEl.innerHTML = items.map(([k, d]) => {
         const active = state.activeType === 'transcript' && state.activeKey === k;
-        return `<button class="file-item ${active ? 'active' : ''}" data-kind="transcript" data-key="${esc(k)}">
-          <div class="file-item-title">${esc(d.title)}</div>
-          <div class="file-item-meta">
-            <span class="${d.synced ? 'meta-tag' : 'meta-local'}">${d.synced ? 'editable' : 'local'}</span>
-            <span>${fmtSize(d.size || (d.content || '').length)}</span>
-            <span>${esc(fmtDate(d.updatedAt))}</span>
+        return `<div class="file-item ${active ? 'active' : ''}" role="button" tabindex="0" data-kind="transcript" data-key="${esc(k)}">
+          <div class="file-item-main">
+            <div class="file-item-title">${esc(d.title)}</div>
+            <div class="file-item-meta">
+              <span class="${d.synced ? 'meta-tag' : 'meta-local'}">${d.synced ? 'editable' : 'local'}</span>
+              <span>${fmtSize(d.size || (d.content || '').length)}</span>
+              <span>${esc(fmtDate(d.updatedAt))}</span>
+            </div>
           </div>
-        </button>`;
+          <div class="file-item-actions">
+            <button type="button" class="row-act-btn row-rename" data-kind="transcript" data-key="${esc(k)}" title="Rename" aria-label="Rename ${esc(d.title)}">${ICON.pen}</button>
+            <button type="button" class="row-act-btn danger row-delete" data-kind="transcript" data-key="${esc(k)}" title="Delete" aria-label="Delete ${esc(d.title)}">${ICON.trash}</button>
+          </div>
+        </div>`;
       }).join('');
     } else {
       const items = state.remoteAudio
         .filter(a => !q || String(a.title || '').toLowerCase().includes(q))
         .sort((a, b) => (b.updated_at || 0) - (a.updated_at || 0));
       if (!items.length) {
-        fileListEl.innerHTML = `<div class="lib-empty">${q ? 'No matching recordings.' : 'No synced recordings yet.'}</div>`;
+        fileListEl.innerHTML = `<div class="lib-empty">${q ? 'No matching recordings.' : 'No synced recordings yet. Tap Record to start.'}</div>`;
         return;
       }
       fileListEl.innerHTML = items.map(a => {
-        const active = state.activeType === 'recording' && state.activeKey === a.id;
-        return `<button class="file-item ${active ? 'active' : ''}" data-kind="recording" data-key="${esc(a.id)}">
-          <div class="file-item-title">${esc(a.title)}</div>
-          <div class="file-item-meta">
-            <span>${esc(String(a.kind || '').toUpperCase())}</span>
-            <span>${fmtSize(a.size)}</span>
-            <span>${esc(fmtDate(a.updated_at))}</span>
+        const active = state.activeType === 'recording' && String(state.activeKey) === String(a.id);
+        return `<div class="file-item ${active ? 'active' : ''}" role="button" tabindex="0" data-kind="recording" data-key="${esc(a.id)}">
+          <div class="file-item-main">
+            <div class="file-item-title">${esc(a.title)}</div>
+            <div class="file-item-meta">
+              <span>${esc(String(a.kind || '').toUpperCase())}</span>
+              <span>${fmtSize(a.size)}</span>
+              <span>${esc(fmtDate(a.updated_at))}</span>
+            </div>
           </div>
-        </button>`;
+          <div class="file-item-actions">
+            <button type="button" class="row-act-btn row-rename" data-kind="recording" data-key="${esc(a.id)}" title="Rename" aria-label="Rename ${esc(a.title)}">${ICON.pen}</button>
+            <button type="button" class="row-act-btn danger row-delete" data-kind="recording" data-key="${esc(a.id)}" title="Delete" aria-label="Delete ${esc(a.title)}">${ICON.trash}</button>
+          </div>
+        </div>`;
       }).join('');
     }
-    fileListEl.querySelectorAll('.file-item').forEach(btn => {
-      btn.addEventListener('click', () => {
-        if (btn.dataset.kind === 'transcript') openTranscript(btn.dataset.key);
-        else openRecording(btn.dataset.key);
+    fileListEl.querySelectorAll('.file-item').forEach(row => {
+      row.addEventListener('click', () => {
+        if (row.dataset.kind === 'transcript') openTranscript(row.dataset.key);
+        else openRecording(row.dataset.key);
         document.getElementById('library').classList.remove('open');
+      });
+      row.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); row.click(); }
+      });
+    });
+    fileListEl.querySelectorAll('.row-rename').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (btn.dataset.kind === 'transcript') renameTranscriptByKey(btn.dataset.key);
+        else renameRecordingById(btn.dataset.key);
+      });
+    });
+    fileListEl.querySelectorAll('.row-delete').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (btn.dataset.kind === 'transcript') deleteTranscriptByKey(btn.dataset.key);
+        else deleteRecordingById(btn.dataset.key);
       });
     });
   }
@@ -1271,14 +1394,7 @@
     document.getElementById('more-backdrop')?.addEventListener('click', closeMore);
     document.getElementById('m-rename')?.addEventListener('click', () => {
       closeMore();
-      const next = prompt('Rename transcript to:', doc.title);
-      if (next && next.trim() && next.trim() !== doc.title) {
-        doc.title = next.trim();
-        saveDocLater(doc);
-        renderLibrary();
-        renderTranscriptPane();
-        toast('Renamed ✓', 'green');
-      }
+      renameTranscriptByKey(state.activeKey);
     });
     document.getElementById('m-find')?.addEventListener('click', () => {
       closeMore();
@@ -1831,29 +1947,8 @@
       </div>
     `;
     document.getElementById('btn-transcribe').addEventListener('click', () => transcribeRemote(rec));
-    document.getElementById('btn-rename-rec').addEventListener('click', () => {
-      const next = prompt('Rename recording label (local display name):', rec.title);
-      if (next && next.trim() && next.trim() !== rec.title) {
-        rec.title = next.trim();
-        renderLibrary();
-        openRecording(rec.id);
-        toast('Updated display name ✓', 'green');
-      }
-    });
-    document.getElementById('btn-del-rec').addEventListener('click', async () => {
-      if (!confirm(`Delete recording "${rec.title}" from server?`)) return;
-      try {
-        await fetch(`${syncBase()}/file?id=${encodeURIComponent(rec.id)}`, {
-          method: 'DELETE',
-          headers: { 'X-API-Key': state.settings.syncKey },
-        });
-        state.remoteAudio = state.remoteAudio.filter(a => a.id !== rec.id);
-        state.activeKey = null;
-        renderLibrary();
-        renderEmpty();
-        toast('Deleted recording', 'green');
-      } catch (e) { toast(e.message, 'red'); }
-    });
+    document.getElementById('btn-rename-rec').addEventListener('click', () => renameRecordingById(rec.id));
+    document.getElementById('btn-del-rec').addEventListener('click', () => deleteRecordingById(rec.id));
     try {
       const resp = await fetch(`${syncBase()}/file?id=${encodeURIComponent(rec.id)}`, {
         headers: { 'X-API-Key': state.settings.syncKey },
@@ -1972,24 +2067,8 @@
   }
 
   async function deleteActiveTranscript() {
-    const doc = state.docs[state.activeKey];
-    if (!doc) return;
-    if (!confirm(`Delete "${doc.title}"?`)) return;
-    if (doc.cloudId && hasSync()) {
-      try {
-        await fetch(`${syncBase()}/file?id=${encodeURIComponent(doc.cloudId)}`, {
-          method: 'DELETE',
-          headers: { 'X-API-Key': state.settings.syncKey },
-        });
-      } catch {}
-    }
-    delete state.docs[state.activeKey];
-    saveJson(LS.docs, state.docs);
-    state.activeKey = null;
-    state.activeType = null;
-    renderLibrary();
-    renderEmpty();
-    toast('Deleted', 'green');
+    if (!state.activeKey) return;
+    await deleteTranscriptByKey(state.activeKey);
   }
 
   // Modals
@@ -2004,7 +2083,7 @@
       <div class="modal-backdrop" id="bd-settings">
         <div class="modal" role="dialog" aria-modal="true">
           <div class="modal-head">
-            <h3>Settings</h3>
+            <h3>Settings <span class="ver-pill" style="vertical-align:middle;margin-left:6px;">v${APP_VERSION}</span></h3>
             <button class="btn small" id="set-x">Close</button>
           </div>
           <div class="modal-body">

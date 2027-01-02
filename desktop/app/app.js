@@ -1,3 +1,4 @@
+const APP_VERSION = '1.2.0';
 const root = document.getElementById('root');
 const _roleParams = new URLSearchParams(location.search);
 const IS_EDITOR_DECK = _roleParams.get('role') === 'editor';
@@ -129,6 +130,7 @@ root.innerHTML = `
         <rect class="logo-bar" x="188" y="98" width="24" height="60"  rx="12" fill="url(#air-bar-grad)"/>
       </svg>
       <span><b>AI</b> Recorder Companion</span>
+      <span class="ver-pill" title="Companion App version">v${APP_VERSION}</span>
     </div>
     <div class="cloud-badge" id="cloud-badge">connecting…</div>
     <button class="lang-badge" id="lang-badge" title="Change Region &amp; Language"></button>
@@ -147,8 +149,9 @@ root.innerHTML = `
       <div class="lib-search">
         <input type="text" id="lib-search" placeholder="Search files…">
       </div>
-      <div class="lib-actions" style="display:flex;gap:6px;">
-        <button class="btn small" id="btn-import" style="flex:1;justify-content:center;" title="Import PDF, DOCX, TXT, or Book Photo(s) with Malayalam OCR">${ICON.doc} Import / Scan</button>
+      <div class="lib-actions">
+        <button class="btn small primary" id="btn-record-new" title="Record audio directly from your microphone">${ICON.mic} Record</button>
+        <button class="btn small" id="btn-import" style="flex:1;justify-content:center;" title="Import PDF, DOCX, TXT, or Book Photo(s) with OCR">${ICON.doc} Import</button>
         <button class="btn small" id="btn-merge" title="Combine multiple transcripts into one chapter">Merge</button>
       </div>
       <div class="file-list" id="file-list"></div>
@@ -409,6 +412,7 @@ document.getElementById('btn-sync').onclick = async () => {
   await refreshLibrary();
 };
 
+document.getElementById('btn-record-new')?.addEventListener('click', () => openDesktopRecorder());
 document.getElementById('btn-import').onclick = async () => {
   const btn = document.getElementById('btn-import');
   const origHtml = btn.innerHTML;
@@ -497,7 +501,7 @@ async function openSettingsModal() {
     ? state.settings.geminiApiKeys
     : (state.settings.geminiApiKey ? [state.settings.geminiApiKey] : []);
   let selectedAccent = state.settings.accentColor || 'purple';
-  const appInfo = await window.air.getAppInfo?.().catch(() => ({ version: '1.1.5' })) || { version: '1.1.5' };
+  const appInfo = await window.air.getAppInfo?.().catch(() => ({ version: APP_VERSION })) || { version: APP_VERSION };
 
   const backdrop = document.createElement('div');
   backdrop.className = 'modal-backdrop';
@@ -505,7 +509,7 @@ async function openSettingsModal() {
     <div class="modal-card settings-modal">
       <div class="settings-head">
         <div>
-          <h2>Settings</h2>
+          <h2>Settings <span class="ver-pill" style="vertical-align:middle;margin-left:6px;">v${escapeHtml(appInfo.version || APP_VERSION)}</span></h2>
           <p class="settings-sub">Appearance, language, Gemini API keys, and cloud sync</p>
         </div>
         <button type="button" class="settings-close" id="set-close-x" aria-label="Close">
@@ -589,7 +593,7 @@ async function openSettingsModal() {
         <div class="settings-section about-section">
           <div class="about-row">
             <div>
-              <div class="about-title">AI Recorder Companion <span class="ver-pill">v${escapeHtml(appInfo.version || '1.1.7')}</span></div>
+              <div class="about-title">AI Recorder Companion <span class="ver-pill">v${escapeHtml(appInfo.version || APP_VERSION)}</span></div>
               <div class="settings-row-hint">Silent auto-updates enabled</div>
             </div>
             <button class="btn small settings-mini-btn" id="set-check-update" type="button">${ICON.refresh} Check Updates</button>
@@ -741,7 +745,7 @@ function renderFileList() {
   const isAudioView = state.view === 'recordings';
   let files = state.files.filter(f => isAudioView
     ? (f.dir.includes('Recordings') || f.dir.includes('recordings')) &&
-      /\.(m4a|mp3|wav|aac|ogg|flac)$/i.test(f.name)
+      /\.(m4a|mp3|wav|aac|ogg|flac|webm|opus)$/i.test(f.name)
     : (f.dir.includes('Transcripts') || f.dir.includes('From Phone')) &&
       /\.(txt|md)$/i.test(f.name) &&
       !/_segments\.json$/i.test(f.name));
@@ -755,7 +759,7 @@ function renderFileList() {
       ${state.searchQuery
         ? 'No matching files.'
         : (isAudioView
-          ? 'No recordings yet.<br>Record on the phone — files appear here automatically.'
+          ? 'No recordings yet.<br>Click <b>Record</b> above or record on your phone.'
           : 'No transcripts yet.<br>Transcribe on the phone or click Import.')}
     </div>`;
     return;
@@ -765,16 +769,24 @@ function renderFileList() {
     const el = document.createElement('div');
     const isActive = state.active && state.active.path === f.path;
     el.className = 'file-item' + (isActive ? ' active' : '');
+    el.setAttribute('role', 'button');
+    el.setAttribute('tabindex', '0');
     const isTxt = /\.txt$/i.test(f.name);
-    const isAudio = /\.(m4a|mp3|wav|aac|ogg|flac)$/i.test(f.name);
+    const isAudio = /\.(m4a|mp3|wav|aac|ogg|flac|webm|opus)$/i.test(f.name);
     const base = f.name.replace(/\.[^.]+$/, '');
     const hasTxtTwin = isAudio && !!findTranscriptTwin(base);
 
     el.innerHTML = `
-      <div class="fname">${escapeHtml(base)}</div>
-      <div class="fmeta ${isTxt ? 'green' : ''}">
-        ${isAudio ? (hasTxtTwin ? '✓ transcribed · ' : 'not transcribed · ') : (isTxt ? 'editable · ' : 'final · ')}
-        ${fmtSize(f.size)} · ${fmtDate(f.mtime)}
+      <div class="file-item-main">
+        <div class="fname">${escapeHtml(base)}</div>
+        <div class="fmeta ${isTxt ? 'green' : ''}">
+          ${isAudio ? (hasTxtTwin ? '✓ transcribed · ' : 'not transcribed · ') : (isTxt ? 'editable · ' : 'final · ')}
+          ${fmtSize(f.size)} · ${fmtDate(f.mtime)}
+        </div>
+      </div>
+      <div class="file-item-actions">
+        <button type="button" class="row-act-btn row-rename" title="Rename" aria-label="Rename ${escapeHtml(base)}">${ICON.edit2}</button>
+        <button type="button" class="row-act-btn danger row-delete" title="Delete" aria-label="Delete ${escapeHtml(base)}">${ICON.trash}</button>
       </div>`;
     el.onclick = () => {
       if (!IS_EDITOR_DECK && state.dual.active) {
@@ -794,8 +806,382 @@ function renderFileList() {
       }
       isAudio ? openAudio(f) : openFile(f);
     };
+    el.onkeydown = (e) => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.click(); }
+    };
+    el.querySelector('.row-rename').onclick = async (e) => {
+      e.stopPropagation();
+      const newName = prompt(isAudio ? 'Rename recording (and its transcript) to:' : 'Rename transcript to:', base);
+      if (!newName || !newName.trim() || newName.trim() === base) return;
+      const res = await window.air.renameFile(f.path, newName.trim());
+      if (!res || !res.ok) return toast(res?.error || 'Rename failed', 'red');
+      const wasActive = state.active && state.active.path === f.path;
+      await refreshLibrary();
+      if (wasActive && res.path) {
+        const updated = state.files.find(x => x.path === res.path);
+        if (updated) isAudio ? openAudio(updated) : openFile(updated);
+      }
+      toast('Renamed ✓', 'green');
+    };
+    el.querySelector('.row-delete').onclick = async (e) => {
+      e.stopPropagation();
+      const msg = isAudio
+        ? `Delete recording "${base}"?`
+        : `Delete "${base}"?\nThis removes the transcript and any exported DOCX/PDF.`;
+      if (!confirm(msg)) return;
+      const wasActive = state.active && state.active.path === f.path;
+      if (wasActive) clearTimeout(state.saveTimer);
+      await window.air.deleteFile(f.path);
+      if (wasActive) clearEditor();
+      await refreshLibrary();
+      toast('Deleted', 'green');
+    };
     fileListEl.appendChild(el);
   }
+}
+
+// ---------- Live Audio Recorder Studio (M3 Expressive, mirrors Web & Android) ----------
+const deskRec = {
+  isRecording: false,
+  isPaused: false,
+  elapsedSec: 0,
+  timerId: null,
+  rafId: null,
+  stream: null,
+  mediaRecorder: null,
+  audioCtx: null,
+  analyser: null,
+  chunks: [],
+  blob: null,
+  blobUrl: null,
+  mimeType: 'audio/webm',
+  ext: 'webm',
+  title: '',
+  bars: new Array(44).fill(0.08),
+  lastSampleMs: 0,
+  silentSinceMs: 0,
+  micSilent: false,
+  savedFile: null,
+};
+
+function fmtRecClock(sec) {
+  const s = Math.max(0, Math.floor(sec || 0));
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+}
+
+function cleanupDeskRecStream() {
+  if (deskRec.timerId) { clearInterval(deskRec.timerId); deskRec.timerId = null; }
+  if (deskRec.rafId) { cancelAnimationFrame(deskRec.rafId); deskRec.rafId = null; }
+  if (deskRec.stream) {
+    try { deskRec.stream.getTracks().forEach(t => t.stop()); } catch {}
+    deskRec.stream = null;
+  }
+  if (deskRec.audioCtx) {
+    try { deskRec.audioCtx.close(); } catch {}
+    deskRec.audioCtx = null;
+    deskRec.analyser = null;
+  }
+}
+
+function pickDeskRecMime() {
+  if (typeof MediaRecorder === 'undefined') return '';
+  const candidates = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm', 'audio/ogg;codecs=opus'];
+  return candidates.find(m => MediaRecorder.isTypeSupported?.(m)) || '';
+}
+
+function drawDeskRecWaveform() {
+  const canvas = document.getElementById('rec-wave-canvas');
+  if (!canvas) return;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const rect = canvas.getBoundingClientRect();
+  const w = Math.max(200, Math.round(rect.width));
+  const h = Math.max(56, Math.round(rect.height));
+  if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
+    canvas.width = w * dpr;
+    canvas.height = h * dpr;
+  }
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+
+  const now = performance.now();
+  if (deskRec.isRecording && !deskRec.isPaused && deskRec.analyser && now - deskRec.lastSampleMs > 55) {
+    deskRec.lastSampleMs = now;
+    const data = new Uint8Array(deskRec.analyser.fftSize);
+    deskRec.analyser.getByteTimeDomainData(data);
+    let sum = 0;
+    for (let i = 0; i < data.length; i++) {
+      const v = (data[i] - 128) / 128;
+      sum += v * v;
+    }
+    const rms = Math.sqrt(sum / data.length);
+    const amp = Math.min(1, Math.max(0.06, rms * 4.5));
+    deskRec.bars.push(amp);
+    if (deskRec.bars.length > 44) deskRec.bars.shift();
+    if (rms < 0.008) {
+      if (!deskRec.silentSinceMs) deskRec.silentSinceMs = now;
+      deskRec.micSilent = now - deskRec.silentSinceMs > 3000;
+    } else {
+      deskRec.silentSinceMs = 0;
+      deskRec.micSilent = false;
+    }
+  }
+
+  const styles = getComputedStyle(document.documentElement);
+  const color = deskRec.micSilent
+    ? (styles.getPropertyValue('--amber').trim() || '#FFC766')
+    : deskRec.isRecording && !deskRec.isPaused
+      ? (styles.getPropertyValue('--accent').trim() || '#B69DFF')
+      : (styles.getPropertyValue('--text-tertiary').trim() || '#84859A');
+
+  const count = 44;
+  const gap = 4;
+  const barW = Math.max(2, (w - gap * (count - 1)) / count);
+  const cy = h / 2;
+  const maxH = h * 0.86;
+  const t = now * 0.0026;
+
+  ctx.fillStyle = color;
+  for (let i = 0; i < count; i++) {
+    const frac = i / (count - 1);
+    const edge = Math.max(0.24, Math.sin(Math.PI * frac));
+    const amp = deskRec.isRecording && !deskRec.isPaused
+      ? (deskRec.bars[i] || 0.06)
+      : deskRec.isPaused
+        ? (deskRec.bars[i] || 0.06) * 0.65
+        : 0.09 + 0.09 * (0.5 + 0.5 * Math.sin(t + i * 0.42));
+    const bh = Math.max(5, amp * maxH * edge);
+    const x = i * (barW + gap);
+    ctx.globalAlpha = (deskRec.micSilent ? 0.55 : 0.92) * Math.max(0.35, edge);
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(x, cy - bh / 2, barW, bh, barW / 2);
+    else ctx.rect(x, cy - bh / 2, barW, bh);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  if (document.getElementById('rec-wave-canvas')) {
+    deskRec.rafId = requestAnimationFrame(drawDeskRecWaveform);
+  }
+}
+
+function openDesktopRecorder() {
+  state.stopMic?.();
+  stopActiveAudio();
+  cleanupDeskRecStream();
+  if (deskRec.blobUrl) { URL.revokeObjectURL(deskRec.blobUrl); deskRec.blobUrl = null; }
+  deskRec.blob = null;
+  deskRec.savedFile = null;
+  deskRec.chunks = [];
+  deskRec.elapsedSec = 0;
+  deskRec.isRecording = false;
+  deskRec.isPaused = false;
+  deskRec.micSilent = false;
+  deskRec.silentSinceMs = 0;
+  deskRec.bars = new Array(44).fill(0.08);
+  deskRec.title = `Recording_${new Date().toISOString().slice(0, 16).replace('T', '_').replace(':', '')}`;
+  state.active = { isRecorder: true, path: '__recorder__' };
+  renderFileList();
+  renderDesktopRecorderPane();
+}
+
+async function startDesktopRecording() {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const mime = pickDeskRecMime();
+    const mr = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+    deskRec.stream = stream;
+    deskRec.mediaRecorder = mr;
+    deskRec.mimeType = mr.mimeType || mime || 'audio/webm';
+    deskRec.ext = deskRec.mimeType.includes('mp4') ? 'm4a' : deskRec.mimeType.includes('ogg') ? 'ogg' : 'webm';
+    deskRec.chunks = [];
+    deskRec.elapsedSec = 0;
+    deskRec.isRecording = true;
+    deskRec.isPaused = false;
+    deskRec.micSilent = false;
+    deskRec.silentSinceMs = 0;
+    deskRec.savedFile = null;
+    deskRec.bars = new Array(44).fill(0.06);
+    if (deskRec.blobUrl) { URL.revokeObjectURL(deskRec.blobUrl); deskRec.blobUrl = null; }
+    deskRec.blob = null;
+
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) {
+        const ac = new AC();
+        const src = ac.createMediaStreamSource(stream);
+        const analyser = ac.createAnalyser();
+        analyser.fftSize = 256;
+        src.connect(analyser);
+        deskRec.audioCtx = ac;
+        deskRec.analyser = analyser;
+      }
+    } catch {}
+
+    mr.ondataavailable = (ev) => {
+      if (ev.data && ev.data.size > 0) deskRec.chunks.push(ev.data);
+    };
+    mr.onstop = () => {
+      const blob = new Blob(deskRec.chunks, { type: deskRec.mimeType });
+      deskRec.blob = blob;
+      if (deskRec.blobUrl) URL.revokeObjectURL(deskRec.blobUrl);
+      deskRec.blobUrl = URL.createObjectURL(blob);
+      deskRec.isRecording = false;
+      deskRec.isPaused = false;
+      cleanupDeskRecStream();
+      if (state.active?.isRecorder) renderDesktopRecorderPane();
+    };
+    mr.start(250);
+    deskRec.timerId = setInterval(() => {
+      if (!deskRec.isPaused) {
+        deskRec.elapsedSec += 1;
+        const el = document.getElementById('rec-timer');
+        if (el) el.textContent = fmtRecClock(deskRec.elapsedSec);
+      }
+    }, 1000);
+    renderDesktopRecorderPane();
+  } catch (err) {
+    cleanupDeskRecStream();
+    toast(`Microphone access failed: ${err.message}`, 'red');
+  }
+}
+
+async function persistDeskRecording(uploadCloud = false) {
+  if (deskRec.savedFile) return deskRec.savedFile;
+  if (!deskRec.blob) return null;
+  const arr = await deskRec.blob.arrayBuffer();
+  const res = await window.air.saveRecordedAudio({
+    title: deskRec.title || `Recording_${Date.now()}`,
+    ext: deskRec.ext,
+    bytes: new Uint8Array(arr),
+    uploadCloud,
+  });
+  if (!res || !res.ok) throw new Error(res?.error || 'Could not save recording');
+  deskRec.savedFile = res.file;
+  await refreshLibrary();
+  return res.file;
+}
+
+function renderDesktopRecorderPane() {
+  const statusText = deskRec.isPaused
+    ? 'Paused'
+    : deskRec.isRecording
+      ? (deskRec.micSilent ? 'No mic input detected' : 'Recording')
+      : deskRec.savedFile
+        ? 'Saved to Recordings'
+        : deskRec.blob
+          ? 'Stopped — ready to save or delete'
+          : 'Ready';
+  const statusCls = deskRec.isPaused
+    ? 'rec-pill paused'
+    : deskRec.isRecording
+      ? (deskRec.micSilent ? 'rec-pill paused' : 'rec-pill live')
+      : deskRec.blob
+        ? 'rec-pill saved'
+        : 'rec-pill';
+
+  editorPane.innerHTML = `
+    <div class="editor-head">
+      <button class="btn small" id="rec-back">← Back</button>
+      <h1 style="text-align:center;">Record Audio</h1>
+      <div style="width:74px;"></div>
+    </div>
+    <div class="rec-studio">
+      <input type="text" class="rec-title-input" id="rec-title-input" value="${escapeHtml(deskRec.title)}" placeholder="Session title" ${deskRec.isRecording ? 'disabled' : ''} />
+      <div class="rec-wave-card">
+        <div class="${statusCls}"><span class="rec-dot"></span>${escapeHtml(statusText)}</div>
+        <div class="rec-timer" id="rec-timer">${fmtRecClock(deskRec.elapsedSec)}</div>
+        <canvas id="rec-wave-canvas" class="rec-wave-canvas" aria-label="Live audio waveform"></canvas>
+      </div>
+      ${deskRec.blob && !deskRec.isRecording ? `
+        <div class="rec-after-card">
+          <audio controls src="${deskRec.blobUrl}"></audio>
+          <div class="rec-after-actions">
+            <button class="btn primary" id="rec-transcribe">${ICON.sparkle} Save &amp; Transcribe</button>
+            <button class="btn" id="rec-save">${ICON.download} ${deskRec.savedFile ? 'Saved ✓' : 'Save to Library'}</button>
+            <button class="btn" id="rec-sync">${ICON.refresh} Save &amp; Cloud Sync</button>
+            <button class="btn danger" id="rec-delete">${ICON.trash} Delete</button>
+          </div>
+        </div>
+      ` : ''}
+      <div class="rec-controls">
+        ${deskRec.isRecording ? `
+          <button class="rec-ctrl-secondary" id="rec-pause" title="${deskRec.isPaused ? 'Resume' : 'Pause'}">${deskRec.isPaused ? '▶' : '❚❚'}</button>
+          <button class="rec-ctrl-stop" id="rec-stop" title="Stop recording">■</button>
+          <div style="width:58px;"></div>
+        ` : `
+          <button class="btn primary rec-start-btn" id="rec-start">${ICON.mic} ${deskRec.blob ? 'Record Again' : 'Start Recording'}</button>
+        `}
+      </div>
+    </div>
+  `;
+
+  document.getElementById('rec-back')?.addEventListener('click', () => {
+    if (deskRec.isRecording) {
+      if (!confirm('Stop and discard the current recording?')) return;
+      try { deskRec.mediaRecorder?.stop(); } catch {}
+      cleanupDeskRecStream();
+    }
+    clearEditor();
+    renderFileList();
+  });
+  document.getElementById('rec-title-input')?.addEventListener('input', (e) => { deskRec.title = e.target.value; });
+  document.getElementById('rec-start')?.addEventListener('click', startDesktopRecording);
+  document.getElementById('rec-pause')?.addEventListener('click', () => {
+    if (!deskRec.mediaRecorder) return;
+    if (deskRec.isPaused) { try { deskRec.mediaRecorder.resume(); } catch {} deskRec.isPaused = false; }
+    else { try { deskRec.mediaRecorder.pause(); } catch {} deskRec.isPaused = true; }
+    renderDesktopRecorderPane();
+  });
+  document.getElementById('rec-stop')?.addEventListener('click', () => {
+    try { deskRec.mediaRecorder?.stop(); } catch {}
+  });
+  document.getElementById('rec-save')?.addEventListener('click', async () => {
+    try {
+      const f = await persistDeskRecording(false);
+      if (f) toast(`Saved ${f.name} ✓`, 'green');
+      renderDesktopRecorderPane();
+    } catch (e) { toast(e.message, 'red'); }
+  });
+  document.getElementById('rec-sync')?.addEventListener('click', async () => {
+    try {
+      const f = await persistDeskRecording(true);
+      if (f) toast(`Saved & syncing ${f.name} ✓`, 'green');
+      renderDesktopRecorderPane();
+    } catch (e) { toast(e.message, 'red'); }
+  });
+  document.getElementById('rec-transcribe')?.addEventListener('click', async () => {
+    try {
+      const f = await persistDeskRecording(true);
+      if (!f) return;
+      state.view = 'recordings';
+      document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.view === 'recordings'));
+      await refreshLibrary();
+      openAudio(f);
+      setTimeout(() => document.getElementById('btn-transcribe')?.click(), 180);
+    } catch (e) { toast(e.message, 'red'); }
+  });
+  document.getElementById('rec-delete')?.addEventListener('click', async () => {
+    if (!confirm(`Delete "${deskRec.title || 'recording'}"?`)) return;
+    if (deskRec.savedFile) {
+      await window.air.deleteFile(deskRec.savedFile.path);
+      deskRec.savedFile = null;
+      await refreshLibrary();
+    }
+    if (deskRec.blobUrl) { URL.revokeObjectURL(deskRec.blobUrl); deskRec.blobUrl = null; }
+    deskRec.blob = null;
+    deskRec.chunks = [];
+    deskRec.elapsedSec = 0;
+    deskRec.bars = new Array(44).fill(0.08);
+    toast('Recording deleted', 'green');
+    renderDesktopRecorderPane();
+  });
+
+  if (deskRec.rafId) cancelAnimationFrame(deskRec.rafId);
+  deskRec.rafId = requestAnimationFrame(drawDeskRecWaveform);
 }
 
 function clearEditor() {
@@ -1109,12 +1495,13 @@ async function openAudio(f) {
           ? `<button class="btn primary" id="btn-open-transcript">${ICON.edit} Open in Studio Editor</button>
              <button class="btn tonal" id="btn-retranscribe">${ICON.refresh} Re-transcribe</button>`
           : `<button class="btn primary" id="btn-transcribe">${ICON.sparkle} Transcribe with Gemini</button>
-             <button class="btn" id="btn-transcribe-offline">${ICON.cpu} Offline Transcribe</button>`}
+             <button class="btn" id="btn-transcribe-offline">${ICON.cpu} Offline (TinyASR)</button>`}
         <button class="btn" id="btn-reveal">${ICON.folder} Open File Location</button>
         <button class="btn" id="btn-rename">${ICON.edit2} Rename</button>
         <button class="btn danger" id="btn-delete">${ICON.trash} Delete</button>
       </div>
     </div>
+    <div id="voice-quality-mount"></div>
     <div id="audio-player-mount"></div>
     ${transcriptTwin ? `<div class="synced-transcript" id="synced-transcript">
       <div class="st-header" style="display:flex;align-items:center;justify-content:space-between;">
@@ -1273,19 +1660,53 @@ async function openAudio(f) {
   const btnOff = document.getElementById('btn-transcribe-offline');
   if (btnOff) btnOff.onclick = async () => {
     btnOff.disabled = true;
-    btnOff.textContent = '⏳ Offline transcribing…';
-    statusEl.textContent = 'Converting audio & running whisper on CPU…';
+    btnOff.textContent = '⏳ TinyASR running…';
+    statusEl.textContent = 'Running offline TinyASR (~45× realtime)…';
     const res = await window.air.transcribeAudioOffline(f.path, base);
     if (res.ok) {
-      toast('Offline transcription complete ✓', 'green');
+      toast('Offline transcription complete (TinyASR) ✓', 'green');
       await refreshLibrary();
       openAudio(f);
     } else {
       statusEl.innerHTML = `<span style="color:var(--red)">✗ ${escapeHtml(res.error)}</span>`;
       btnOff.disabled = false;
-      btnOff.innerHTML = ICON.cpu + ' Retry Offline Transcribe';
+      btnOff.innerHTML = ICON.cpu + ' Retry Offline (TinyASR)';
     }
   };
+
+  // Async voice quality & distance analysis (Near / Moderate / Far → Offline vs Online recommendation)
+  const vqMount = document.getElementById('voice-quality-mount');
+  if (vqMount && window.air.analyzeAudioQuality) {
+    vqMount.innerHTML = `<div class="vq-card vq-loading"><span class="vq-dot"></span>Analyzing voice clarity &amp; mic distance…</div>`;
+    window.air.analyzeAudioQuality(f.path).then((qa) => {
+      if (!document.body.contains(vqMount)) return;
+      if (!qa || !qa.ok) { vqMount.innerHTML = ''; return; }
+      const isOff = qa.recommended === 'offline';
+      const distLabel = qa.distance === 'near' ? 'Near · Close-mic' : qa.distance === 'far' ? 'Far · Room mic' : 'Moderate distance';
+      vqMount.innerHTML = `
+        <div class="vq-card ${isOff ? 'vq-offline' : 'vq-online'}">
+          <div class="vq-top">
+            <span class="vq-badge">${isOff ? '✓ Offline Recommended (TinyASR)' : '✦ Online Recommended (Gemini)'}</span>
+            <span class="vq-metrics">${escapeHtml(distLabel)} · Clarity ${qa.clarityScore}/100 · SNR ${qa.snrDb} dB</span>
+          </div>
+          <div class="vq-reason">${escapeHtml(qa.reason)}</div>
+        </div>`;
+      // Visually promote the recommended button while keeping both clickable
+      const bOn = document.getElementById('btn-transcribe');
+      const bOff = document.getElementById('btn-transcribe-offline');
+      if (bOn && bOff) {
+        if (isOff) {
+          bOff.classList.add('primary');
+          bOn.classList.remove('primary');
+          bOff.innerHTML = ICON.cpu + ' Offline (TinyASR) · Recommended';
+        } else {
+          bOn.classList.add('primary');
+          bOff.classList.remove('primary');
+          bOn.innerHTML = ICON.sparkle + ' Gemini Online · Recommended';
+        }
+      }
+    }).catch(() => { if (document.body.contains(vqMount)) vqMount.innerHTML = ''; });
+  }
 
   document.getElementById('btn-reveal').onclick = () => window.air.revealFile(f.path);
   document.getElementById('btn-rename').onclick = async () => {
@@ -1382,12 +1803,13 @@ function renderEditor(text) {
           <button class="more-item" id="m-revert-original"><span class="mi-ic">${ICON.rotateCcw}</span><span>Revert to Original</span></button>
           <button class="more-item" id="m-undo"><span class="mi-ic">${ICON.undo}</span><span>Undo Session Changes</span></button>
           <div class="more-sep"></div>
+          <button class="more-item" id="m-rename"><span class="mi-ic">${ICON.edit2}</span><span>Rename Transcript</span></button>
           <button class="more-item danger" id="m-delete"><span class="mi-ic">${ICON.trash}</span><span>Delete Transcript</span></button>
         </div>
       </div>
       <button class="btn small ai-rewrite-btn" id="btn-ai-assist" title="AI Rewrite: rewrite selected lines into first-person book narrative">${ICON.sparkle} AI Rewrite</button>
-      <button class="btn small" id="btn-book-view" title="Visual 3D Book Preview & Self-DTP Layout">${ICON.book} Book View</button>
-      <button class="btn small primary" id="btn-export">${ICON.download} Export DOCX + PDF</button>
+      <button class="btn small" id="btn-book-view" title="Visual 3D Book Preview & Self-DTP Layout">${ICON.book} Book</button>
+      <button class="btn small primary" id="btn-export">${ICON.download} Export</button>
     </div>
     <div id="editor-player-mount"></div>
     <div class="manglish-bar" id="manglish-bar" style="display:none;"></div>
@@ -2002,6 +2424,17 @@ function renderEditor(text) {
     ta.value = state.active.original;
     if (state.editorMode === 'segments') renderSegmentCards();
     saveNow(true);
+  };
+  document.getElementById('m-rename').onclick = async () => {
+    closeMore();
+    const newName = prompt('Rename transcript to:', base);
+    if (!newName || !newName.trim() || newName.trim() === base) return;
+    const res = await window.air.renameFile(state.active.path, newName.trim());
+    if (!res || !res.ok) return toast(res?.error || 'Rename failed', 'red');
+    await refreshLibrary();
+    const updated = state.files.find(x => x.path === res.path);
+    if (updated) openFile(updated);
+    toast('Renamed ✓', 'green');
   };
   document.getElementById('m-delete').onclick = async () => {
     closeMore();

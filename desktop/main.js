@@ -1152,56 +1152,39 @@ ipcMain.handle('transcribe-audio', async (_e, audioPath, title) => {
   }
 });
 
-// Offline ASR: ffmpeg enhance → whisper-large-v3 (sherpa-onnx) → txt + segment json
+// Voice quality & distance analyzer (near/far + SNR + clarity → offline vs online recommendation)
+ipcMain.handle('analyze-audio-quality', async (_e, audioPath) => {
+  try {
+    const { analyzeAudioFile } = require('./voice-analyzer.js');
+    return await analyzeAudioFile(audioPath);
+  } catch (err) {
+    return { ok: false, error: String(err.message || err) };
+  }
+});
+
+// Offline ASR: TinyASR INT4 Zipformer (~37 MiB gz, ~45x realtime on Apple Silicon) → txt + word-timed segments
 ipcMain.handle('transcribe-audio-offline', async (_e, audioPath, title) => {
-  const ffmpeg = path.join(__dirname, 'node_modules', 'ffmpeg-static', 'ffmpeg.exe');
   const base = path.basename(audioPath).replace(/\.[^.]+$/, '');
-  const wavPath = path.join(os.tmpdir(), `air_offline_${base}_16k.wav`);
   const send = (status) => {
     if (mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.webContents.send('transcribe-progress', { title, status });
     }
   };
   try {
-    send('Converting audio to 16kHz mono…');
-    await new Promise((resolve, reject) => {
-      execFile(ffmpeg, ['-y', '-i', audioPath,
-        '-ar', '16000', '-ac', '1', '-sample_fmt', 's16', wavPath],
-        { timeout: 600000 }, (err) => err ? reject(new Error(`ffmpeg failed: ${err.message}`)) : resolve());
+    const { runTinyAsr } = require('./offline-asr.js');
+    const { getLanguage } = require('./languages.js');
+    const settings = loadSettings();
+    const lang = getLanguage(settings.language);
+    const res = await runTinyAsr(audioPath, {
+      langCode: lang.code || 'ml',
+      contextTitle: title || base,
+      speakerLabel: `${lang.speaker || 'Speaker'} 1`,
+      beam: 4,
+      onProgress: send,
     });
-    send('Running offline whisper-large-v3 on CPU (slow for long audio)…');
-    const nodeExe = process.execPath;
-    const result = await new Promise((resolve, reject) => {
-      execFile(nodeExe, [path.join(__dirname, 'run-offline-asr.js'), wavPath,
-        path.join(__dirname, 'models', 'whisper-large-v3'), 'ml'],
-        { timeout: 4 * 3600 * 1000, maxBuffer: 64 * 1024 * 1024, cwd: __dirname },
-        (err, stdout, stderr) => {
-          if (err) return reject(new Error(`offline ASR failed: ${err.message}\n${String(stderr || '').slice(-300)}`));
-          resolve({ stdout: String(stdout || ''), stderr: String(stderr || '') });
-        });
-    });
-    const wavBase = path.basename(wavPath).replace(/\.wav$/, '');
-    const jsonPath = path.join(path.dirname(wavPath), `${wavBase}_local_asr.json`);
-    let text = '';
-    let segments = [];
-    if (fs.existsSync(jsonPath)) {
-      try {
-        const data = JSON.parse(fs.readFileSync(jsonPath, 'utf-8'));
-        text = data.text || '';
-        if (Array.isArray(data.segments)) {
-          segments = data.segments.map(s => ({
-            start: (s.start_ms || 0) / 1000,
-            end: (s.end_ms || 0) / 1000,
-            speaker: 'വ്യക്തി 1',
-            text: s.text || '',
-          }));
-        }
-      } catch { /* keep stdout fallback */ }
-    }
-    if (!text && result.stdout.startsWith('DONE: ')) {
-      text = result.stdout.replace(/^DONE: /, '').split('\n')[0];
-    }
-    if (!text) return { ok: false, error: 'No speech recognized' };
+    const text = res.text || '';
+    const segments = Array.isArray(res.segments) ? res.segments : [];
+    if (!text) return { ok: false, error: 'No speech recognized by TinyASR' };
     const txtPath = path.join(TRANSCRIPT_DIR, `${base}.txt`);
     fs.writeFileSync(txtPath, text, 'utf-8');
     saveOriginalSnapshot(txtPath, text);
@@ -1210,8 +1193,8 @@ ipcMain.handle('transcribe-audio-offline', async (_e, audioPath, title) => {
     }
     try { fs.unlinkSync(`${txtPath}.syncstale`); } catch {}
     await pushLocalFileToCloud(txtPath, base, 'txt', 'pc');
-    send('Done.');
-    return { ok: true, textPath: txtPath, text, segments };
+    send(`Done (${res.wordCount || segments.length} words via TinyASR).`);
+    return { ok: true, textPath: txtPath, text, segments, engine: 'tinyasr' };
   } catch (err) {
     return { ok: false, error: String(err.message || err) };
   }
@@ -1792,6 +1775,70 @@ async function extractPdfText(pdfPath) {
   } catch { return joined; }
 }
 
+function getFfmpegPath() {
+  try {
+    const p = require('ffmpeg-static');
+    if (p) {
+      const unpacked = p.replace('app.asar', 'app.asar.unpacked');
+      if (fs.existsSync(unpacked)) return unpacked;
+      if (fs.existsSync(p)) return p;
+    }
+  } catch {}
+  const fallbacks = [
+    path.join(__dirname, 'node_modules', 'ffmpeg-static', process.platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg'),
+    '/opt/homebrew/bin/ffmpeg',
+    '/usr/local/bin/ffmpeg',
+  ];
+  return fallbacks.find((f) => fs.existsSync(f)) || '';
+}
+
+ipcMain.handle('save-recorded-audio', async (_e, { title, ext, bytes, uploadCloud }) => {
+  try {
+    const safeBase = String(title || `Recording_${Date.now()}`).replace(/[\\/:*?"<>|\u200B]/g, '_').trim().slice(0, 120) || `Recording_${Date.now()}`;
+    const rawExt = String(ext || 'webm').toLowerCase().replace(/[^a-z0-9]/g, '') || 'webm';
+    const buf = Buffer.from(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes));
+    if (!buf.length) return { ok: false, error: 'Empty recording buffer' };
+    fs.mkdirSync(AUDIO_DIR, { recursive: true });
+
+    let destPath = path.join(AUDIO_DIR, `${safeBase}.m4a`);
+    let finalKind = 'm4a';
+    const tmpIn = path.join(os.tmpdir(), `air_rec_${Date.now()}.${rawExt}`);
+    fs.writeFileSync(tmpIn, buf);
+
+    const ffmpeg = getFfmpegPath();
+    let converted = false;
+    if (ffmpeg && rawExt !== 'm4a') {
+      try {
+        if (fs.existsSync(destPath)) destPath = path.join(AUDIO_DIR, `${safeBase}_${Date.now()}.m4a`);
+        await new Promise((resolve, reject) => {
+          execFile(ffmpeg, ['-y', '-i', tmpIn, '-c:a', 'aac', '-b:a', '96k', '-ar', '44100', '-movflags', '+faststart', destPath],
+            { timeout: 120000 }, (err) => err ? reject(err) : resolve());
+        });
+        converted = fs.existsSync(destPath) && fs.statSync(destPath).size > 0;
+      } catch (e) {
+        console.warn('ffmpeg m4a convert fallback:', e.message);
+      }
+    }
+    if (!converted) {
+      finalKind = rawExt;
+      destPath = path.join(AUDIO_DIR, `${safeBase}.${rawExt}`);
+      if (fs.existsSync(destPath)) destPath = path.join(AUDIO_DIR, `${safeBase}_${Date.now()}.${rawExt}`);
+      fs.copyFileSync(tmpIn, destPath);
+    }
+    try { fs.unlinkSync(tmpIn); } catch {}
+
+    const st = fs.statSync(destPath);
+    const name = path.basename(destPath);
+    const finalTitle = path.basename(destPath, path.extname(destPath));
+    if (uploadCloud) {
+      pushLocalFileToCloud(destPath, finalTitle, finalKind, 'pc').catch(() => {});
+    }
+    return { ok: true, file: { name, path: destPath, dir: AUDIO_DIR, type: 'audio', size: st.size, mtime: st.mtimeMs } };
+  } catch (err) {
+    return { ok: false, error: String(err) };
+  }
+});
+
 ipcMain.handle('reveal-file', async (_e, p) => { shell.showItemInFolder(p); return true; });
 ipcMain.handle('rename-file', async (_e, p, newName) => {
   try {
@@ -1896,7 +1943,7 @@ ipcMain.handle('open-proofread', async (_e, sessionData) => {
   // Preprocess audio with ffmpeg (denoise + normalize)
   // Enhanced wav is a working file — keep it OUT of the recordings folder
   const enhancedPath = path.join(os.tmpdir(), `air_enhanced_${sessionData.title}_16k.wav`);
-  const ffmpeg = path.join(__dirname, 'node_modules', 'ffmpeg-static', 'ffmpeg.exe');
+  const ffmpeg = getFfmpegPath();
 
   // Send data to proofread window once it's ready
   win.webContents.on('did-finish-load', () => {
@@ -1990,7 +2037,7 @@ ipcMain.handle('align-transcript', async (_e, audioPath, txtPath) => {
     if (!audioPath || !fs.existsSync(audioPath) || !txtPath || !fs.existsSync(txtPath)) {
       return { ok: false, error: 'Missing audio or transcript file' };
     }
-    const ffmpeg = path.join(__dirname, 'node_modules', 'ffmpeg-static', 'ffmpeg.exe');
+    const ffmpeg = getFfmpegPath();
     if (!fs.existsSync(ffmpeg)) return { ok: false, error: 'ffmpeg not found' };
 
     const stderr = await new Promise((resolve) => {
@@ -2111,7 +2158,7 @@ ipcMain.handle('cross-validate', async (_e, { audioPath, enhancedAudioPath, live
       if (!audioPath || !fs.existsSync(audioPath)) {
         return { ok: false, error: 'Audio file not found for cross-validation' };
       }
-      const ffmpeg = path.join(__dirname, 'node_modules', 'ffmpeg-static', 'ffmpeg.exe');
+      const ffmpeg = getFfmpegPath();
       const safeTitle = (title || path.basename(audioPath, path.extname(audioPath))).replace(/[\\/:*?"<>|]/g, '_');
       targetAudio = path.join(os.tmpdir(), `air_enhanced_${safeTitle}_16k.wav`);
       if (fs.existsSync(ffmpeg) && !fs.existsSync(targetAudio)) {
@@ -2165,7 +2212,7 @@ ipcMain.handle('get-waveform-data', async (_e, audioPath) => {
       return JSON.parse(fs.readFileSync(cacheFile, 'utf-8'));
     }
 
-    const ffmpeg = path.join(__dirname, 'node_modules', 'ffmpeg-static', 'ffmpeg.exe');
+    const ffmpeg = getFfmpegPath();
     if (!fs.existsSync(ffmpeg)) return [];
 
     // Decode any audio format (.m4a, .mp3, .wav, .ogg) to 8kHz mono s16le PCM on stdout

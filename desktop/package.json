@@ -1,6 +1,6 @@
 {
   "name": "ai-recorder-companion",
-  "version": "1.1.9",
+  "version": "1.2.0",
   "description": "Proofread and edit Malayalam transcripts synced from the AI Recorder phone app",
   "main": "main.js",
   "author": "Faith Poovathingal",
@@ -37,8 +37,11 @@
       "gemini-crossvalidate.js",
       "ocr-engine.js",
       "mltt-converter.js",
+      "languages.js",
+      "voice-analyzer.js",
       "offline-asr.js",
       "run-offline-asr.js",
+      "bin/**/*",
       "app/**/*",
       "private-seed*.json",
       "build/icon.png",
@@ -47,6 +50,9 @@
       "node_modules/**/*",
       "!node_modules/**/{test,__tests__,tests,spec,__mocks__}/**/*",
       "!node_modules/.cache/**"
+    ],
+    "asarUnpack": [
+      "bin/**/*"
     ],
     "win": {
       "icon": "build/icon.ico",
