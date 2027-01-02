@@ -451,7 +451,7 @@
 
   function paginateBookBlocks(raw, isMobile) {
     const fontScale = (state.bookFontSize || 16) / 16;
-    const maxChars = Math.max(320, Math.round((isMobile ? 600 : 1650) / (fontScale * fontScale)));
+    const maxChars = Math.max(320, Math.round((isMobile ? 600 : 1050) / (fontScale * fontScale)));
     const source = String(raw || '').trim();
     if (!source) return [''];
     const rawBlocks = source
