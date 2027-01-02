@@ -844,6 +844,97 @@ a { color: inherit; text-decoration: none; }
 }
 @keyframes spin { to { transform: rotate(360deg); } }
 
+/* ---------- Fluid Motion System (Spring Physics, Shared Axis & Fade Through) ---------- */
+:root {
+  --spring-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --spring-bouncy: cubic-bezier(0.34, 1.32, 0.64, 1);
+  --ease-std: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+@keyframes airFadeUp {
+  from { opacity: 0; transform: translate3d(0, 12px, 0) scale(0.99); }
+  to   { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes airScaleIn {
+  from { opacity: 0; transform: scale(0.94); }
+  to   { opacity: 1; transform: scale(1); }
+}
+@keyframes airSheetUp {
+  from { opacity: 0.4; transform: translate3d(0, 44px, 0); }
+  to   { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes airBackdropFade {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+@keyframes airToastIn {
+  from { opacity: 0; transform: translate3d(0, 14px, 0) scale(0.94); }
+  to   { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes airSlideDown {
+  from { opacity: 0; transform: translate3d(0, -8px, 0); }
+  to   { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+/* Tactile spring press micro-interactions */
+.btn, .dock-btn, .tab, .theme-toggle, .lang-badge, .export-choice, .merge-item, .file-item {
+  transition: transform 0.22s var(--spring-bouncy), background 0.16s var(--ease-std), border-color 0.16s var(--ease-std), box-shadow 0.2s var(--ease-std), color 0.16s var(--ease-std);
+}
+.btn:active:not(:disabled), .dock-btn:active, .tab:active, .theme-toggle:active, .lang-badge:active, .export-choice:active, .merge-item:active {
+  transform: scale(0.955);
+}
+.file-item:active { transform: scale(0.98); }
+
+/* Staggered cascade for sidebar file cards */
+.file-item { animation: airFadeUp 0.28s var(--spring-out) both; }
+.file-item:nth-child(2) { animation-delay: 22ms; }
+.file-item:nth-child(3) { animation-delay: 44ms; }
+.file-item:nth-child(4) { animation-delay: 66ms; }
+.file-item:nth-child(5) { animation-delay: 88ms; }
+.file-item:nth-child(6) { animation-delay: 110ms; }
+.file-item:nth-child(n+7) { animation-delay: 120ms; }
+
+/* Fade-through / shared-axis entrance for main editor views */
+.empty-state, .rec-detail, .book-sheet, .editor-textarea, .seg-list {
+  animation: airFadeUp 0.28s var(--spring-out) both;
+}
+.seg-card {
+  animation: airFadeUp 0.24s var(--spring-out) both;
+  transition: border-color 0.16s var(--ease-std), background 0.16s var(--ease-std), transform 0.2s var(--spring-bouncy);
+}
+.seg-card:active { transform: scale(0.985); }
+
+/* Smooth bar & toast reveals */
+.aux-bar:not([hidden]) { animation: airSlideDown 0.2s var(--spring-out) both; }
+.toast { animation: airToastIn 0.28s var(--spring-bouncy) both; }
+
+/* Glassmorphic modal & backdrop physics */
+.modal-backdrop { animation: airBackdropFade 0.18s var(--ease-std) both; }
+.modal { animation: airScaleIn 0.26s var(--spring-out) both; }
+.more-backdrop:not([hidden]), .sidebar-backdrop:not([hidden]) { animation: airBackdropFade 0.2s var(--ease-std) both; }
+.more-menu:not([hidden]) { animation: airFadeUp 0.22s var(--spring-out) both; }
+
+@media (max-width: 720px) {
+  .modal { animation: airSheetUp 0.30s var(--spring-out) both; }
+  .more-menu:not([hidden]) { animation: airSheetUp 0.28s var(--spring-out) both; }
+  .mobile-dock {
+    background: rgba(19, 18, 24, 0.88);
+    backdrop-filter: saturate(180%) blur(20px);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+  }
+  [data-theme="light"] .mobile-dock {
+    background: rgba(253, 248, 253, 0.88);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
 @media print {
   .topbar, .library, .editor-head, .editor-footer, .aux-bar, .audio-player-bar, .toast-stack, #modal-layer { display: none !important; }
   html, body, #root, .body-row, .editor, .book-view { height: auto !important; overflow: visible !important; display: block !important; background: #fff !important; }
