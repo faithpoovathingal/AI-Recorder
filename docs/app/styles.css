@@ -855,13 +855,166 @@ a { color: inherit; text-decoration: none; }
   .shortcuts { display: none; }
   .cloud-badge { display: none; }
   .body-row { position: relative; }
+  .sidebar-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 45;
+    background: rgba(0, 0, 0, 0.56);
+    backdrop-filter: blur(2px);
+    -webkit-backdrop-filter: blur(2px);
+  }
   .library {
-    position: absolute;
-    inset: 0 auto 0 0;
-    z-index: 50;
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: min(86vw, 330px);
+    z-index: 55;
+    padding-top: calc(14px + env(safe-area-inset-top));
+    padding-bottom: calc(14px + env(safe-area-inset-bottom));
+    padding-left: calc(14px + env(safe-area-inset-left));
     transform: translateX(-105%);
-    transition: transform 0.22s ease;
-    box-shadow: 16px 0 40px rgba(0, 0, 0, 0.5);
+    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    box-shadow: 16px 0 40px rgba(0, 0, 0, 0.55);
   }
   .library.open { transform: translateX(0); }
+}
+
+/* ---------- iPhone / Mobile Portrait Optimization ---------- */
+@media (max-width: 720px) {
+  /* Respect Dynamic Island / notch & home indicator */
+  .topbar {
+    height: auto;
+    min-height: 54px;
+    padding: calc(8px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) 8px calc(12px + env(safe-area-inset-left));
+    gap: 6px;
+  }
+  .logo { gap: 6px; font-size: 14px; }
+  .logo span { display: none; }
+  .topbar .btn {
+    height: 36px;
+    padding: 0 9px;
+    font-size: 12px;
+    min-width: 36px;
+  }
+  .topbar #btn-sync .btn-lbl,
+  .topbar #btn-settings .btn-lbl { display: none; }
+  .theme-toggle { width: 36px; height: 36px; flex-shrink: 0; }
+  .lang-badge { padding: 5px 9px; font-size: 11.5px; max-width: 126px; overflow: hidden; }
+  .lang-badge span:first-of-type { overflow: hidden; text-overflow: ellipsis; }
+
+  /* Single-row horizontally scrollable editor toolbar so text area keeps full screen */
+  .editor-head {
+    min-height: 50px;
+    padding: 8px 12px;
+    gap: 6px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .editor-head::-webkit-scrollbar { display: none; }
+  .editor-head > * { flex-shrink: 0; }
+  .editor-title {
+    max-width: 150px;
+    font-size: 13.5px;
+    margin-right: 4px;
+  }
+  .editor-head .btn {
+    height: 38px;
+    padding: 0 12px;
+    font-size: 12.5px;
+  }
+
+  /* Fix More dropdown position inside scrollable header */
+  .more-menu {
+    position: fixed;
+    top: auto;
+    bottom: calc(16px + env(safe-area-inset-bottom));
+    left: 12px;
+    right: 12px;
+    min-width: 0;
+    max-height: 70dvh;
+    overflow-y: auto;
+  }
+  .more-menu button { min-height: 44px; font-size: 14px; }
+
+  /* Prevent iOS Safari auto-zoom on inputs & improve touch comfort */
+  input, textarea, select { font-size: 16px !important; }
+  .lib-tabs .tab, .file-item { min-height: 44px; }
+  .lib-search input { height: 42px; }
+  .lib-actions .btn { height: 42px; flex: 1; }
+
+  .editor-body { padding: 10px 10px; }
+  .editor-textarea {
+    padding: 14px 14px;
+    border-radius: 12px;
+    min-height: 180px;
+    line-height: 1.75;
+  }
+  .rewrite-overlay { inset: 10px 10px; }
+
+  .aux-bar {
+    padding: 8px 12px;
+    gap: 6px;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    -webkit-overflow-scrolling: touch;
+  }
+  .aux-bar input { min-width: 140px; height: 38px; }
+  .ml-chip { flex-shrink: 0; min-height: 34px; display: inline-flex; align-items: center; }
+
+  .audio-player-bar {
+    padding: 8px 12px;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .audio-player-bar audio { width: 100%; height: 40px; }
+
+  .rec-detail { padding: 18px 14px; gap: 14px; }
+  .rec-head { gap: 10px; }
+  .rec-detail .btn { min-height: 44px; flex: 1 1 auto; }
+
+  .editor-footer {
+    height: auto;
+    min-height: 40px;
+    padding: 6px 12px calc(6px + env(safe-area-inset-bottom));
+    font-size: 11.5px;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .font-btns button { height: 30px; padding: 0 11px; font-size: 12px; }
+
+  /* Compact Book View for iPhone */
+  .book-view { padding: 14px 10px; }
+  .book-sheet {
+    padding: 24px 20px;
+    font-size: 11pt;
+    line-height: 1.72;
+    border-radius: 8px;
+  }
+  .book-sheet h1 { font-size: 15pt; margin-bottom: 14px; }
+
+  /* Bottom-sheet modals on iPhone */
+  .modal-backdrop {
+    align-items: flex-end;
+    padding: 0;
+  }
+  .modal {
+    width: 100%;
+    max-height: 92dvh;
+    border-radius: 20px 20px 0 0;
+    border-bottom: none;
+  }
+  .modal-foot {
+    padding: 12px 16px calc(14px + env(safe-area-inset-bottom));
+    flex-wrap: wrap;
+  }
+  .modal-foot .btn { min-height: 44px; flex: 1 1 auto; }
+
+  .toast-stack {
+    left: 12px;
+    right: 12px;
+    bottom: calc(14px + env(safe-area-inset-bottom));
+  }
 }

@@ -166,12 +166,13 @@
       </a>
       <div class="cloud-badge" id="cloud-badge">not connected</div>
       <button class="lang-badge" id="lang-badge" title="Change Region &amp; Language"></button>
-      <button class="btn small" id="btn-sync">${ICON.refresh} Sync</button>
-      <button class="btn small" id="btn-settings" title="Settings">${ICON.settings} Settings</button>
+      <button class="btn small" id="btn-sync" aria-label="Sync">${ICON.refresh}<span class="btn-lbl"> Sync</span></button>
+      <button class="btn small" id="btn-settings" title="Settings" aria-label="Settings">${ICON.settings}<span class="btn-lbl"> Settings</span></button>
       <div class="topbar-spacer"></div>
       <button class="theme-toggle" id="theme-toggle" title="Toggle light / dark mode" aria-label="Toggle theme"></button>
     </div>
     <div class="body-row">
+      <div class="sidebar-backdrop" id="sidebar-backdrop" hidden></div>
       <div class="library" id="library">
         <div class="lib-tabs">
           <button class="tab" data-view="recordings">Recordings</button>
@@ -224,6 +225,8 @@
     const next = mode === 'light' ? 'light' : 'dark';
     document.documentElement.setAttribute('data-theme', next);
     document.getElementById('theme-toggle').innerHTML = next === 'dark' ? ICON.sun : ICON.moon;
+    const tc = document.getElementById('theme-color-meta');
+    if (tc) tc.setAttribute('content', next === 'dark' ? '#131218' : '#FDF8FD');
     applyAccent(localStorage.getItem(LS.accent) || 'purple');
     try { localStorage.setItem(LS.theme, next); } catch {}
   }
@@ -232,9 +235,25 @@
   document.getElementById('theme-toggle').addEventListener('click', () => {
     applyTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
   });
+  const libEl = document.getElementById('library');
+  const libBackdrop = document.getElementById('sidebar-backdrop');
+  const syncDrawerBackdrop = () => {
+    if (!libBackdrop) return;
+    if (libEl.classList.contains('open')) libBackdrop.removeAttribute('hidden');
+    else libBackdrop.setAttribute('hidden', '');
+  };
   document.getElementById('btn-menu').addEventListener('click', () => {
-    document.getElementById('library').classList.toggle('open');
+    libEl.classList.toggle('open');
+    syncDrawerBackdrop();
   });
+  if (libBackdrop) libBackdrop.addEventListener('click', () => {
+    libEl.classList.remove('open');
+    syncDrawerBackdrop();
+  });
+  // Keep backdrop synced if any item click removes 'open'
+  if (window.MutationObserver) {
+    new MutationObserver(syncDrawerBackdrop).observe(libEl, { attributes: true, attributeFilter: ['class'] });
+  }
 
   // Cloud Sync
   function hasSync() {

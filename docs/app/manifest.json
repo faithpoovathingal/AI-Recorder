@@ -1,0 +1,24 @@
+{
+  "name": "AI Recorder Companion",
+  "short_name": "AI Recorder",
+  "description": "20-language interview transcription, phonetic typing, AI Rewrite, OCR, and Book View in your browser.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0F0E13",
+  "theme_color": "#131218",
+  "icons": [
+    {
+      "src": "icon-180.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
