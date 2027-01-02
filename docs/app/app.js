@@ -126,6 +126,10 @@
     activeKey: null,
     segmentsMode: false,
     bookView: false,
+    bookPage: 0,
+    bookPages: [],
+    bookTurnDir: '',
+    bookFontSize: parseInt(localStorage.getItem('air-web-book-font') || '16', 10) || 16,
     manglishOn: true,
     manglishWord: '',
     manglishRange: null,
@@ -174,6 +178,10 @@
     <div class="body-row">
       <div class="sidebar-backdrop" id="sidebar-backdrop" hidden></div>
       <div class="library" id="library">
+        <div class="lib-head-mobile">
+          <span>Library</span>
+          <button type="button" class="lib-close-btn" id="btn-lib-close" aria-label="Close library">&times;</button>
+        </div>
         <div class="lib-tabs">
           <button class="tab" data-view="recordings">Recordings</button>
           <button class="tab active" data-view="transcripts">Transcripts</button>
@@ -247,6 +255,10 @@
     syncDrawerBackdrop();
   });
   if (libBackdrop) libBackdrop.addEventListener('click', () => {
+    libEl.classList.remove('open');
+    syncDrawerBackdrop();
+  });
+  document.getElementById('btn-lib-close')?.addEventListener('click', () => {
     libEl.classList.remove('open');
     syncDrawerBackdrop();
   });
@@ -340,8 +352,12 @@
 
   // Library Rendering
   function renderLibrary() {
+    const recCount = state.remoteAudio.length;
+    const txtCount = Object.keys(state.docs).length;
     document.querySelectorAll('.lib-tabs .tab').forEach(t => {
       t.classList.toggle('active', t.dataset.view === state.view);
+      if (t.dataset.view === 'recordings') t.textContent = recCount ? `Recordings (${recCount})` : 'Recordings';
+      if (t.dataset.view === 'transcripts') t.textContent = txtCount ? `Transcripts (${txtCount})` : 'Transcripts';
     });
     const q = state.search.trim().toLowerCase();
     if (state.view === 'transcripts') {
@@ -410,23 +426,71 @@
     syncDrawerBackdrop();
   }
 
+  function formatInlineSafe(raw) {
+    return esc(String(raw || ''))
+      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+      .replace(/&lt;u&gt;([\s\S]*?)&lt;\/u&gt;/g, '<u>$1</u>')
+      .replace(/\*\*/g, '');
+  }
+
   function formatBookHtml(raw) {
     const blocks = String(raw || '').split(/\n{2,}/);
     return blocks.map((b) => {
-      const safe = esc(b.trim());
-      if (!safe) return '';
-      if (/^#{1,2}\s+/.test(safe)) {
-        return `<h2 class="book-h2">${safe.replace(/^#{1,2}\s+/, '')}</h2>`;
+      const trimmed = b.trim();
+      if (!trimmed) return '';
+      if (/^#{1,2}\s+/.test(trimmed)) {
+        return `<h2 class="book-h2">${formatInlineSafe(trimmed.replace(/^#{1,2}\s+/, ''))}</h2>`;
       }
-      if (/^###\s+/.test(safe)) {
-        return `<h3 class="book-h3">${safe.replace(/^###\s+/, '')}</h3>`;
+      if (/^###\s+/.test(trimmed)) {
+        return `<h3 class="book-h3">${formatInlineSafe(trimmed.replace(/^###\s+/, ''))}</h3>`;
       }
-      const formatted = safe
-        .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-        .replace(/&lt;u&gt;([\s\S]*?)&lt;\/u&gt;/g, '<u>$1</u>')
-        .replace(/\n/g, '<br/>');
+      const formatted = formatInlineSafe(trimmed).replace(/\n/g, '<br/>');
       return `<p>${formatted}</p>`;
     }).filter(Boolean).join('');
+  }
+
+  function paginateBookBlocks(raw, isMobile) {
+    const fontScale = (state.bookFontSize || 16) / 16;
+    const maxChars = Math.max(320, Math.round((isMobile ? 600 : 1650) / (fontScale * fontScale)));
+    const source = String(raw || '').trim();
+    if (!source) return [''];
+    const rawBlocks = source
+      .split(/\n{2,}/)
+      .flatMap((b) => {
+        const t = b.trim();
+        if (!t) return [];
+        if (t.length <= maxChars) return [t];
+        // Split very long block by line or sentence boundary so pages always feel balanced
+        const lines = t.split('\n').map(x => x.trim()).filter(Boolean);
+        if (lines.length > 1) return lines;
+        const out = [];
+        let rem = t;
+        while (rem.length > maxChars) {
+          let cut = rem.lastIndexOf('. ', maxChars);
+          if (cut < maxChars * 0.45) cut = rem.lastIndexOf(' ', maxChars);
+          if (cut < 1) cut = maxChars;
+          out.push(rem.slice(0, cut + 1).trim());
+          rem = rem.slice(cut + 1).trim();
+        }
+        if (rem) out.push(rem);
+        return out;
+      });
+    const pages = [];
+    let cur = [];
+    let curLen = 0;
+    for (const blk of rawBlocks) {
+      const len = blk.length + 20;
+      const isHeading = /^#{1,3}\s+/.test(blk);
+      if (cur.length && (curLen + len > maxChars || (isHeading && curLen > maxChars * 0.65))) {
+        pages.push(cur.join('\n\n'));
+        cur = [];
+        curLen = 0;
+      }
+      cur.push(blk);
+      curLen += len;
+    }
+    if (cur.length) pages.push(cur.join('\n\n'));
+    return pages.length ? pages : [''];
   }
 
   function renderEmpty() {
@@ -483,35 +547,105 @@
     state.findOpen = false;
     state.segmentsMode = false;
     state.bookView = false;
+    state.bookPage = 0;
+    state.bookTurnDir = '';
     if (state.audioUrl) { URL.revokeObjectURL(state.audioUrl); state.audioUrl = null; }
     renderLibrary();
     renderTranscriptPane();
   }
 
-  function parseSegments(raw) {
-    const lines = String(raw || '').split('\n');
-    const re = /^[\[\(](\d{1,2}:)?(\d{1,2}):(\d{2})[\]\)]\s*(.*)$/;
-    const segs = [];
-    let cur = null;
-    for (const line of lines) {
-      const m = line.trim().match(re);
-      if (m) {
-        if (cur && cur.text.trim()) segs.push(cur);
-        const h = parseInt((m[1] || '').replace(':', '') || '0', 10);
-        const min = parseInt(m[2], 10);
-        const sec = parseInt(m[3], 10);
-        cur = {
-          startMs: (h * 3600 + min * 60 + sec) * 1000,
-          label: h > 0 ? `${h}:${String(min).padStart(2, '0')}:${String(sec).padStart(2, '0')}` : `${String(min).padStart(2, '0')}:${String(sec).padStart(2, '0')}`,
-          text: m[4] || '',
-        };
-      } else {
-        if (!cur) cur = { startMs: -1, label: '', text: '' };
-        cur.text += (cur.text ? '\n' : '') + line;
+  function extractSpeaker(text) {
+    const trimmed = String(text || '').trim();
+    const m = trimmed.match(/^(?:\*\*|__)?([^\n:*_]{1,42}?)\s*:\s*(?:\*\*|__)?\s*([\s\S]*)$/);
+    if (m) {
+      const candidate = m[1].trim();
+      const body = m[2].trim();
+      if (body && (/\d/.test(candidate) || /^(speaker|interviewer|host|guest|വ്യക്തി|वक्ता|நபர்|ವ್ಯಕ್ತಿ|వ్యక్తి|বক্তা|说话人|話者|화자|المتحدث|intervenant|hablante|sprecher|orador|oratore|спикер)/i.test(candidate) || /^\*\*/.test(trimmed))) {
+        const numMatch = candidate.match(/(\d+)/);
+        return { speaker: candidate, speakerIdx: numMatch ? parseInt(numMatch[1], 10) : 1, text: body };
       }
     }
-    if (cur && cur.text.trim()) segs.push(cur);
-    return segs;
+    return { speaker: '', speakerIdx: 0, text: trimmed };
+  }
+
+  function parseSegments(raw) {
+    const text = String(raw || '').trim();
+    if (!text) return [];
+    const lines = text.split('\n');
+    const tsRe = /^[\[\(](\d{1,2}:)?(\d{1,2}):(\d{2})[\]\)]\s*(.*)$/;
+    const hasTimestamps = lines.some(l => tsRe.test(l.trim()));
+
+    if (hasTimestamps) {
+      const segs = [];
+      let cur = null;
+      for (const line of lines) {
+        const m = line.trim().match(tsRe);
+        if (m) {
+          if (cur && cur.raw.trim()) segs.push(cur);
+          const h = parseInt((m[1] || '').replace(':', '') || '0', 10);
+          const min = parseInt(m[2], 10);
+          const sec = parseInt(m[3], 10);
+          cur = {
+            startMs: (h * 3600 + min * 60 + sec) * 1000,
+            label: h > 0 ? `${h}:${String(min).padStart(2, '0')}:${String(sec).padStart(2, '0')}` : `${String(min).padStart(2, '0')}:${String(sec).padStart(2, '0')}`,
+            raw: m[4] || '',
+          };
+        } else if (cur) {
+          cur.raw += (cur.raw ? '\n' : '') + line;
+        } else if (line.trim()) {
+          cur = { startMs: -1, label: '', raw: line };
+        }
+      }
+      if (cur && cur.raw.trim()) segs.push(cur);
+      return segs.map((s) => {
+        const sp = extractSpeaker(s.raw);
+        return { startMs: s.startMs, label: s.label, speaker: sp.speaker, speakerIdx: sp.speakerIdx, text: sp.text };
+      });
+    }
+
+    // Fallback 1: Split by speaker turns (**വ്യക്തി 1:**, **Speaker 2:**, etc.)
+    const spkLineRe = /^(?:\*\*[^\n*]{1,42}:\*\*|[A-Za-z\u0D00-\u0D7F\u0900-\u097F\u0B80-\u0BFF\u0C00-\u0C7F\u0C80-\u0CFF ]{1,24}\s*\d+\s*:)/;
+    const rawParas = text.split(/\n{2,}/).map(p => p.trim()).filter(Boolean);
+    const hasSpeakers = rawParas.some(p => spkLineRe.test(p)) || lines.some(l => spkLineRe.test(l.trim()));
+    if (hasSpeakers) {
+      const segs = [];
+      let buf = [];
+      for (const line of lines) {
+        const tr = line.trim();
+        if (!tr) { if (buf.length) { segs.push(buf.join('\n')); buf = []; } continue; }
+        if (spkLineRe.test(tr) && buf.length) { segs.push(buf.join('\n')); buf = [tr]; }
+        else buf.push(tr);
+      }
+      if (buf.length) segs.push(buf.join('\n'));
+      return segs.map((chunk, idx) => {
+        const sp = extractSpeaker(chunk);
+        return { startMs: -1, label: `#${idx + 1}`, speaker: sp.speaker, speakerIdx: sp.speakerIdx, text: sp.text };
+      }).filter(s => s.text);
+    }
+
+    // Fallback 2: Split paragraphs, chunking overly long prose blocks for crisp card reading
+    const chunks = [];
+    for (const para of rawParas) {
+      if (para.length <= 340) { chunks.push(para); continue; }
+      let rem = para;
+      while (rem.length > 340) {
+        let cut = rem.lastIndexOf('. ', 340);
+        if (cut < 120) cut = rem.lastIndexOf('? ', 340);
+        if (cut < 120) cut = rem.lastIndexOf('! ', 340);
+        if (cut < 120) cut = rem.lastIndexOf(' ', 340);
+        if (cut < 1) cut = 340;
+        chunks.push(rem.slice(0, cut + 1).trim());
+        rem = rem.slice(cut + 1).trim();
+      }
+      if (rem) chunks.push(rem);
+    }
+    return chunks.map((chunk, idx) => ({
+      startMs: -1,
+      label: `#${idx + 1}`,
+      speaker: '',
+      speakerIdx: 0,
+      text: chunk,
+    }));
   }
 
   function renderTranscriptPane() {
@@ -521,21 +655,137 @@
     const words = content.trim() ? content.trim().split(/\s+/).length : 0;
 
     if (state.bookView) {
+      const isMobile = window.innerWidth <= 720;
+      const pages = paginateBookBlocks(content, isMobile);
+      state.bookPages = pages;
+      if (state.bookPage >= pages.length) state.bookPage = pages.length - 1;
+      if (state.bookPage < 0) state.bookPage = 0;
+      const curIdx = state.bookPage;
+      const total = pages.length;
+      const pct = total > 1 ? Math.round(((curIdx + 1) / total) * 100) : 100;
+      const turnCls = state.bookTurnDir === 'next' ? 'turn-next' : state.bookTurnDir === 'prev' ? 'turn-prev' : '';
+      state.bookTurnDir = '';
+
       editorPane.innerHTML = `
         <div class="editor-head book-head-bar">
           <button class="btn small" id="btn-close-book">← Editor</button>
-          <div class="editor-title">${esc(doc.title)}</div>
-          <button class="btn small primary" id="btn-print-book">${ICON.download} <span class="desk-only">Save Print-Ready </span>PDF</button>
+          <div class="editor-title" title="${esc(doc.title)}">${esc(doc.title)}</div>
+          <div class="font-btns">
+            <button id="book-font-dec" aria-label="Decrease book font size">A−</button>
+            <button id="book-font-inc" aria-label="Increase book font size">A+</button>
+          </div>
+          <button class="btn small primary" id="btn-print-book">${ICON.download} <span class="desk-only">Save </span>PDF</button>
         </div>
-        <div class="book-view">
-          <div class="book-sheet">
+        <div class="book-reader" id="book-reader">
+          <div class="book-stage" id="book-stage">
+            <article class="book-page-card ${turnCls}" id="book-page-card">
+              <div class="book-page-scroll" id="book-page-scroll" style="font-size:${state.bookFontSize}px;">
+                ${curIdx === 0 ? `<h1 class="book-cover-title">${esc(doc.title)}</h1>` : ''}
+                <div class="book-content">${formatBookHtml(pages[curIdx])}</div>
+              </div>
+              <div class="book-page-meta">
+                <span>${esc(doc.title.slice(0, 28))}${doc.title.length > 28 ? '…' : ''}</span>
+                <span>${curIdx + 1} / ${total}</span>
+              </div>
+            </article>
+          </div>
+          <div class="book-pager">
+            <div class="book-progress-track"><div class="book-progress-fill" style="width:${pct}%"></div></div>
+            <div class="book-pager-row">
+              <button class="btn small" id="book-prev" ${curIdx <= 0 ? 'disabled' : ''}>‹ Prev</button>
+              <span class="book-page-indicator">Page ${curIdx + 1} of ${total}</span>
+              <button class="btn small" id="book-next" ${curIdx >= total - 1 ? 'disabled' : ''}>Next ›</button>
+            </div>
+            ${total > 1 ? '<div class="book-swipe-hint">Swipe left or right to turn pages</div>' : ''}
+          </div>
+          <div class="book-print-all">
             <h1>${esc(doc.title)}</h1>
             <div class="book-content">${formatBookHtml(content)}</div>
           </div>
         </div>
       `;
+
+      const goPage = (nextIdx, dir) => {
+        if (nextIdx < 0 || nextIdx >= state.bookPages.length || nextIdx === state.bookPage) return;
+        state.bookPage = nextIdx;
+        state.bookTurnDir = dir;
+        renderTranscriptPane();
+      };
       document.getElementById('btn-print-book').addEventListener('click', () => window.print());
       document.getElementById('btn-close-book').addEventListener('click', () => { state.bookView = false; renderTranscriptPane(); });
+      document.getElementById('book-prev').addEventListener('click', () => goPage(state.bookPage - 1, 'prev'));
+      document.getElementById('book-next').addEventListener('click', () => goPage(state.bookPage + 1, 'next'));
+      document.getElementById('book-font-dec').addEventListener('click', () => {
+        state.bookFontSize = Math.max(13, state.bookFontSize - 1);
+        localStorage.setItem('air-web-book-font', String(state.bookFontSize));
+        renderTranscriptPane();
+      });
+      document.getElementById('book-font-inc').addEventListener('click', () => {
+        state.bookFontSize = Math.min(24, state.bookFontSize + 1);
+        localStorage.setItem('air-web-book-font', String(state.bookFontSize));
+        renderTranscriptPane();
+      });
+
+      // Touch swipe with live drag follow + elastic snapback
+      const stage = document.getElementById('book-stage');
+      const card = document.getElementById('book-page-card');
+      if (stage && card) {
+        let startX = 0, startY = 0, startTime = 0, dx = 0, tracking = false, lockedHorizontal = false;
+        stage.addEventListener('touchstart', (e) => {
+          if (e.touches.length !== 1) return;
+          startX = e.touches[0].clientX;
+          startY = e.touches[0].clientY;
+          startTime = Date.now();
+          dx = 0;
+          tracking = true;
+          lockedHorizontal = false;
+          card.style.transition = 'none';
+        }, { passive: true });
+        stage.addEventListener('touchmove', (e) => {
+          if (!tracking || e.touches.length !== 1) return;
+          const mx = e.touches[0].clientX - startX;
+          const my = e.touches[0].clientY - startY;
+          if (!lockedHorizontal) {
+            if (Math.abs(my) > Math.abs(mx) && Math.abs(my) > 10) { tracking = false; card.style.transition = ''; return; }
+            if (Math.abs(mx) > 12 && Math.abs(mx) > Math.abs(my) * 1.2) lockedHorizontal = true;
+            else return;
+          }
+          dx = mx;
+          const atEdge = (dx > 0 && state.bookPage === 0) || (dx < 0 && state.bookPage >= state.bookPages.length - 1);
+          const dragX = atEdge ? dx * 0.22 : dx * 0.85;
+          const rot = Math.max(-4, Math.min(4, dragX * 0.015));
+          card.style.transform = `translate3d(${dragX}px, 0, 0) rotate(${rot}deg)`;
+          card.style.opacity = String(Math.max(0.55, 1 - Math.abs(dragX) / 420));
+        }, { passive: true });
+        stage.addEventListener('touchend', () => {
+          if (!tracking) return;
+          tracking = false;
+          const dt = Math.max(1, Date.now() - startTime);
+          const velocity = Math.abs(dx) / dt;
+          const shouldTurn = lockedHorizontal && (Math.abs(dx) > 52 || (velocity > 0.45 && Math.abs(dx) > 24));
+          if (shouldTurn && dx < 0 && state.bookPage < state.bookPages.length - 1) {
+            card.style.transition = 'transform 0.16s ease-in, opacity 0.16s ease-in';
+            card.style.transform = 'translate3d(-110%, 0, 0) rotate(-3deg)';
+            card.style.opacity = '0.2';
+            setTimeout(() => goPage(state.bookPage + 1, 'next'), 130);
+          } else if (shouldTurn && dx > 0 && state.bookPage > 0) {
+            card.style.transition = 'transform 0.16s ease-in, opacity 0.16s ease-in';
+            card.style.transform = 'translate3d(110%, 0, 0) rotate(3deg)';
+            card.style.opacity = '0.2';
+            setTimeout(() => goPage(state.bookPage - 1, 'prev'), 130);
+          } else {
+            card.style.transition = 'transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease';
+            card.style.transform = '';
+            card.style.opacity = '';
+          }
+        }, { passive: true });
+        stage.addEventListener('touchcancel', () => {
+          tracking = false;
+          card.style.transition = 'transform 0.22s ease, opacity 0.2s ease';
+          card.style.transform = '';
+          card.style.opacity = '';
+        }, { passive: true });
+      }
       return;
     }
 
@@ -648,15 +898,14 @@
       const mb = document.getElementById('more-backdrop');
       if (mb) mb.hidden = !state.moreOpen;
     });
-    document.getElementById('more-backdrop')?.addEventListener('click', () => {
+    const closeMore = () => {
       state.moreOpen = false;
-      document.getElementById('more-menu').hidden = true;
-      document.getElementById('more-backdrop').hidden = true;
-    });
-    document.getElementById('m-rename')?.addEventListener('click', () => {
-      state.moreOpen = false;
-      document.getElementById('more-menu').hidden = true;
+      const m = document.getElementById('more-menu'); if (m) m.hidden = true;
       const mb = document.getElementById('more-backdrop'); if (mb) mb.hidden = true;
+    };
+    document.getElementById('more-backdrop')?.addEventListener('click', closeMore);
+    document.getElementById('m-rename')?.addEventListener('click', () => {
+      closeMore();
       const next = prompt('Rename transcript to:', doc.title);
       if (next && next.trim() && next.trim() !== doc.title) {
         doc.title = next.trim();
@@ -667,12 +916,11 @@
       }
     });
     document.getElementById('m-find')?.addEventListener('click', () => {
-      state.moreOpen = false;
-      document.getElementById('more-menu').hidden = true;
-      const mb = document.getElementById('more-backdrop'); if (mb) mb.hidden = true;
+      closeMore();
+      if (state.segmentsMode) { state.segmentsMode = false; renderTranscriptPane(); }
       state.findOpen = true;
-      document.getElementById('find-bar').hidden = false;
-      document.getElementById('find-input').focus();
+      const fb = document.getElementById('find-bar'); if (fb) fb.hidden = false;
+      document.getElementById('find-input')?.focus();
     });
     document.getElementById('dock-segments')?.addEventListener('click', () => document.getElementById('btn-segments')?.click());
     document.getElementById('dock-ml')?.addEventListener('click', () => document.getElementById('btn-manglish')?.click());
@@ -684,20 +932,19 @@
       document.getElementById('btn-more')?.click();
     });
     document.getElementById('m-copy').addEventListener('click', async () => {
-      state.moreOpen = false;
-      document.getElementById('more-menu').hidden = true;
+      closeMore();
       await navigator.clipboard.writeText(doc.content || '');
       toast('Copied to clipboard', 'green');
     });
     document.getElementById('m-undo')?.addEventListener('click', () => {
+      closeMore();
       doc.content = state.undoText;
       state.undoText = null;
       saveDocLater(doc);
       renderTranscriptPane();
     });
     document.getElementById('m-revert-original')?.addEventListener('click', () => {
-      state.moreOpen = false;
-      document.getElementById('more-menu').hidden = true;
+      closeMore();
       const orig = doc.originalContent;
       if (orig == null) return toast('No original transcription saved yet');
       if (orig === doc.content) return toast('Already showing the original transcription');
@@ -709,14 +956,24 @@
       toast('Reverted to original transcription ✓', 'green');
     });
     document.getElementById('m-new').addEventListener('click', () => {
-      state.moreOpen = false;
-      document.getElementById('more-menu').hidden = true;
+      closeMore();
       const title = prompt('New transcript title:', `Note_${new Date().toISOString().slice(0, 10)}`);
       if (title && title.trim()) createLocalDoc(title.trim(), '');
     });
-    document.getElementById('m-delete').addEventListener('click', () => deleteActiveTranscript());
-    document.getElementById('btn-rewrite').addEventListener('click', runAiRewrite);
-    document.getElementById('btn-book').addEventListener('click', () => { state.bookView = true; renderTranscriptPane(); });
+    document.getElementById('m-delete').addEventListener('click', () => { closeMore(); deleteActiveTranscript(); });
+    document.getElementById('btn-rewrite').addEventListener('click', () => {
+      if (state.segmentsMode) {
+        state.segmentsMode = false;
+        renderTranscriptPane();
+      }
+      runAiRewrite();
+    });
+    document.getElementById('btn-book').addEventListener('click', () => {
+      state.bookView = true;
+      state.bookPage = 0;
+      state.bookTurnDir = '';
+      renderTranscriptPane();
+    });
     document.getElementById('btn-export').addEventListener('click', () => openExportModal(doc));
     document.getElementById('font-dec').addEventListener('click', () => {
       state.fontSize = Math.max(13, state.fontSize - 1);
@@ -734,19 +991,36 @@
     if (state.segmentsMode) {
       state.segments = parseSegments(content);
       const list = document.getElementById('seg-list');
-      list.innerHTML = state.segments.map((s, i) => `
-        <div class="seg-card" data-idx="${i}" data-start="${s.startMs}">
-          ${s.label ? `<div class="seg-time">[${esc(s.label)}]</div>` : ''}
-          <div class="seg-text">${esc(s.text.trim())}</div>
-        </div>
-      `).join('') || '<div class="lib-empty">No segments yet.</div>';
+      list.innerHTML = state.segments.map((s, i) => {
+        const spkClass = s.speakerIdx ? `spk-${((s.speakerIdx - 1) % 4) + 1}` : '';
+        const headHtml = (s.speaker || s.label)
+          ? `<div class="seg-head">
+               ${s.speaker ? `<span class="seg-speaker ${spkClass}">${esc(s.speaker)}</span>` : '<span></span>'}
+               ${s.label ? `<span class="seg-time">${esc(s.label)}</span>` : ''}
+             </div>`
+          : '';
+        const isHeadingSeg = /^#{1,3}\s+/.test(s.text.trim()) && !s.speaker;
+        const displayText = isHeadingSeg ? s.text.trim().replace(/^#{1,3}\s+/, '') : s.text;
+        return `<div class="seg-card" data-idx="${i}" data-start="${s.startMs}" style="animation-delay:${Math.min(i * 22, 160)}ms">
+          ${headHtml}
+          <div class="seg-text ${isHeadingSeg ? 'seg-heading' : ''}">${formatInlineSafe(displayText).replace(/\n/g, '<br/>')}</div>
+        </div>`;
+      }).join('') || '<div class="lib-empty">No segments yet.</div>';
+      const totalSegs = Math.max(1, state.segments.length);
       list.querySelectorAll('.seg-card').forEach(el => {
         el.addEventListener('click', () => {
+          const idx = parseInt(el.dataset.idx, 10);
+          document.querySelectorAll('.seg-card').forEach((c, ci) => c.classList.toggle('active', ci === idx));
           const audio = document.getElementById('seg-audio');
           const start = parseInt(el.dataset.start, 10);
-          if (audio && start >= 0) {
-            audio.currentTime = start / 1000;
-            audio.play().catch(() => {});
+          if (audio) {
+            if (start >= 0) {
+              audio.currentTime = start / 1000;
+              audio.play().catch(() => {});
+            } else if (audio.duration > 0) {
+              audio.currentTime = (idx / totalSegs) * audio.duration;
+              audio.play().catch(() => {});
+            }
           }
         });
       });
@@ -767,22 +1041,50 @@
     }
   });
 
+  document.addEventListener('keydown', (e) => {
+    if (!state.bookView || modalLayer.innerHTML) return;
+    if (e.key === 'ArrowRight' && state.bookPage < state.bookPages.length - 1) {
+      state.bookPage++;
+      state.bookTurnDir = 'next';
+      renderTranscriptPane();
+    } else if (e.key === 'ArrowLeft' && state.bookPage > 0) {
+      state.bookPage--;
+      state.bookTurnDir = 'prev';
+      renderTranscriptPane();
+    }
+  });
+
   async function loadMatchingAudioForSegments(title) {
+    const slot = document.getElementById('audio-slot');
+    if (!slot) return;
     const norm = cleanTitle(title).toLowerCase();
     const match = state.remoteAudio.find(a => cleanTitle(a.title).toLowerCase() === norm);
-    const slot = document.getElementById('audio-slot');
-    if (!slot || !match || !hasSync()) return;
+    if (!hasSync()) {
+      slot.innerHTML = `<div class="seg-empty-audio"><span>Connect Cloud Sync in Settings to play linked audio alongside segments.</span></div>`;
+      return;
+    }
+    if (!match) {
+      slot.innerHTML = `<div class="seg-empty-audio"><span>No linked audio recording found for this transcript.</span></div>`;
+      return;
+    }
     slot.innerHTML = `<div class="audio-player-bar"><span style="font-size:12px;color:var(--text-secondary);">Loading audio…</span></div>`;
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 12000);
     try {
       const resp = await fetch(`${syncBase()}/file?id=${encodeURIComponent(match.id)}`, {
         headers: { 'X-API-Key': state.settings.syncKey },
+        signal: ctrl.signal,
       });
+      clearTimeout(timer);
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       const blob = await resp.blob();
       if (state.audioUrl) URL.revokeObjectURL(state.audioUrl);
       state.audioUrl = URL.createObjectURL(blob);
-      slot.innerHTML = `<div class="audio-player-bar"><audio id="seg-audio" controls src="${state.audioUrl}"></audio></div>`;
+      const curSlot = document.getElementById('audio-slot');
+      if (!curSlot || !state.segmentsMode) return;
+      curSlot.innerHTML = `<div class="audio-player-bar"><audio id="seg-audio" controls playsinline src="${state.audioUrl}"></audio></div>`;
       const audio = document.getElementById('seg-audio');
+      let lastActive = -1;
       audio.addEventListener('timeupdate', () => {
         const ms = audio.currentTime * 1000;
         const dur = (audio.duration || 0) * 1000;
@@ -792,13 +1094,25 @@
           for (let i = 0; i < state.segments.length; i++) {
             if (state.segments[i].startMs >= 0 && state.segments[i].startMs <= ms) activeIdx = i;
           }
-        } else if (dur > 0) {
+        } else if (dur > 0 && state.segments.length) {
           activeIdx = Math.min(state.segments.length - 1, Math.floor((ms / dur) * state.segments.length));
         }
-        document.querySelectorAll('.seg-card').forEach((c, idx) => c.classList.toggle('active', idx === activeIdx));
+        if (activeIdx !== lastActive) {
+          lastActive = activeIdx;
+          const cards = document.querySelectorAll('.seg-card');
+          cards.forEach((c, idx) => c.classList.toggle('active', idx === activeIdx));
+          if (activeIdx >= 0 && cards[activeIdx]) {
+            cards[activeIdx].scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          }
+        }
       });
-    } catch {
-      slot.innerHTML = `<div class="audio-player-bar"><span style="font-size:12px;color:var(--text-tertiary);">No linked audio available.</span></div>`;
+    } catch (err) {
+      clearTimeout(timer);
+      const curSlot = document.getElementById('audio-slot');
+      if (!curSlot) return;
+      const msg = err?.name === 'AbortError' ? 'Audio request timed out.' : 'Could not load linked audio.';
+      curSlot.innerHTML = `<div class="seg-empty-audio"><span>${esc(msg)}</span><button class="btn small" id="seg-audio-retry" style="height:28px;padding:0 10px;font-size:11.5px;">Retry</button></div>`;
+      document.getElementById('seg-audio-retry')?.addEventListener('click', () => loadMatchingAudioForSegments(title));
     }
   }
 
@@ -1140,15 +1454,27 @@
           <div class="rec-icon">${ICON.mic}</div>
           <div class="rec-info">
             <h2>${esc(rec.title)}</h2>
-            <p>${fmtSize(rec.size)} · ${esc(fmtDate(rec.updated_at))}</p>
+            <p>${esc(String(rec.kind || '').toUpperCase())} · ${fmtSize(rec.size)} · ${esc(fmtDate(rec.updated_at))}</p>
           </div>
-          <button class="btn primary" id="btn-transcribe">${ICON.sparkle} Transcribe with Gemini</button>
-          <button class="btn danger" id="btn-del-rec">Delete</button>
         </div>
         <div class="rec-player" id="rec-player">Loading audio…</div>
+        <div class="rec-actions">
+          <button class="btn primary" id="btn-transcribe">${ICON.sparkle} Transcribe with Gemini</button>
+          <button class="btn" id="btn-rename-rec">${ICON.pen} Rename</button>
+          <button class="btn danger" id="btn-del-rec">${ICON.trash} Delete</button>
+        </div>
       </div>
     `;
     document.getElementById('btn-transcribe').addEventListener('click', () => transcribeRemote(rec));
+    document.getElementById('btn-rename-rec').addEventListener('click', () => {
+      const next = prompt('Rename recording label (local display name):', rec.title);
+      if (next && next.trim() && next.trim() !== rec.title) {
+        rec.title = next.trim();
+        renderLibrary();
+        openRecording(rec.id);
+        toast('Updated display name ✓', 'green');
+      }
+    });
     document.getElementById('btn-del-rec').addEventListener('click', async () => {
       if (!confirm(`Delete recording "${rec.title}" from server?`)) return;
       try {
@@ -1169,11 +1495,14 @@
       });
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       const blob = await resp.blob();
+      if (state.activeType !== 'recording' || state.activeKey !== rec.id) return;
       if (state.audioUrl) URL.revokeObjectURL(state.audioUrl);
       state.audioUrl = URL.createObjectURL(blob);
-      document.getElementById('rec-player').innerHTML = `<audio controls src="${state.audioUrl}"></audio>`;
+      const rp = document.getElementById('rec-player');
+      if (rp) rp.innerHTML = `<audio controls playsinline src="${state.audioUrl}"></audio>`;
     } catch (e) {
-      document.getElementById('rec-player').textContent = `Could not load audio: ${e.message}`;
+      const rp = document.getElementById('rec-player');
+      if (rp) rp.textContent = `Could not load audio: ${e.message}`;
     }
   }
 
