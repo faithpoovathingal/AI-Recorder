@@ -69,6 +69,7 @@ function createWindow() {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
+      sandbox: true,
     },
   });
   mainWindow.removeMenu();
@@ -244,6 +245,7 @@ function createDualEditorWindow() {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
+      sandbox: true,
     },
   });
   dualWindow.removeMenu();
@@ -978,11 +980,13 @@ ipcMain.handle('list-local', async () => {
 });
 
 ipcMain.handle('read-text', async (_e, p) => {
+  if (!isAllowedAppPath(p)) return { ok: false, error: 'Access denied' };
   try { return { ok: true, text: fs.readFileSync(p, 'utf-8') }; }
   catch (err) { return { ok: false, error: String(err) }; }
 });
 
 ipcMain.handle('write-text', async (_e, p, text) => {
+  if (!isAllowedAppPath(p)) return { ok: false, error: 'Access denied' };
   try {
     let changed = false;
     if (/\.txt$/i.test(p)) {
@@ -1839,8 +1843,13 @@ ipcMain.handle('save-recorded-audio', async (_e, { title, ext, bytes, uploadClou
   }
 });
 
-ipcMain.handle('reveal-file', async (_e, p) => { shell.showItemInFolder(p); return true; });
+ipcMain.handle('reveal-file', async (_e, p) => {
+  if (!isAllowedAppPath(p)) return false;
+  shell.showItemInFolder(p);
+  return true;
+});
 ipcMain.handle('rename-file', async (_e, p, newName) => {
+  if (!isAllowedAppPath(p)) return { ok: false, error: 'Access denied' };
   try {
     const dir = path.dirname(p);
     const ext = path.extname(p);
@@ -1875,6 +1884,7 @@ ipcMain.handle('rename-file', async (_e, p, newName) => {
   } catch (err) { return { ok: false, error: String(err) }; }
 });
 ipcMain.handle('delete-file', async (_e, p) => {
+  if (!isAllowedAppPath(p)) return { ok: false, error: 'Access denied' };
   try {
     if (fs.existsSync(p)) fs.unlinkSync(p);
     const ext = path.extname(p).toLowerCase();
@@ -1894,7 +1904,40 @@ ipcMain.handle('delete-file', async (_e, p) => {
     return { ok: true };
   } catch (err) { return { ok: false, error: String(err) }; }
 });
-ipcMain.handle('open-external', async (_e, url) => { shell.openExternal(url); return true; });
+function isSafeExternalUrl(raw) {
+  try {
+    const u = new URL(String(raw || ''));
+    return u.protocol === 'https:' || u.protocol === 'http:';
+  } catch { return false; }
+}
+
+function isAllowedAppPath(rawPath) {
+  try {
+    if (!rawPath || typeof rawPath !== 'string') return false;
+    const resolved = path.resolve(rawPath);
+    const roots = [DOCS_DIR, AUDIO_DIR, TRANSCRIPT_DIR, INBOX_DIR, os.tmpdir()].filter(Boolean).map((r) => path.resolve(r));
+    return roots.some((root) => resolved === root || resolved.startsWith(root + path.sep));
+  } catch { return false; }
+}
+
+app.on('web-contents-created', (_e, contents) => {
+  contents.setWindowOpenHandler(({ url }) => {
+    if (isSafeExternalUrl(url)) shell.openExternal(url);
+    return { action: 'deny' };
+  });
+  contents.on('will-navigate', (ev, url) => {
+    if (!String(url || '').startsWith('file://')) {
+      ev.preventDefault();
+      if (isSafeExternalUrl(url)) shell.openExternal(url);
+    }
+  });
+});
+
+ipcMain.handle('open-external', async (_e, url) => {
+  if (!isSafeExternalUrl(url)) return false;
+  await shell.openExternal(url);
+  return true;
+});
 ipcMain.handle('save-as', async (_e, { srcPath, defaultName }) => {
   const res = await dialog.showSaveDialog(mainWindow, {
     title: 'Save File',
@@ -1931,18 +1974,19 @@ ipcMain.handle('push-edit', async (_e, { title, text }) => {
 const { crossValidate } = require('./gemini-crossvalidate.js');
 
 ipcMain.handle('open-proofread', async (_e, sessionData) => {
+  const safeSessTitle = String(sessionData.title || 'session').replace(/[\\/:*?"<>|\u200B]/g, '_').slice(0, 100);
   const win = new BrowserWindow({
     width: 1400, height: 950, minWidth: 1000, minHeight: 700,
     backgroundColor: '#070708',
-    title: `Proofread — ${sessionData.title || 'Session'}`,
-    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true },
+    title: `Proofread — ${safeSessTitle}`,
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
   win.removeMenu();
   win.loadFile(path.join(__dirname, 'app', 'proofread.html'));
 
   // Preprocess audio with ffmpeg (denoise + normalize)
   // Enhanced wav is a working file — keep it OUT of the recordings folder
-  const enhancedPath = path.join(os.tmpdir(), `air_enhanced_${sessionData.title}_16k.wav`);
+  const enhancedPath = path.join(os.tmpdir(), `air_enhanced_${safeSessTitle}_16k.wav`);
   const ffmpeg = getFfmpegPath();
 
   // Send data to proofread window once it's ready

@@ -91,7 +91,14 @@
     const thesis = document.getElementById('thesis-text');
     if (thesis) {
       const words = thesis.textContent.trim().split(/\s+/);
-      thesis.innerHTML = words.map((w) => `<span class="thesis-word">${w}</span>`).join(' ');
+      thesis.textContent = '';
+      words.forEach((w, idx) => {
+        const span = document.createElement('span');
+        span.className = 'thesis-word';
+        span.textContent = w;
+        thesis.appendChild(span);
+        if (idx < words.length - 1) thesis.appendChild(document.createTextNode(' '));
+      });
       const wordEls = thesis.querySelectorAll('.thesis-word');
       gsap.to(wordEls, {
         opacity: 1, stagger: 0.08, ease: 'none',
