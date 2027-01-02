@@ -1,14 +1,14 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AI Recorder — Record, transcribe, publish</title>
-  <meta name="description" content="Open-source interview recorder, 20-language transcription, phonetic typing, AI Rewrite, Scan &amp; OCR, and Book Studio for Android, macOS, Windows, and the Web." />
+  <meta name="description" content="Open-source interview recorder, 20-language transcription, phonetic typing, zero-omission AI Rewrite, Scan &amp; OCR, and Book Studio for Android, macOS, Windows, and the Web." />
   <meta name="author" content="Faith Poovathingal" />
   <link rel="canonical" href="https://faithpoovathingal.github.io/AI-Recorder/" />
   <meta property="og:title" content="AI Recorder — Record, transcribe, publish" />
-  <meta property="og:description" content="Unified v1.2.0 app across Android, macOS, Windows, and the Web. Record interviews, transcribe in 20 languages, edit cleanly, and export print-ready books." />
+  <meta property="og:description" content="Scroll through AI Recorder v1.2.0 — live waveform capture, real AI Rewrite shimmer, 20-language keyboards, synced segments, and Book Studio across Android, macOS, Windows, and Web." />
   <meta property="og:url" content="https://faithpoovathingal.github.io/AI-Recorder/" />
   <meta property="og:image" content="https://faithpoovathingal.github.io/AI-Recorder/assets/social-preview.png" />
   <meta property="og:type" content="website" />
@@ -23,9 +23,9 @@
 <body>
   <a href="#main-content" class="skip-link">Skip to main content</a>
 
-  <div class="pill-nav-wrap">
-    <header class="pill-nav" id="pill-nav" data-default-polarity="light">
-      <a href="#top" class="pill-brand" aria-label="AI Recorder Home">
+  <div class="topbar-wrap">
+    <header class="topbar">
+      <a href="#top" class="tb-brand" aria-label="AI Recorder Home">
         <svg viewBox="0 0 256 256" aria-hidden="true">
           <rect x="4" y="4" width="248" height="248" rx="58" fill="#161425"/>
           <rect x="44" y="90" width="24" height="76" rx="12" fill="#B69DFF"/>
@@ -35,19 +35,20 @@
           <rect x="188" y="98" width="24" height="60" rx="12" fill="#B69DFF"/>
         </svg>
         <span>AI Recorder</span>
-        <span class="nav-ver js-live-ver">v1.2.0</span>
+        <span class="tb-ver js-live-ver">v1.2.0</span>
       </a>
-      <nav class="pill-links" aria-label="Primary navigation">
-        <a href="#studio">Preview</a>
-        <a href="#features">Features</a>
+      <nav class="tb-links" aria-label="Primary navigation">
+        <a href="#record-portal">Record</a>
+        <a href="#rewrite-story">AI Rewrite</a>
+        <a href="#anatomy">Editor</a>
         <a href="blog/">Guide</a>
         <a href="changelog/">Changelog</a>
-        <a href="#faq">FAQ</a>
       </nav>
-      <div class="pill-actions">
-        <a href="app/" class="pill-cta-ghost">Web App</a>
-        <a href="#downloads" class="pill-cta-solid">Download</a>
-        <button class="pill-menu-btn" id="pill-menu-btn" aria-label="Toggle menu" aria-expanded="false">
+      <div class="tb-actions">
+        <button type="button" class="theme-btn" data-theme-toggle aria-label="Toggle theme"></button>
+        <a href="app/" class="tb-ghost">Web App</a>
+        <a href="#downloads" class="tb-cta">Download</a>
+        <button type="button" class="tb-menu-btn" id="tb-menu-btn" aria-label="Toggle menu" aria-expanded="false">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
         </button>
       </div>
@@ -55,403 +56,393 @@
   </div>
 
   <div class="mobile-drawer" id="mobile-drawer" hidden>
-    <a href="#studio">Preview</a>
-    <a href="#features">Features</a>
+    <a href="#record-portal">Record Story</a>
+    <a href="#rewrite-story">AI Rewrite</a>
+    <a href="#anatomy">Editor Anatomy</a>
     <a href="blog/">Guide</a>
     <a href="changelog/">Changelog</a>
     <a href="app/">Web App</a>
     <a href="#downloads">Download</a>
-    <a href="#faq">FAQ</a>
   </div>
 
   <main id="main-content">
-    <div class="hero-outer" id="top" data-nav-polarity="light">
-      <section class="hero-sheet">
-        <div class="hero-top">
-          <h1 class="hero-h1">Record, transcribe,<br/>and lay out books.</h1>
-          <p class="hero-sub">Open-source interview recorder and transcript editor for Android, macOS, Windows, and the Web. Runs with your own Gemini API keys.</p>
-          <div class="hero-ctas">
-            <a href="#downloads" class="btn-pill btn-pill-dark">Download <span class="js-live-ver">v1.2.0</span></a>
-            <a href="app/" class="btn-pill btn-pill-ghost-light">Open Web App</a>
-          </div>
-          <p class="hero-meta">MIT License · Free · No accounts or tracking cookies</p>
-        </div>
-
-        <div class="hero-stage-wrap">
-          <div class="hero-stage">
-            <div class="stage-tabs-bar">
-              <div class="stage-switcher" role="tablist" aria-label="App views">
-                <button class="stage-tab active" role="tab" data-stage="desktop">Desktop</button>
-                <button class="stage-tab" role="tab" data-stage="recorder">Recorder</button>
-                <button class="stage-tab" role="tab" data-stage="book">Book View</button>
-                <button class="stage-tab" role="tab" data-stage="mobile">Mobile</button>
-              </div>
-            </div>
-            <div class="stage-screen">
-              <div class="stage-frame active" id="stage-desktop">
-                <img src="assets/screenshots/v120-desktop-editor.jpg" alt="AI Recorder Companion desktop editor" class="zoomable" />
-              </div>
-              <div class="stage-frame" id="stage-recorder">
-                <img src="assets/screenshots/v120-desktop-recorder.jpg" alt="AI Recorder Companion audio recorder" class="zoomable" />
-              </div>
-              <div class="stage-frame" id="stage-book">
-                <img src="assets/screenshots/v120-web-book.jpg" alt="AI Recorder Book View" class="zoomable" />
-              </div>
-              <div class="stage-frame mobile-trio" id="stage-mobile">
-                <img src="assets/screenshots/phone-record.png" alt="Android recording screen" class="stage-phone zoomable" />
-                <img src="assets/screenshots/v120-web-mobile-list.jpg" alt="Mobile web library with rename and delete" class="stage-phone zoomable" />
-                <img src="assets/screenshots/phone-preview.png" alt="Android transcript preview" class="stage-phone zoomable" />
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-    </div>
-
-    <section class="chapter-dark" id="studio" data-nav-polarity="dark">
+    <!-- Chapter 0: Hero + Pop-Out Button Callouts + Word-by-Word Thesis Scrub -->
+    <section class="hero-section" id="top">
       <div class="container">
-        <div class="chapter-head-center reveal">
-          <p class="kicker">Interactive preview</p>
-          <h2 class="display-h2">Try the editor workflow.</h2>
-          <p class="display-sub">Scrub synced segments, run a sample AI rewrite, switch phonetic keyboards, or adjust a book page.</p>
+        <h1 class="hero-h1">Record, transcribe,<br/>and lay out books.</h1>
+        <p class="hero-sub">Open-source interview recorder and editor for Android, macOS, Windows, and the Web. Runs locally with your own Gemini API keys.</p>
+        <div class="hero-ctas">
+          <a href="#downloads" class="btn-pill btn-solid">Download <span class="js-live-ver">v1.2.0</span></a>
+          <a href="app/" class="btn-pill btn-outline">Open Web App</a>
         </div>
+        <p class="hero-meta">Scroll to step through every feature · Switch Light / Dark in the top bar</p>
+      </div>
 
-        <div class="sandbox-shell reveal delay-1">
-          <div class="sandbox-top">
-            <div class="sandbox-tabs" role="tablist" aria-label="Preview modes">
-              <button class="sb-tab active" role="tab" data-sb="editor">Segments</button>
-              <button class="sb-tab" role="tab" data-sb="rewrite">AI Rewrite</button>
-              <button class="sb-tab" role="tab" data-sb="phonetic">Keyboards</button>
-              <button class="sb-tab" role="tab" data-sb="book">Book View</button>
+      <div class="hero-device-wrap">
+        <a href="#record-portal" class="pop-callout pop-rec"><span class="pop-dot"></span><span>Record</span><span class="pop-sub">44-bar live waveform</span></a>
+        <a href="#anatomy" class="pop-callout pop-ml"><span class="pop-dot"></span><span>Manglish: ON</span><span class="pop-sub">20 scripts</span></a>
+        <a href="#rewrite-story" class="pop-callout pop-rw"><span class="pop-dot"></span><span>AI Rewrite</span><span class="pop-sub">Zero omissions</span></a>
+        <a href="#why" class="pop-callout pop-bk"><span class="pop-dot"></span><span>Book View</span><span class="pop-sub">Dual monitor</span></a>
+
+        <div class="hero-device-frame">
+          <img
+            src="assets/screenshots/v120-desktop-editor-light.jpg"
+            data-light="assets/screenshots/v120-desktop-editor-light.jpg"
+            data-dark="assets/screenshots/v120-desktop-editor.jpg"
+            alt="AI Recorder Companion v1.2.0 desktop editor"
+            class="zoomable"
+          />
+        </div>
+      </div>
+    </section>
+
+    <section class="thesis-section" aria-label="Product overview">
+      <p class="thesis-text" id="thesis-text">
+        One workflow across phone, Mac, PC, and browser: capture every word, keep every fact intact, switch languages instantly, and publish print-ready books.
+      </p>
+    </section>
+
+    <!-- Chapter 1: Pinned Portal Dive — RECORD [●] EVERYTHING -->
+    <section class="story-portal" id="record-portal">
+      <div class="portal-marquee-wrap" aria-hidden="true">
+        <div class="portal-line pl-top">RECORD <span class="portal-seed"></span></div>
+        <div class="portal-line pl-bot">EVERYTHING</div>
+      </div>
+
+      <div class="portal-flood">
+        <div class="portal-stage">
+          <div class="portal-copy-stack">
+            <div class="story-beat" id="rec-beat-1">
+              <p class="kicker">01 · Capture</p>
+              <h2>The Record button becomes your studio.</h2>
+              <p>A 44-bar real-time waveform, tabular elapsed timer, silence warning, and pause/resume controls — identical on Android, Mac, PC, and iPhone Web.</p>
+              <div class="beat-pills">
+                <span class="beat-pill">44-bar waveform</span>
+                <span class="beat-pill">Silence alert</span>
+                <span class="beat-pill">Pause / resume</span>
+              </div>
+            </div>
+            <div class="story-beat" id="rec-beat-2">
+              <p class="kicker">01 · Cross-platform</p>
+              <h2>Saved cleanly to every library.</h2>
+              <p>Desktop Companion converts recordings to portable <code>.m4a</code> automatically via <code>ffmpeg-static</code>. On Android, Share-to-Import pulls audio straight from WhatsApp or MIUI Recorder.</p>
+              <div class="beat-pills">
+                <span class="beat-pill">Auto .m4a</span>
+                <span class="beat-pill">Share-to-Import</span>
+                <span class="beat-pill">Cloud Sync</span>
+              </div>
+            </div>
+            <div class="story-beat" id="rec-beat-3">
+              <p class="kicker">01 · Instant control</p>
+              <h2>Discard bad takes the second you stop.</h2>
+              <p>Every platform puts Delete right beside Transcribe and Save after stopping. Our Voice Quality Analyzer even suggests offline TinyASR vs. online Gemini.</p>
+              <div class="beat-pills">
+                <span class="beat-pill">Instant delete</span>
+                <span class="beat-pill">TinyASR offline</span>
+                <span class="beat-pill">Gemini failover</span>
+              </div>
             </div>
           </div>
 
-          <div class="sandbox-body">
-            <div class="sb-panel active" id="sb-editor">
-              <div class="sb-canvas">
-                <div>
-                  <canvas id="sb-wave-canvas" class="sb-wave-canvas" aria-label="Sample audio waveform"></canvas>
-                  <div class="sb-controls-row" style="margin-top:12px;">
-                    <button type="button" class="sb-play-btn" id="sb-play" aria-label="Play sample timeline">▶</button>
-                    <input type="range" class="sb-scrub" id="sb-scrub" min="0" max="48" step="0.5" value="12" aria-label="Scrub timeline" />
-                    <span class="sb-clock" id="sb-clock">00:12 / 00:48</span>
-                  </div>
-                </div>
-                <div class="sb-seg-list">
-                  <button type="button" class="sb-seg" data-start="0">
-                    <span class="sb-seg-meta">Speaker 1 · 00:00</span>
-                    <span class="sb-seg-txt">When did your family first open the spice warehouse by the harbour?</span>
-                  </button>
-                  <button type="button" class="sb-seg active" data-start="12">
-                    <span class="sb-seg-meta">Speaker 2 · 00:12</span>
-                    <span class="sb-seg-txt">Back in 1964. Every morning at five, the first steamer horn woke all of Mattancherry.</span>
-                  </button>
-                  <button type="button" class="sb-seg" data-start="28">
-                    <span class="sb-seg-meta">Speaker 2 · 00:28</span>
-                    <span class="sb-seg-txt">Neighbours worked side by side loading black pepper sacks before the monsoon clouds rolled in.</span>
-                  </button>
-                </div>
-              </div>
-              <div class="sb-inspector">
-                <h3>Audio-synced segments</h3>
-                <p>Click a speaker turn or drag the timeline to jump directly to that timestamp. Desktop Companion and Web App keep every paragraph tied to the recording.</p>
-                <ul class="sb-points">
-                  <li>Direct playback from timestamps</li>
-                  <li>Rename or delete any file from the list</li>
-                  <li>Automatic rotation across multiple Gemini keys</li>
-                </ul>
-              </div>
+          <div class="portal-media-slot">
+            <div class="record-morph-btn" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+              <span>Record</span>
             </div>
-
-            <div class="sb-panel" id="sb-rewrite">
-              <div class="sb-canvas" style="justify-content:center;">
-                <div class="rw-box" id="rw-box">"Uh, so yeah, we arrived in Kochi in 1964, right? My father, he had a small spice warehouse near Mattancherry jetty... we used to wake up at five in the morning when the first steamer blew its horn, and everybody helped load the black pepper sacks before the monsoon clouds rolled in."</div>
-                <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-                  <button type="button" class="btn-pill btn-pill-light" style="height:40px;padding:0 18px;font-size:0.86rem;" id="rw-run-btn">Run AI Rewrite</button>
-                  <button type="button" class="btn-pill btn-pill-ghost-dark" style="height:40px;padding:0 16px;font-size:0.86rem;" id="rw-revert-btn">Revert to original</button>
-                </div>
-                <p id="rw-state-lbl" style="margin:0;font-family:var(--font-mono);font-size:0.76rem;color:var(--ink-muted);">Sample spoken transcript before rewriting.</p>
-              </div>
-              <div class="sb-inspector">
-                <h3>Full-document safety</h3>
-                <p>If no text is selected, the app warns you before rewriting the full document. Prompts instruct the model to keep every fact, date, name, and story intact.</p>
-                <ul class="sb-points">
-                  <li>Instant undo with Ctrl+Z / Cmd+Z</li>
-                  <li>Permanent Revert to Original snapshot</li>
-                  <li>Rewrite selected paragraphs only</li>
-                </ul>
-              </div>
-            </div>
-
-            <div class="sb-panel" id="sb-phonetic">
-              <div class="sb-canvas ph-stage">
-                <span class="nav-ver" id="ph-kb-badge" style="color:var(--brand-dark);font-size:0.8rem;">Manglish: ON</span>
-                <div class="ph-equation">
-                  <span class="ph-input-word" id="ph-latin">namaskaram</span>
-                  <span class="ph-arrow">→</span>
-                  <span class="ph-output-word" id="ph-native">നമസ്കാരം</span>
-                </div>
-                <p id="ph-note" style="margin:0;font-size:0.86rem;color:var(--ink-muted);">Malayalam · India</p>
-              </div>
-              <div class="sb-inspector">
-                <h3>20 languages, one setting</h3>
-                <p>Changing Region &amp; Language in Settings updates transcription prompts, the phonetic keyboard label, voice dictation locale, AI Rewrite, and OCR together.</p>
-                <div class="ph-lang-grid" role="group" aria-label="Sample languages">
-                  <button type="button" class="ph-chip active" data-lang="ml">Malayalam</button>
-                  <button type="button" class="ph-chip" data-lang="hi">Hindi</button>
-                  <button type="button" class="ph-chip" data-lang="ta">Tamil</button>
-                  <button type="button" class="ph-chip" data-lang="te">Telugu</button>
-                  <button type="button" class="ph-chip" data-lang="kn">Kannada</button>
-                  <button type="button" class="ph-chip" data-lang="bn">Bengali</button>
-                  <button type="button" class="ph-chip" data-lang="gu">Gujarati</button>
-                  <button type="button" class="ph-chip" data-lang="zh">Chinese</button>
-                  <button type="button" class="ph-chip" data-lang="ja">Japanese</button>
-                  <button type="button" class="ph-chip" data-lang="ar">Arabic</button>
-                  <button type="button" class="ph-chip" data-lang="ru">Russian</button>
-                </div>
-              </div>
-            </div>
-
-            <div class="sb-panel" id="sb-book">
-              <div class="sb-canvas bk-preview-wrap">
-                <div class="bk-page" id="bk-page" style="font-size:15px;padding:26px;">
-                  <h4>Chapter I · Harbour Mornings</h4>
-                  <p>We arrived in Kochi in 1964, where my father kept a small spice warehouse beside the Mattancherry jetty.</p>
-                  <p>Every morning at five, the first steamer horn woke the lanes, and everyone worked side by side before the monsoon rains.</p>
-                </div>
-              </div>
-              <div class="sb-inspector">
-                <h3>Book typesetting</h3>
-                <p>Adjust text size, margins, and paper tone in real time before exporting print-ready PDF, DOCX, or A5 DTP files.</p>
-                <div class="bk-slider-row">
-                  <label><span>Font size</span><span id="bk-size-val">15px</span></label>
-                  <input type="range" id="bk-size" min="12" max="20" value="15" />
-                </div>
-                <div class="bk-slider-row">
-                  <label><span>Page padding</span><span id="bk-pad-val">26px</span></label>
-                  <input type="range" id="bk-pad" min="16" max="42" value="26" />
-                </div>
-                <div class="bk-theme-pills">
-                  <button type="button" class="bk-theme-btn active" data-bkt="">Cream</button>
-                  <button type="button" class="bk-theme-btn" data-bkt="theme-white">White</button>
-                  <button type="button" class="bk-theme-btn" data-bkt="theme-night">Night</button>
-                </div>
-              </div>
+            <div class="portal-video-frame">
+              <video
+                autoplay loop muted playsinline preload="metadata"
+                src="assets/videos/demo-recorder-light.mp4"
+                data-light="assets/videos/demo-recorder-light.mp4"
+                data-dark="assets/videos/demo-recorder-dark.mp4"
+                aria-label="Live recording waveform video inside AI Recorder Companion"
+              ></video>
             </div>
           </div>
         </div>
       </div>
     </section>
 
-    <section class="chapter-dark" id="features" style="padding-top:16px;" data-nav-polarity="dark">
-      <div class="container">
-        <div class="feat-stack">
-          <article class="feat-row reveal">
-            <div class="feat-copy">
-              <p class="kicker">Recording</p>
-              <h3>Capture audio on phone, desktop, or browser.</h3>
-              <p>Same recorder across every platform: 44-bar live waveform, pause and resume, silence detection, and an instant Delete button after stopping.</p>
-              <ul class="feat-bullets">
-                <li>Automatic m4a conversion on macOS and Windows</li>
-                <li>Share-to-Import from WhatsApp or system recorders on Android</li>
-                <li>Voice Quality Analyzer suggests offline TinyASR or Gemini</li>
-              </ul>
-            </div>
-            <div class="feat-visual dual-pair">
-              <img src="assets/screenshots/v120-desktop-recorder.jpg" alt="Desktop Companion audio recorder" class="zoomable" />
-              <img src="assets/screenshots/v120-web-mobile-recorder.jpg" alt="Mobile web audio recorder" class="zoomable" />
-            </div>
-          </article>
+    <!-- Chapter 2: Pinned Pop-Out Story — AI REWRITE (Real Shimmer Recording!) -->
+    <section class="rewrite-story" id="rewrite-story">
+      <div class="rw-story-inner">
+        <div class="rw-video-wrap">
+          <div class="rw-pop-badge">Real screen capture · AI Rewrite</div>
+          <video
+            autoplay loop muted playsinline preload="metadata"
+            src="assets/videos/demo-ai-rewrite-light.mp4"
+            data-light="assets/videos/demo-ai-rewrite-light.mp4"
+            data-dark="assets/videos/demo-ai-rewrite-dark.mp4"
+            aria-label="Real screen recording of AI Rewrite gradient shimmer on selected text"
+          ></video>
+        </div>
 
-          <article class="feat-row reverse reveal">
-            <div class="feat-copy">
-              <p class="kicker">Editing</p>
-              <h3>Full-width editor with synced speaker segments.</h3>
-              <p>No cramped text boxes or extra side margins. Switch between plain text and timestamped segments, rename or delete files directly in the list, and restore the original transcription anytime.</p>
-              <ul class="feat-bullets">
-                <li>Single-line compact toolbar</li>
-                <li>Built-in phonetic typing and voice dictation</li>
-                <li>Multi-key Gemini failover for long interviews</li>
-              </ul>
+        <div class="rw-copy-stack">
+          <div class="story-beat" id="rw-beat-1">
+            <p class="kicker">02 · AI Rewrite</p>
+            <h2>Highlight a paragraph. Watch it rewrite in place.</h2>
+            <p>Select any spoken passage and click AI Rewrite. The live gradient shimmer sweeps across your exact selection while surrounding context keeps names and tone consistent.</p>
+            <div class="beat-pills">
+              <span class="beat-pill">Selection-only</span>
+              <span class="beat-pill">Context-aware</span>
             </div>
-            <div class="feat-visual">
-              <img src="assets/screenshots/v120-desktop-segments.jpg" alt="Desktop Companion synced segments view" class="zoomable" />
+          </div>
+          <div class="story-beat" id="rw-beat-2">
+            <p class="kicker">02 · Zero omissions</p>
+            <h2>Nothing gets quietly dropped.</h2>
+            <p>When nothing is selected, AI Recorder warns you before rewriting the full document — and instructs the model to preserve every date, name, quote, and detail.</p>
+            <div class="beat-pills">
+              <span class="beat-pill">Full-doc warning</span>
+              <span class="beat-pill">Fact preservation</span>
             </div>
-          </article>
-
-          <article class="feat-row reveal">
-            <div class="feat-copy">
-              <p class="kicker">Publishing</p>
-              <h3>Two-page Book View and dual-monitor support.</h3>
-              <p>On desktop, plug in a second display to keep your file list on the laptop while a clean Book View fills the larger monitor. Export print-ready PDF, DOCX, or A5 DTP files.</p>
-              <ul class="feat-bullets">
-                <li>Swipeable paginated Book Reader on mobile web</li>
-                <li>Designer Mode sidebar for margins, fonts, and spacing</li>
-                <li>Proper Unicode shaping for Indic and global scripts</li>
-              </ul>
+          </div>
+          <div class="story-beat" id="rw-beat-3">
+            <p class="kicker">02 · Reversible</p>
+            <h2>One undo, plus permanent Original backup.</h2>
+            <p>Press Ctrl+Z / Cmd+Z immediately, or open More → Revert to Original weeks later to retrieve the untouched first transcription.</p>
+            <div class="beat-pills">
+              <span class="beat-pill">Ctrl+Z undo</span>
+              <span class="beat-pill">Revert to Original</span>
             </div>
-            <div class="feat-visual">
-              <img src="assets/screenshots/desktop-book.jpg" alt="Two-page Book Studio spread" class="zoomable" />
-            </div>
-          </article>
+          </div>
         </div>
       </div>
     </section>
 
-    <section class="chapter-dark" style="padding-top:16px;padding-bottom:120px;" data-nav-polarity="dark">
+    <!-- Chapter 3: Annotated Editor Anatomy + Interactive 11-Language Switcher -->
+    <section class="anatomy-section" id="anatomy">
       <div class="container">
-        <div class="carousel-head">
-          <h2 class="display-h2" style="font-size:clamp(1.7rem,3vw,2.4rem);">More tools included.</h2>
-          <div class="carousel-nav">
-            <button type="button" class="car-btn" id="car-prev" aria-label="Scroll left">←</button>
-            <button type="button" class="car-btn" id="car-next" aria-label="Scroll right">→</button>
+        <div class="anatomy-head">
+          <p class="kicker">03 · Inside the editor</p>
+          <h2>Every control, explained directly.</h2>
+          <p>Hover or tap any feature card below — and test the live language switcher matching Settings → Region &amp; Language.</p>
+        </div>
+
+        <div class="anatomy-stage">
+          <div class="anatomy-shot">
+            <img
+              src="assets/screenshots/v120-desktop-segments-light.jpg"
+              data-light="assets/screenshots/v120-desktop-segments-light.jpg"
+              data-dark="assets/screenshots/v120-desktop-segments.jpg"
+              alt="AI Recorder synced segments view"
+              class="zoomable"
+            />
           </div>
-        </div>
-        <div class="car-track" id="car-track">
-          <article class="car-card">
-            <div class="car-thumb phone-crop"><img src="assets/screenshots/v120-web-mobile-list.jpg" alt="Inline rename and delete on list rows" class="zoomable" /></div>
-            <div class="car-body"><h4>List rename &amp; delete</h4><p>Manage recordings and transcripts directly from every row on Android, Mac, PC, and Web.</p></div>
-          </article>
-          <article class="car-card">
-            <div class="car-thumb"><img src="assets/screenshots/v120-desktop-settings.jpg" alt="Settings dialog with language and accent color" class="zoomable" /></div>
-            <div class="car-body"><h4>Settings &amp; accents</h4><p>Switch region, theme, accent color, Gemini keys, and optional Cloud Sync in one place.</p></div>
-          </article>
-          <article class="car-card">
-            <div class="car-thumb phone-crop"><img src="assets/screenshots/phone-youtube.png" alt="YouTube URL audio extraction" class="zoomable" /></div>
-            <div class="car-body"><h4>YouTube transcriber</h4><p>Paste a video URL to extract audio and save the transcript into your library.</p></div>
-          </article>
-          <article class="car-card">
-            <div class="car-thumb phone-crop"><img src="assets/screenshots/phone-home.png" alt="Android home screen" class="zoomable" /></div>
-            <div class="car-body"><h4>Scan &amp; OCR</h4><p>Photograph book pages or pick scanned PDFs to extract clean Unicode text.</p></div>
-          </article>
-          <article class="car-card">
-            <div class="car-thumb"><img src="assets/screenshots/v120-web-book.jpg" alt="Web Book View" class="zoomable" /></div>
-            <div class="car-body"><h4>Offline TinyASR</h4><p>Local fallback model on Android and Desktop for clear recordings without internet.</p></div>
-          </article>
-          <article class="car-card">
-            <div class="car-thumb phone-crop"><img src="assets/screenshots/phone-editor.png" alt="Android editor bottom dock" class="zoomable" /></div>
-            <div class="car-body"><h4>Mobile bottom dock</h4><p>Sync, phonetic keyboard, mic, AI Rewrite, Book View, and More at thumb reach.</p></div>
-          </article>
-        </div>
-        <div class="car-progress-wrap">
-          <div class="car-rail"><div class="car-fill" id="car-fill"></div></div>
-          <a href="changelog/" class="car-link">View changelog →</a>
+
+          <div class="callout-grid">
+            <div class="callout-card">
+              <span class="callout-num">Button 01</span>
+              <h4>Segments / Text toggle</h4>
+              <p>Switch instantly between full-width borderless prose and timestamped speaker turns tied to audio playback.</p>
+            </div>
+            <div class="callout-card">
+              <span class="callout-num">Button 02</span>
+              <h4>Phonetic keyboard</h4>
+              <p>Label adapts automatically (Manglish, Hinglish, Tenglish, Kanglish, Tanglish, Pinyin, Romaji, Arabizi). Press Space to convert.</p>
+            </div>
+            <div class="callout-card">
+              <span class="callout-num">Button 03</span>
+              <h4>Voice dictation mic</h4>
+              <p>Dictate directly into the cursor in your selected region's locale with live input feedback.</p>
+            </div>
+            <div class="callout-card">
+              <span class="callout-num">Button 04</span>
+              <h4>Row Rename &amp; Delete</h4>
+              <p>Every recording and transcript row has inline Rename and Delete across Android, macOS, Windows, and Web.</p>
+            </div>
+          </div>
+
+          <div class="lang-live-box">
+            <div>
+              <p class="kicker" id="lang-kb-lbl">Manglish: ON · Malayalam · India</p>
+              <h3 style="margin:0 0 8px;font-family:var(--font-display);font-size:1.5rem;letter-spacing:-0.025em;">One setting switches all 20 languages.</h3>
+              <p style="margin:0;color:var(--muted);font-size:0.92rem;">Transcription prompt, keyboard label, voice mic locale, AI Rewrite, and Scan &amp; OCR all adapt together.</p>
+              <div class="lang-chips" role="group" aria-label="Sample languages">
+                <button type="button" class="lang-chip active" data-lang="ml">Malayalam</button>
+                <button type="button" class="lang-chip" data-lang="hi">Hindi</button>
+                <button type="button" class="lang-chip" data-lang="ta">Tamil</button>
+                <button type="button" class="lang-chip" data-lang="te">Telugu</button>
+                <button type="button" class="lang-chip" data-lang="kn">Kannada</button>
+                <button type="button" class="lang-chip" data-lang="bn">Bengali</button>
+                <button type="button" class="lang-chip" data-lang="gu">Gujarati</button>
+                <button type="button" class="lang-chip" data-lang="zh">Chinese</button>
+                <button type="button" class="lang-chip" data-lang="ja">Japanese</button>
+                <button type="button" class="lang-chip" data-lang="ar">Arabic</button>
+                <button type="button" class="lang-chip" data-lang="ru">Russian</button>
+              </div>
+            </div>
+            <div class="lang-display">
+              <span class="lang-latin" id="lang-latin">namaskaram</span>
+              <span style="color:var(--subtle);font-size:1.4rem;">→</span>
+              <span class="lang-native" id="lang-native">നമസ്കാരം</span>
+            </div>
+          </div>
         </div>
       </div>
     </section>
 
-    <section class="paper-sheet-middle" data-nav-polarity="light">
+    <!-- Chapter 4: Staggered "Why" Alternating Proof (tara.com #why!) -->
+    <section class="why-section" id="why">
       <div class="container">
-        <div id="usecases">
-          <p class="kicker on-paper">Who it is for</p>
-          <h2 class="display-h2">Built for long-form spoken work.</h2>
-          <div class="usecase-grid">
-            <article class="uc-card reveal">
-              <div class="uc-thumb"><img src="assets/screenshots/desktop-book.jpg" alt="Family memoirs and oral history books" class="zoomable" /></div>
-              <div>
-                <h3>Oral history &amp; memoirs</h3>
-                <p>Record family conversations on a phone, organize chapters, and export an A5 print-ready PDF.</p>
-              </div>
-            </article>
-            <article class="uc-card reveal delay-1">
-              <div class="uc-thumb"><img src="assets/screenshots/v120-desktop-editor.jpg" alt="Interview transcription and editing" class="zoomable" /></div>
-              <div>
-                <h3>Interviews &amp; journalism</h3>
-                <p>Verify quotes quickly with synced timestamps and keep files local until you decide to sync.</p>
-              </div>
-            </article>
-            <article class="uc-card reveal delay-2">
-              <div class="uc-thumb"><img src="assets/screenshots/v120-web-book.jpg" alt="Cross-device web reading" class="zoomable" /></div>
-              <div>
-                <h3>Multilingual research</h3>
-                <p>Move between Android, iPhone Safari, macOS, and Windows with one consistent layout.</p>
-              </div>
-            </article>
-          </div>
-        </div>
-
-        <div id="downloads" style="padding-top:104px;">
-          <p class="kicker on-paper">Downloads</p>
-          <h2 class="display-h2">Free and open source.</h2>
-          <div class="dl-bento reveal">
-            <div class="dl-bento-left">
-              <h3>AI Recorder <span class="js-live-ver">v1.2.0</span></h3>
-              <ul class="dl-benefits">
-                <li><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg> No subscriptions, ads, or hidden fees</li>
-                <li><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg> No analytics or tracking cookies</li>
-                <li><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg> Bring your own Gemini keys</li>
-                <li><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg> In-place updates keep local files and keys</li>
-                <li><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg> Optional private self-hosted sync</li>
-              </ul>
-              <p class="dl-meta-line" id="dl-release-date">v1.2.0 · MIT License · Zero bundled keys</p>
+        <h2 class="why-title">Built for real long-form work.</h2>
+        <div class="why-stack">
+          <div class="why-block">
+            <div class="why-card-visual phone-pad">
+              <img
+                src="assets/screenshots/v120-web-mobile-list-light.jpg"
+                data-light="assets/screenshots/v120-web-mobile-list-light.jpg"
+                data-dark="assets/screenshots/v120-web-mobile-list.jpg"
+                alt="Mobile Web App library with inline Rename and Delete"
+                class="zoomable"
+              />
             </div>
-            <div class="dl-bento-right">
-              <div class="dl-seg-toggle" role="tablist" aria-label="Choose platform">
-                <button type="button" class="dl-seg-btn active" data-dl="mac">macOS</button>
-                <button type="button" class="dl-seg-btn" data-dl="windows">Windows</button>
-                <button type="button" class="dl-seg-btn" data-dl="android">Android</button>
-                <button type="button" class="dl-seg-btn" data-dl="web">Web</button>
-              </div>
-              <div>
-                <div class="dl-price-big" id="dl-platform-title">macOS</div>
-                <p class="dl-meta-line" style="margin-top:6px;"><span id="dl-platform-size">234 MB</span></p>
-              </div>
-              <p class="dl-note" id="dl-platform-note">Universal DMG for Apple Silicon and Intel. Right-click → Open once on first launch; updates apply in place after.</p>
-              <div class="dl-actions-stack">
-                <a href="https://github.com/faithpoovathingal/AI-Recorder/releases/download/v1.2.0/AIRecorderCompanion-1.2.0-mac.dmg" class="btn-pill btn-pill-light" id="dl-primary-cta">Download .dmg · v1.2.0</a>
-                <a href="https://github.com/faithpoovathingal/AI-Recorder/releases/download/v1.2.0/AIRecorderCompanion-1.2.0-mac.pkg" class="dl-alt-link" id="dl-alt-link">Download .pkg instead</a>
+            <h3>Manage files straight from the list.</h3>
+            <p>Rename or delete recordings and transcripts without opening them first — consistent across Android, Mac, PC, and iPhone Web App.</p>
+          </div>
+
+          <div class="why-block">
+            <div class="why-card-visual">
+              <img
+                src="assets/screenshots/v120-web-book-light.jpg"
+                data-light="assets/screenshots/v120-web-book-light.jpg"
+                data-dark="assets/screenshots/v120-web-book.jpg"
+                alt="Clean Book View typesetting"
+                class="zoomable"
+              />
+            </div>
+            <h3>Read like a printed book.</h3>
+            <p>Swipeable pages on mobile, two-page 3D Book Studio with Designer Mode on desktop, and a dedicated clean output on dual monitors.</p>
+          </div>
+
+          <div class="why-block">
+            <div class="why-marquee-box" aria-label="Supported languages">
+              <div class="why-marquee-track">
+                <span class="script-badge">മലയാളം</span>
+                <span class="script-badge">हिन्दी</span>
+                <span class="script-badge">தமிழ்</span>
+                <span class="script-badge">తెలుగు</span>
+                <span class="script-badge">ಕನ್ನಡ</span>
+                <span class="script-badge">বাংলা</span>
+                <span class="script-badge">ગુજરાતી</span>
+                <span class="script-badge">ਪੰਜਾਬੀ</span>
+                <span class="script-badge">简体中文</span>
+                <span class="script-badge">日本語</span>
+                <span class="script-badge">한국어</span>
+                <span class="script-badge">العربية</span>
+                <span class="script-badge">Français</span>
+                <span class="script-badge">Español</span>
+                <span class="script-badge">Deutsch</span>
+                <span class="script-badge">Português</span>
+                <span class="script-badge">Italiano</span>
+                <span class="script-badge">Русский</span>
+                <span class="script-badge">English</span>
               </div>
             </div>
+            <h3>Twenty scripts, zero compromise.</h3>
+            <p>From Indic chillus and conjuncts to CJK and RTL Arabic, typography, OCR, and PDF exports preserve native script shaping.</p>
+          </div>
+
+          <div class="why-block">
+            <div class="why-card-visual">
+              <img
+                src="assets/screenshots/v120-desktop-settings-light.jpg"
+                data-light="assets/screenshots/v120-desktop-settings-light.jpg"
+                data-dark="assets/screenshots/v120-desktop-settings.jpg"
+                alt="Settings modal with themes, languages, Gemini keys, and Cloud Sync"
+                class="zoomable"
+              />
+            </div>
+            <h3>Your keys. Your server. Your theme.</h3>
+            <p>Public builds contain zero hardcoded secrets. Pick from 6 accent colors (the app logo updates with them), paste multiple Gemini keys, and optionally mirror devices via private sync.</p>
           </div>
         </div>
+      </div>
+    </section>
 
-        <div id="faq" class="container-narrow" style="padding-top:104px;padding-left:0;padding-right:0;">
-          <p class="kicker on-paper">FAQ</p>
-          <h2 class="display-h2">Common questions.</h2>
-          <div class="faq-list">
-            <details class="faq-item" open>
-              <summary>Are my recordings or API keys shared with anyone?</summary>
-              <p>No. Public GitHub releases contain zero bundled API keys or server URLs. Everything you enter in Settings stays locally on your device (or in browser <code>localStorage</code> on the Web App).</p>
-            </details>
-            <details class="faq-item">
-              <summary>Will updating delete my transcripts or saved keys?</summary>
-              <p>No. In-place updates on Android, Windows, and macOS preserve all local transcripts, recordings, original backups, and configured API keys.</p>
-            </details>
-            <details class="faq-item">
-              <summary>Why does it support multiple Gemini API keys?</summary>
-              <p>Long interviews can reach free-tier rate limits. Adding two or more keys lets the app switch to the next key mid-task without interrupting work.</p>
-            </details>
-            <details class="faq-item">
-              <summary>Can I use it on iPhone without installing an IPA?</summary>
-              <p>Yes. Open the <a href="app/" style="color:var(--brand);text-decoration:underline;">Web App</a> in Safari and choose <strong>Share → Add to Home Screen</strong>. It includes recording, phonetic typing, AI Rewrite, Book View, and list Rename/Delete.</p>
-            </details>
-            <details class="faq-item">
-              <summary>Are there any fees or subscriptions?</summary>
-              <p>No. AI Recorder is free and open source under the MIT license. Usage of your own Google Gemini API key beyond Google's free tier is billed directly by Google. Optional tips on Buy Me a Coffee are voluntary.</p>
-            </details>
-            <details class="faq-item">
-              <summary>How do I open the unsigned macOS app the first time?</summary>
-              <p>Move <em>AI Recorder Companion</em> to <strong>Applications</strong>, right-click it once, and click <strong>Open</strong>. Future updates install silently in place.</p>
-            </details>
+    <!-- Chapter 5: Pinned Horizontal Deck ("Under the hood") -->
+    <section class="how-pin" id="how-pin">
+      <div class="how-head">
+        <p class="kicker">Under the hood</p>
+        <h2>Every tool in the box.</h2>
+      </div>
+      <div class="how-track" id="how-track">
+        <div class="how-card"><span class="how-num">01</span><h3>Offline TinyASR</h3><p>On-device fallback model on Android and Desktop for crisp recordings when you're offline.</p></div>
+        <div class="how-card"><span class="how-num">02</span><h3>Voice Quality Analyzer</h3><p>Measures clarity and distance, recommending offline TinyASR vs. online Gemini before transcribing.</p></div>
+        <div class="how-card"><span class="how-num">03</span><h3>Multi-Key Failover</h3><p>Add several Gemini API keys to rotate automatically mid-interview whenever rate limits hit.</p></div>
+        <div class="how-card"><span class="how-num">04</span><h3>Scan &amp; OCR</h3><p>Photograph book pages or pick scanned PDFs on Android, Mac, PC, or Web to extract clean Unicode text.</p></div>
+        <div class="how-card"><span class="how-num">05</span><h3>Chapter Merge</h3><p>Combine multiple session transcripts in tap order (#1, #2, #3) into one unified chapter document.</p></div>
+        <div class="how-card"><span class="how-num">06</span><h3>YouTube Transcriber</h3><p>Extract audio from videos and save transcripts permanently alongside your recorded sessions.</p></div>
+        <div class="how-card"><span class="how-num">07</span><h3>A5 Kerala DTP &amp; PDF</h3><p>Export print-ready PDF, editable DOCX, or A5 DTP packages with locked multilingual fonts.</p></div>
+        <div class="how-card"><span class="how-num">08</span><h3>In-Place Auto-Updates</h3><p>Windows, macOS, and Android update cleanly in place without erasing local transcripts or saved keys.</p></div>
+      </div>
+    </section>
+
+    <!-- Chapter 6: Downloads & FAQ -->
+    <section class="dl-section" id="downloads">
+      <div class="container">
+        <p class="kicker">Downloads</p>
+        <h2 style="font-family:var(--font-display);font-size:clamp(2rem,4.2vw,3.2rem);font-weight:700;letter-spacing:-0.04em;margin:0;">Free and open source.</h2>
+        <div class="dl-card">
+          <div>
+            <h3>AI Recorder <span class="js-live-ver">v1.2.0</span></h3>
+            <ul class="dl-benefits">
+              <li>Unified Material 3 Expressive UI across all 4 platforms</li>
+              <li>No subscriptions, ads, or hidden fees</li>
+              <li>No analytics or tracking cookies</li>
+              <li>Bring your own Gemini keys with auto-failover</li>
+              <li>In-place updates keep local files and settings</li>
+            </ul>
+            <p class="dl-meta" id="dl-release-date">v1.2.0 · MIT License · Zero bundled keys</p>
+          </div>
+          <div class="dl-right">
+            <div class="dl-tabs" role="tablist" aria-label="Choose platform">
+              <button type="button" class="dl-tab active" data-dl="mac">macOS</button>
+              <button type="button" class="dl-tab" data-dl="windows">Windows</button>
+              <button type="button" class="dl-tab" data-dl="android">Android</button>
+              <button type="button" class="dl-tab" data-dl="web">Web</button>
+            </div>
+            <div>
+              <div class="dl-title" id="dl-platform-title">macOS</div>
+              <p class="dl-meta" style="margin-top:6px;" id="dl-platform-size">234 MB · Universal DMG</p>
+            </div>
+            <p class="dl-note" id="dl-platform-note">Apple Silicon and Intel. Right-click → Open once on first launch; future updates apply silently.</p>
+            <a href="https://github.com/faithpoovathingal/AI-Recorder/releases/download/v1.2.0/AIRecorderCompanion-1.2.0-mac.dmg" class="dl-btn" id="dl-primary-cta">Download .dmg · v1.2.0</a>
+            <a href="https://github.com/faithpoovathingal/AI-Recorder/releases/download/v1.2.0/AIRecorderCompanion-1.2.0-mac.pkg" class="dl-alt" id="dl-alt-link">Download .pkg installer</a>
           </div>
         </div>
+      </div>
+    </section>
 
-        <div class="final-cta reveal">
-          <h2>Ready to try it?</h2>
-          <p>Install <span class="js-live-ver">v1.2.0</span> on your devices or open the Web App in your browser.</p>
-          <div class="hero-ctas">
-            <a href="#downloads" class="btn-pill btn-pill-dark">Download</a>
-            <a href="blog/" class="btn-pill btn-pill-ghost-light">Read the guide</a>
-          </div>
+    <section class="faq-section" id="faq">
+      <div class="container-narrow">
+        <p class="kicker">FAQ</p>
+        <h2 style="font-family:var(--font-display);font-size:clamp(1.9rem,3.6vw,2.8rem);font-weight:700;letter-spacing:-0.035em;margin:0;">Common questions.</h2>
+        <div class="faq-list">
+          <details class="faq-item" open>
+            <summary>Are my recordings or API keys shared with anyone?</summary>
+            <p>No. Public GitHub releases contain zero bundled API keys or server URLs. Everything stays locally on your device (or browser <code>localStorage</code> on the Web App).</p>
+          </details>
+          <details class="faq-item">
+            <summary>Will updating to v1.2.0 delete my transcripts or keys?</summary>
+            <p>No. In-place updates on Android, Windows, and macOS keep all local transcripts, recordings, original backups, and configured API keys intact.</p>
+          </details>
+          <details class="faq-item">
+            <summary>Can I use it on iPhone without installing an IPA?</summary>
+            <p>Yes. Open the <a href="app/" style="color:var(--brand);text-decoration:underline;">Web App</a> in Safari and tap <strong>Share → Add to Home Screen</strong>. It includes live recording, phonetic typing, AI Rewrite, Book View, and list Rename/Delete.</p>
+          </details>
+          <details class="faq-item">
+            <summary>Are there any hidden fees or subscriptions?</summary>
+            <p>No. AI Recorder is free and MIT-licensed. Usage of your own Google Gemini API key beyond Google's free tier is billed directly by Google. Optional tips via Buy Me a Coffee are voluntary.</p>
+          </details>
         </div>
       </div>
     </section>
   </main>
 
-  <footer class="mega-footer" data-nav-polarity="dark">
+  <footer class="site-footer">
     <div class="container">
-      <div class="footer-top-row">
-        <div class="footer-brand-col">
+      <div class="footer-top">
+        <div class="footer-brand">
           <svg width="32" height="32" viewBox="0 0 256 256" aria-hidden="true">
             <rect x="4" y="4" width="248" height="248" rx="58" fill="#1A1A22"/>
             <rect x="44" y="90" width="24" height="76" rx="12" fill="#B69DFF"/>
@@ -460,13 +451,13 @@
             <rect x="152" y="70" width="24" height="116" rx="12" fill="#7170FF"/>
             <rect x="188" y="98" width="24" height="60" rx="12" fill="#B69DFF"/>
           </svg>
-          <p>Open-source software by Faith Poovathingal. No analytics, no tracking cookies, no hidden fees.</p>
+          <p>Open-source software by Faith Poovathingal. Zero analytics, zero tracking cookies, zero hidden fees.</p>
         </div>
-        <div class="footer-nav-cols">
+        <div class="footer-cols">
           <div class="footer-col">
             <h4>Product</h4>
-            <a href="#studio">Preview</a>
-            <a href="#features">Features</a>
+            <a href="#record-portal">Record</a>
+            <a href="#rewrite-story">AI Rewrite</a>
             <a href="#downloads">Downloads</a>
             <a href="app/">Web App</a>
           </div>
@@ -484,7 +475,7 @@
           </div>
         </div>
       </div>
-      <div class="footer-bottom-row">
+      <div class="footer-bottom">
         <span>© 2027 Faith Poovathingal · MIT License</span>
         <div class="footer-bottom-links">
           <a href="legal/privacy.html">Privacy</a>
@@ -502,6 +493,8 @@
     <p class="lightbox-caption" id="lightbox-caption"></p>
   </div>
 
-  <script src="motion.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/gsap.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/ScrollTrigger.min.js" defer></script>
+  <script src="story.js" defer></script>
 </body>
 </html>

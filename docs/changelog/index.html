@@ -11,24 +11,24 @@
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Crect x='4' y='4' width='248' height='248' rx='58' fill='%2313121A'/%3E%3Crect x='44' y='90' width='24' height='76' rx='12' fill='%23B69DFF'/%3E%3Crect x='80' y='62' width='24' height='132' rx='12' fill='%237170FF'/%3E%3Crect x='116' y='40' width='24' height='176' rx='12' fill='%23B69DFF'/%3E%3Crect x='152' y='70' width='24' height='116' rx='12' fill='%237170FF'/%3E%3Crect x='188' y='98' width='24' height='60' rx='12' fill='%23B69DFF'/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="../styles.css" />
   <style>
-    .cl-sheet { background: var(--paper); color: var(--paper-ink); border-radius: 0 0 var(--sheet-r) var(--sheet-r); padding: 128px 0 96px; position: relative; z-index: 2; }
-    .cl-header { text-align: center; max-width: 720px; margin: 0 auto 72px; }
+    .cl-sheet { background: var(--bg); color: var(--text); padding: 118px 0 88px; }
+    .cl-header { text-align: center; max-width: 720px; margin: 0 auto 64px; }
     .cl-header h1 { font-family: var(--font-display); font-size: clamp(2.4rem, 5vw, 4rem); font-weight: 700; letter-spacing: -0.045em; line-height: 1.03; margin: 0; }
-    .cl-entry { display: grid; grid-template-columns: 220px 1fr; gap: 36px; padding: 48px 0; border-top: 1px solid var(--paper-line-strong); align-items: start; }
+    .cl-entry { display: grid; grid-template-columns: 220px 1fr; gap: 36px; padding: 48px 0; border-top: 1px solid var(--line-strong); align-items: start; }
     .cl-meta { position: sticky; top: 96px; }
-    .cl-ver { font-family: var(--font-display); font-size: 1.65rem; font-weight: 700; letter-spacing: -0.03em; color: var(--paper-ink); display: flex; align-items: center; gap: 8px; }
-    .cl-latest { font-family: var(--font-mono); font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.08em; padding: 3px 8px; border-radius: 999px; background: rgba(113,112,255,0.14); color: var(--brand); }
-    .cl-date { font-family: var(--font-mono); font-size: 0.78rem; color: var(--paper-subtle); margin-top: 6px; }
+    .cl-ver { font-family: var(--font-display); font-size: 1.65rem; font-weight: 700; letter-spacing: -0.03em; color: var(--text); display: flex; align-items: center; gap: 8px; }
+    .cl-latest { font-family: var(--font-mono); font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.08em; padding: 3px 8px; border-radius: 999px; background: var(--brand-soft); color: var(--brand); }
+    .cl-date { font-family: var(--font-mono); font-size: 0.78rem; color: var(--subtle); margin-top: 6px; }
     .cl-body h2 { font-family: var(--font-display); font-size: clamp(1.4rem, 2.4vw, 1.9rem); font-weight: 700; letter-spacing: -0.025em; margin: 0 0 14px; }
-    .cl-body p { color: var(--paper-muted); font-size: 0.96rem; line-height: 1.65; margin: 0 0 22px; }
-    .cl-shot { border-radius: 22px; overflow: hidden; background: #0C0C12; padding: 10px; box-shadow: 0 24px 60px -24px rgba(19,19,26,0.38); margin-bottom: 24px; }
-    .cl-shot img { width: 100%; border-radius: 14px; display: block; }
+    .cl-body p { color: var(--muted); font-size: 0.96rem; line-height: 1.65; margin: 0 0 22px; }
+    .cl-shot { border-radius: 20px; overflow: hidden; border: 1px solid var(--line-strong); background: var(--surface); margin-bottom: 24px; }
+    .cl-shot img { width: 100%; display: block; }
     .cl-group { margin-top: 18px; }
     .cl-tag { display: inline-block; font-family: var(--font-mono); font-size: 0.7rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; padding: 3px 10px; border-radius: 999px; margin-bottom: 10px; }
-    .cl-tag.new { background: rgba(113,112,255,0.14); color: var(--brand); }
+    .cl-tag.new { background: var(--brand-soft); color: var(--brand); }
     .cl-tag.imp { background: rgba(11,122,85,0.12); color: #0B7A55; }
     .cl-tag.fix { background: rgba(217,119,6,0.14); color: #9A5B00; }
-    .cl-group ul { margin: 0; padding-left: 20px; color: var(--paper-muted); font-size: 0.92rem; line-height: 1.68; }
+    .cl-group ul { margin: 0; padding-left: 20px; color: var(--muted); font-size: 0.92rem; line-height: 1.68; }
     .cl-group li { margin-bottom: 4px; }
     @media (max-width: 820px) {
       .cl-entry { grid-template-columns: 1fr; gap: 16px; padding: 36px 0; }
@@ -39,9 +39,9 @@
 <body>
   <a href="#main-content" class="skip-link">Skip to main content</a>
 
-  <div class="pill-nav-wrap">
-    <header class="pill-nav" id="pill-nav" data-default-polarity="light">
-      <a href="../" class="pill-brand" aria-label="AI Recorder Home">
+  <div class="topbar-wrap">
+    <header class="topbar">
+      <a href="../" class="tb-brand" aria-label="AI Recorder Home">
         <svg viewBox="0 0 256 256" aria-hidden="true">
           <rect x="4" y="4" width="248" height="248" rx="58" fill="#161425"/>
           <rect x="44" y="90" width="24" height="76" rx="12" fill="#B69DFF"/>
@@ -51,19 +51,20 @@
           <rect x="188" y="98" width="24" height="60" rx="12" fill="#B69DFF"/>
         </svg>
         <span>AI Recorder</span>
-        <span class="nav-ver js-live-ver">v1.2.0</span>
+        <span class="tb-ver js-live-ver">v1.2.0</span>
       </a>
-      <nav class="pill-links" aria-label="Primary navigation">
-        <a href="../#studio">Studio</a>
-        <a href="../#features">Features</a>
+      <nav class="tb-links" aria-label="Primary navigation">
+        <a href="../#record-portal">Record</a>
+        <a href="../#rewrite-story">AI Rewrite</a>
+        <a href="../#anatomy">Editor</a>
         <a href="../blog/">Guide</a>
         <a href="./" class="active">Changelog</a>
-        <a href="../#faq">FAQ</a>
       </nav>
-      <div class="pill-actions">
-        <a href="../app/" class="pill-cta-ghost">Web App</a>
-        <a href="../#downloads" class="pill-cta-solid">Download</a>
-        <button class="pill-menu-btn" id="pill-menu-btn" aria-label="Toggle menu" aria-expanded="false">
+      <div class="tb-actions">
+        <button type="button" class="theme-btn" data-theme-toggle aria-label="Toggle theme"></button>
+        <a href="../app/" class="tb-ghost">Web App</a>
+        <a href="../#downloads" class="tb-cta">Download</a>
+        <button type="button" class="tb-menu-btn" id="tb-menu-btn" aria-label="Toggle menu" aria-expanded="false">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
         </button>
       </div>
@@ -96,7 +97,7 @@
             <h2>One unified Material 3 Expressive suite everywhere.</h2>
             <p>Desktop Companion (macOS &amp; Windows), Web App (Desktop &amp; iPhone PWA), and Android now share the exact same borderless tonal design, live waveform Audio Recorder, inline row Rename &amp; Delete, and version number.</p>
             <div class="cl-shot">
-              <img src="../assets/screenshots/v120-desktop-editor.jpg" alt="AI Recorder v1.2.0 unified desktop editor" class="zoomable" />
+              <img src="../assets/screenshots/v120-desktop-editor-light.jpg" data-light="../assets/screenshots/v120-desktop-editor-light.jpg" data-dark="../assets/screenshots/v120-desktop-editor.jpg" alt="AI Recorder v1.2.0 unified desktop editor" class="zoomable" />
             </div>
             <div class="cl-group">
               <span class="cl-tag new">New</span>
@@ -172,7 +173,7 @@
     </section>
   </main>
 
-  <footer class="mega-footer" data-nav-polarity="dark">
+  <footer class="site-footer">
     <div class="container">
       <div class="footer-top-row">
         <div class="footer-brand-col">
@@ -219,6 +220,6 @@
     <p class="lightbox-caption" id="lightbox-caption"></p>
   </div>
 
-  <script src="../motion.js"></script>
+  <script src="../story.js" defer></script>
 </body>
 </html>

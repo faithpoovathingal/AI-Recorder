@@ -15,9 +15,9 @@
 <body>
   <a href="#main-content" class="skip-link">Skip to main content</a>
 
-  <div class="pill-nav-wrap">
-    <header class="pill-nav" id="pill-nav" data-default-polarity="light">
-      <a href="../" class="pill-brand" aria-label="AI Recorder Home">
+  <div class="topbar-wrap">
+    <header class="topbar">
+      <a href="../" class="tb-brand" aria-label="AI Recorder Home">
         <svg viewBox="0 0 256 256" aria-hidden="true">
           <rect x="4" y="4" width="248" height="248" rx="58" fill="#161425"/>
           <rect x="44" y="90" width="24" height="76" rx="12" fill="#B69DFF"/>
@@ -27,19 +27,20 @@
           <rect x="188" y="98" width="24" height="60" rx="12" fill="#B69DFF"/>
         </svg>
         <span>AI Recorder</span>
-        <span class="nav-ver js-live-ver">v1.2.0</span>
+        <span class="tb-ver js-live-ver">v1.2.0</span>
       </a>
-      <nav class="pill-links" aria-label="Primary navigation">
-        <a href="../#studio">Studio</a>
-        <a href="../#features">Features</a>
+      <nav class="tb-links" aria-label="Primary navigation">
+        <a href="../#record-portal">Record</a>
+        <a href="../#rewrite-story">AI Rewrite</a>
+        <a href="../#anatomy">Editor</a>
         <a href="./" class="active">Guide</a>
         <a href="../changelog/">Changelog</a>
-        <a href="../#faq">FAQ</a>
       </nav>
-      <div class="pill-actions">
-        <a href="../app/" class="pill-cta-ghost">Web App</a>
-        <a href="../#downloads" class="pill-cta-solid">Download</a>
-        <button class="pill-menu-btn" id="pill-menu-btn" aria-label="Toggle menu" aria-expanded="false">
+      <div class="tb-actions">
+        <button type="button" class="theme-btn" data-theme-toggle aria-label="Toggle theme"></button>
+        <a href="../app/" class="tb-ghost">Web App</a>
+        <a href="../#downloads" class="tb-cta">Download</a>
+        <button type="button" class="tb-menu-btn" id="tb-menu-btn" aria-label="Toggle menu" aria-expanded="false">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
         </button>
       </div>
@@ -110,8 +111,8 @@
             <h2>Live Recording &amp; Share-to-Import</h2>
             <p>Record directly inside every AI Recorder app with a real-time 44-bar waveform, tabular timer, silence detection warning, pause/resume, and an instant post-stop <strong>Delete</strong> button so unwanted takes can be discarded immediately.</p>
             <div class="guide-shot duo">
-              <img src="../assets/screenshots/v120-desktop-recorder.jpg" alt="Desktop Companion live audio recorder with waveform" class="zoomable" />
-              <img src="../assets/screenshots/v120-web-mobile-recorder.jpg" alt="iPhone Web App live audio recorder" class="zoomable" />
+              <video autoplay loop muted playsinline src="../assets/videos/demo-recorder-light.mp4" data-light="../assets/videos/demo-recorder-light.mp4" data-dark="../assets/videos/demo-recorder-dark.mp4" style="width:100%;border-radius:12px;" aria-label="Desktop live recorder video"></video>
+              <img src="../assets/screenshots/v120-web-mobile-recorder-light.jpg" data-light="../assets/screenshots/v120-web-mobile-recorder-light.jpg" data-dark="../assets/screenshots/v120-web-mobile-recorder.jpg" alt="iPhone Web App live audio recorder" class="zoomable" />
             </div>
             <p class="guide-shot-cap" style="color:var(--paper-subtle);">Unified Recorder Studio on Desktop Companion (left) and iPhone Web App (right).</p>
             <ul>
@@ -137,7 +138,7 @@
             <h2>Audio-Synced Segments Mode</h2>
             <p>Switch effortlessly between the full-width borderless text editor and timestamped speaker cards tied directly to the original audio waveform.</p>
             <div class="guide-shot">
-              <img src="../assets/screenshots/v120-desktop-segments.jpg" alt="Audio-synced segments mode in Desktop Companion v1.2.0" class="zoomable" />
+              <img src="../assets/screenshots/v120-desktop-segments-light.jpg" data-light="../assets/screenshots/v120-desktop-segments-light.jpg" data-dark="../assets/screenshots/v120-desktop-segments.jpg" alt="Audio-synced segments mode in Desktop Companion v1.2.0" class="zoomable" />
             </div>
             <ul>
               <li><strong>Direct Timestamp Seek:</strong> Click any card or drag the waveform to jump straight to that quote.</li>
@@ -157,7 +158,7 @@
             <h2>Zero-Omission AI Rewrite &amp; Revert to Original</h2>
             <p>Highlight any passage to turn spoken fillers into clean first-person prose with our signature gradient shimmer. If nothing is selected, AI Recorder shows a safety warning reminding you the entire transcript will be rewritten (reversible with <code>Ctrl+Z</code> / <code>Cmd+Z</code>) while strictly preserving every fact, date, and name.</p>
             <div class="guide-shot">
-              <img src="../assets/screenshots/v120-desktop-editor.jpg" alt="Full-width borderless editor with gradient AI Rewrite button" class="zoomable" />
+              <video autoplay loop muted playsinline src="../assets/videos/demo-ai-rewrite-light.mp4" data-light="../assets/videos/demo-ai-rewrite-light.mp4" data-dark="../assets/videos/demo-ai-rewrite-dark.mp4" style="width:100%;border-radius:12px;" aria-label="AI Rewrite gradient shimmer video"></video>
             </div>
             <p>Need your untouched first transcription back weeks later? Open <strong>More → Revert to Original</strong> to restore the original saved snapshot in one click.</p>
           </section>
@@ -213,7 +214,7 @@
             <h2>Accessibility, Themes &amp; Keyboard Shortcuts</h2>
             <p>Switch between dark &amp; light mode and 6 accent colors inside Settings (syncing the app logo automatically), resize reading text anytime with <code>A−</code> / <code>A+</code>, or work entirely from the keyboard:</p>
             <div class="guide-shot">
-              <img src="../assets/screenshots/v120-desktop-settings.jpg" alt="Borderless M3 Expressive Settings modal in v1.2.0" class="zoomable" />
+              <img src="../assets/screenshots/v120-desktop-settings-light.jpg" data-light="../assets/screenshots/v120-desktop-settings-light.jpg" data-dark="../assets/screenshots/v120-desktop-settings.jpg" alt="Borderless M3 Expressive Settings modal in v1.2.0" class="zoomable" />
             </div>
             <div class="kbd-grid">
               <div class="kbd-row"><span>Convert phonetic word</span><kbd>Space</kbd></div>
@@ -230,8 +231,8 @@
             <h2>Web App &amp; iPhone Standalone PWA</h2>
             <p>Open <a href="../app/" style="color:var(--brand);text-decoration:underline;">AI Recorder Web App</a> on any device — or add it to your iPhone Home Screen from Safari for a full-screen mobile experience complete with live audio recording, swipeable Book Reader, inline row Rename &amp; Delete, and local-only browser keys.</p>
             <div class="guide-shot duo">
-              <img src="../assets/screenshots/v120-web-book.jpg" alt="Web App Book View reader" class="zoomable" />
-              <img src="../assets/screenshots/v120-web-mobile-list.jpg" alt="Mobile Web App library with Rename &amp; Delete" class="zoomable" />
+              <img src="../assets/screenshots/v120-web-book-light.jpg" data-light="../assets/screenshots/v120-web-book-light.jpg" data-dark="../assets/screenshots/v120-web-book.jpg" alt="Web App Book View reader" class="zoomable" />
+              <img src="../assets/screenshots/v120-web-mobile-list-light.jpg" data-light="../assets/screenshots/v120-web-mobile-list-light.jpg" data-dark="../assets/screenshots/v120-web-mobile-list.jpg" alt="Mobile Web App library with Rename &amp; Delete" class="zoomable" />
             </div>
           </section>
         </article>
@@ -239,7 +240,7 @@
     </section>
   </main>
 
-  <footer class="mega-footer" data-nav-polarity="dark">
+  <footer class="site-footer">
     <div class="container">
       <div class="footer-top-row">
         <div class="footer-brand-col">
@@ -286,7 +287,7 @@
     <p class="lightbox-caption" id="lightbox-caption"></p>
   </div>
 
-  <script src="../motion.js"></script>
+  <script src="../story.js" defer></script>
   <script>
     (function () {
       const links = Array.from(document.querySelectorAll('#toc-list a'));

@@ -1,11 +1,8 @@
 /* AI Recorder Feature Guide — Screentune-inspired Dual-Polarity Editorial Layout */
 .blog-sheet {
-  background: var(--paper);
-  color: var(--paper-ink);
-  border-radius: 0 0 var(--sheet-r) var(--sheet-r);
-  padding: 124px 0 96px;
-  position: relative;
-  z-index: 2;
+  background: var(--bg);
+  color: var(--text);
+  padding: 118px 0 88px;
 }
 .blog-hero {
   text-align: center;
@@ -20,14 +17,14 @@
   letter-spacing: -0.045em;
   line-height: 1.04;
   margin: 0;
-  color: var(--paper-ink);
+  color: var(--text);
 }
 .blog-hero p {
   margin: 18px auto 0;
   max-width: 660px;
   font-size: 1.04rem;
   line-height: 1.62;
-  color: var(--paper-muted);
+  color: var(--muted);
 }
 .blog-meta-pills {
   display: flex;
@@ -54,12 +51,12 @@
 }
 .blog-toc {
   position: sticky;
-  top: 90px;
-  background: #FFFFFF;
-  border-radius: 24px;
-  padding: 18px 16px;
-  box-shadow: 0 12px 32px -18px rgba(19, 19, 26, 0.16);
-  max-height: calc(100vh - 116px);
+  top: 86px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 16px 14px;
+  max-height: calc(100vh - 110px);
   overflow-y: auto;
 }
 .toc-title {
@@ -83,10 +80,10 @@
   padding: 7px 10px;
   border-radius: 10px;
   font-size: 0.82rem;
-  color: var(--paper-muted);
+  color: var(--muted);
   transition: background 0.15s, color 0.15s;
 }
-.toc-list a:hover { background: rgba(113, 112, 255, 0.08); color: var(--paper-ink); }
+.toc-list a:hover { background: rgba(113, 112, 255, 0.08); color: var(--text); }
 .toc-list a.active { background: rgba(113, 112, 255, 0.14); color: var(--brand); font-weight: 600; }
 
 .blog-article {
@@ -96,11 +93,11 @@
   min-width: 0;
 }
 .guide-section {
-  background: #FFFFFF;
-  border-radius: 28px;
-  padding: clamp(24px, 3.6vw, 40px);
-  box-shadow: 0 16px 40px -24px rgba(19, 19, 26, 0.14);
-  scroll-margin-top: 96px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  padding: clamp(24px, 3.6vw, 38px);
+  scroll-margin-top: 90px;
 }
 .section-index {
   display: inline-block;
@@ -122,17 +119,17 @@
   letter-spacing: -0.03em;
   line-height: 1.12;
   margin: 0 0 14px;
-  color: var(--paper-ink);
+  color: var(--text);
 }
 .guide-section p, .guide-section li {
   font-size: 0.96rem;
   line-height: 1.68;
-  color: var(--paper-muted);
+  color: var(--muted);
 }
 .guide-section p { margin: 0 0 14px; }
 .guide-section ul, .guide-section ol { margin: 0 0 16px; padding-left: 22px; }
 .guide-section li { margin-bottom: 6px; }
-.guide-section strong { color: var(--paper-ink); }
+.guide-section strong { color: var(--text); }
 
 .guide-shot {
   margin: 20px 0 6px;
@@ -171,7 +168,7 @@
   margin: 18px 0 20px;
   padding: 14px;
   border-radius: 18px;
-  background: var(--paper);
+  background: var(--surface-2);
 }
 .flow-step {
   font-family: var(--font-mono);
@@ -179,9 +176,9 @@
   font-weight: 600;
   padding: 6px 12px;
   border-radius: 999px;
-  background: #FFFFFF;
-  color: var(--paper-ink);
-  box-shadow: 0 4px 12px rgba(19, 19, 26, 0.06);
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--line);
 }
 .flow-arrow { color: var(--brand); font-weight: 700; }
 
@@ -191,18 +188,8 @@
   gap: 12px;
   margin: 18px 0 4px;
 }
-.detail-card {
-  border-radius: 18px;
-  background: var(--paper);
-  padding: 18px;
-}
-.detail-card h4 {
-  margin: 0 0 6px;
-  font-family: var(--font-display);
-  font-size: 0.98rem;
-  font-weight: 700;
-  color: var(--paper-ink);
-}
+.detail-card { border-radius: 16px; background: var(--surface-2); padding: 18px; }
+.detail-card h4 { margin: 0 0 6px; font-family: var(--font-display); font-size: 0.98rem; font-weight: 700; color: var(--text); }
 .detail-card p { margin: 0; font-size: 0.87rem; line-height: 1.55; }
 
 .callout-tip {
@@ -212,7 +199,7 @@
   background: rgba(113, 112, 255, 0.08);
   border-left: 3px solid var(--brand);
   font-size: 0.9rem;
-  color: var(--paper-ink);
+  color: var(--text);
 }
 .callout-tip strong { color: var(--brand); }
 
@@ -229,18 +216,18 @@
   gap: 10px;
   padding: 10px 14px;
   border-radius: 12px;
-  background: var(--paper);
+  background: var(--surface-2);
   font-size: 0.84rem;
-  color: var(--paper-muted);
+  color: var(--muted);
 }
 .kbd-row kbd {
   font-family: var(--font-mono);
   font-size: 0.74rem;
   padding: 3px 8px;
   border-radius: 6px;
-  background: #FFFFFF;
-  color: var(--paper-ink);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--line);
 }
 
 @media (max-width: 960px) {
