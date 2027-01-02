@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://faithpoovathingal.github.io/AI-Recorder/sitemap.xml

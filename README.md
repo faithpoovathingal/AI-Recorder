@@ -14,8 +14,17 @@
 ![Android](https://img.shields.io/badge/Android-minSdk%2026-3DDC84?logo=android&logoColor=white)
 ![Windows](https://img.shields.io/badge/Windows-Setup%20.exe-0078D6?logo=windows&logoColor=white)
 ![macOS](https://img.shields.io/badge/macOS-Universal%20.dmg%20%2F%20.pkg-000000?logo=apple&logoColor=white)
-![Version](https://img.shields.io/badge/version-1.1.8-8B5CF6)
+![Web App](https://img.shields.io/badge/Web%20%2F%20iPhone-PWA-7170ff)
+![Version](https://img.shields.io/badge/version-1.1.9-8B5CF6)
+![License: MIT](https://img.shields.io/badge/License-MIT-34D399.svg)
 ![BYO Keys](https://img.shields.io/badge/API%20Keys-User%20Configured-34D399)
+
+<p align="center">
+  <a href="https://faithpoovathingal.github.io/AI-Recorder/"><strong>🌐 Website</strong></a> ·
+  <a href="https://faithpoovathingal.github.io/AI-Recorder/app/"><strong>📱 Launch Web App (iPhone / Browser)</strong></a> ·
+  <a href="https://faithpoovathingal.github.io/AI-Recorder/blog/"><strong>📖 Full Guide</strong></a> ·
+  <a href="https://github.com/faithpoovathingal/AI-Recorder/releases/latest"><strong>⬇️ Downloads</strong></a>
+</p>
 
 ---
 
@@ -39,8 +48,7 @@
 - **Multi-Key Gemini Transcription** — Add multiple Gemini API keys in Settings; automatically rotates and fails over when a key reaches quota limits.
 - **Preview &amp; Editor Modes** — Switch seamlessly between **Preview Mode** (audio player with speed control, segments, real-time audio-synced highlighting, tap-to-seek) and **Editor Mode** (maximized distraction-free editor).
 - **20 Global Languages &amp; Phonetic Keyboards** — Switch Region &amp; Language from the top bar pill. Phonetic typing (`Hinglish`, `Tenglish`, `Kanglish`, `Tanglish`, `Manglish`, `Pinyin`, `Romaji`, `Arabizi`, etc.) is ON by default with live microphone dictation in your chosen language.
-- **AI Rewrite (Zero-Omission) &amp; Revert to Original** — Gradient-highlighted USP button rewrites selected lines — or the entire transcript after confirmation, preserving every detail — with `Ctrl/⌘+Z` Undo and a permanent **More → Revert to Original** backup.
-- **AI Rewrite &amp; Document Merge** — Select any sentence or paragraph to rewrite into flowing first-person book narrative with an animated gradient shimmer and 1-tap Undo, or merge multiple transcripts into one chapter.
+- **AI Rewrite (Zero-Omission) &amp; Revert to Original** — Gradient-highlighted USP button rewrites selected lines — or the entire transcript after confirmation, preserving every detail — with `Ctrl/⌘+Z` Undo and a permanent **More → Revert to Original** backup, plus document merging to combine multiple transcripts into one chapter.
 - **YouTube Transcriber &amp; History** — Extract and transcribe YouTube links; keeps audio and transcripts permanently for PDF, DOCX, or Plain Text sharing anytime.
 - **Share-to-Import** — Share audio directly from your phone's Files app or default voice recorder into **Import to AI Recorder** to transcribe or split.
 - **Audio Toolkit** — On-device vocal/instrumental separation (ONNX / DTTNet), audio splitting, and range trimming.
@@ -127,6 +135,10 @@ Download the latest **Android APK**, **Windows `.exe`**, and **macOS `.dmg` / `.
 
 Pushing a version tag (`v1.1.5`, etc.) triggers [`.github/workflows/release.yml`](.github/workflows/release.yml) to build and publish all three platforms automatically.
 
+## Contributing
+
+Contributions, translations, bug reports, and feature requests are welcome! See [CONTRIBUTING.md](CONTRIBUTING.md) and our [Code of Conduct](CODE_OF_CONDUCT.md).
+
 ## License
 
-All rights reserved.
+Licensed under the [MIT License](LICENSE) © 2026 [Faith Poovathingal](https://github.com/faithpoovathingal).
