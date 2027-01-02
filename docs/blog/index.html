@@ -43,7 +43,6 @@
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
         </button>
       </div>
-      <div class="pill-progress" id="pill-progress" aria-hidden="true"></div>
     </header>
   </div>
 
@@ -58,14 +57,9 @@
   <main id="main-content">
     <section class="blog-sheet" data-nav-polarity="light">
       <div class="blog-hero">
-        <p class="eyebrow on-paper blur-reveal in-view"><span class="eyebrow-dot"></span> Complete Feature Guide · v1.2.0</p>
-        <h1 class="blur-reveal in-view delay-1">Every feature, explained end-to-end.</h1>
-        <p class="blur-reveal in-view delay-2">From capturing a noisy room interview to 20-language Gemini &amp; offline TinyASR transcription, dynamic phonetic keyboards, zero-omission AI Rewrite, Scan &amp; OCR, Dual Monitor Studio, and print-ready Book PDFs.</p>
-        <div class="blog-meta-pills blur-reveal in-view delay-3">
-          <span>Android · macOS · Windows · Web</span>
-          <span>15 Feature Chapters</span>
-          <span>20 Languages</span>
-        </div>
+        <p class="kicker on-paper">Feature guide · v1.2.0</p>
+        <h1>How AI Recorder works.</h1>
+        <p>Documentation for recording, transcription, phonetic typing, AI Rewrite, OCR, merging, Book Studio, Dual Monitor mode, sync, and updates.</p>
       </div>
 
       <div class="container blog-layout">
@@ -91,7 +85,7 @@
         </aside>
 
         <article class="blog-article">
-          <section class="guide-section blur-reveal" id="overview">
+          <section class="guide-section reveal" id="overview">
             <span class="section-index">01 · Architecture</span>
             <h2>Unified Workflow Across Four Platforms</h2>
             <p>AI Recorder v1.2.0 unifies Android, macOS, Windows, and the Web App under one Material 3 Expressive design system — same live audio recorder, same inline row Rename &amp; Delete, same full-width borderless editor, and the same common version number.</p>
@@ -111,7 +105,7 @@
             </div>
           </section>
 
-          <section class="guide-section blur-reveal" id="recording">
+          <section class="guide-section reveal" id="recording">
             <span class="section-index">02 · Capture</span>
             <h2>Live Recording &amp; Share-to-Import</h2>
             <p>Record directly inside every AI Recorder app with a real-time 44-bar waveform, tabular timer, silence detection warning, pause/resume, and an instant post-stop <strong>Delete</strong> button so unwanted takes can be discarded immediately.</p>
@@ -127,7 +121,7 @@
             </ul>
           </section>
 
-          <section class="guide-section blur-reveal" id="transcription">
+          <section class="guide-section reveal" id="transcription">
             <span class="section-index">03 · Speech AI</span>
             <h2>Multi-Key Gemini Failover &amp; Offline TinyASR</h2>
             <p>Long interviews can easily hit a single API key's rate limit. AI Recorder rotates smoothly across multiple user-provided Gemini keys and models — and includes an offline <strong>TinyASR</strong> fallback plus a Voice Quality Analyzer recommending offline vs. online transcription.</p>
@@ -138,7 +132,7 @@
             </ul>
           </section>
 
-          <section class="guide-section blur-reveal" id="audio-sync">
+          <section class="guide-section reveal" id="audio-sync">
             <span class="section-index">04 · Proofreading</span>
             <h2>Audio-Synced Segments Mode</h2>
             <p>Switch effortlessly between the full-width borderless text editor and timestamped speaker cards tied directly to the original audio waveform.</p>
@@ -151,14 +145,14 @@
             </ul>
           </section>
 
-          <section class="guide-section blur-reveal" id="phonetic-voice">
+          <section class="guide-section reveal" id="phonetic-voice">
             <span class="section-index">05 · Input</span>
             <h2>20-Language Phonetic Keyboards &amp; Voice Typing</h2>
             <p>Change your Region &amp; Language once in Settings and the entire workspace adapts — topbar badge, transcription prompt, phonetic button label (<em>Manglish, Hinglish, Tanglish, Tenglish, Kanglish, Banglish, Gujlish, Pinyin, Romaji, Arabizi</em>), voice dictation locale, AI Rewrite, and Scan &amp; OCR.</p>
             <div class="callout-tip"><strong>Tip:</strong> Phonetic typing is enabled by default — just type in English letters and press <code>Space</code> to convert instantly.</div>
           </section>
 
-          <section class="guide-section blur-reveal" id="ai-rewrite">
+          <section class="guide-section reveal" id="ai-rewrite">
             <span class="section-index">06 · USP</span>
             <h2>Zero-Omission AI Rewrite &amp; Revert to Original</h2>
             <p>Highlight any passage to turn spoken fillers into clean first-person prose with our signature gradient shimmer. If nothing is selected, AI Recorder shows a safety warning reminding you the entire transcript will be rewritten (reversible with <code>Ctrl+Z</code> / <code>Cmd+Z</code>) while strictly preserving every fact, date, and name.</p>
@@ -168,19 +162,19 @@
             <p>Need your untouched first transcription back weeks later? Open <strong>More → Revert to Original</strong> to restore the original saved snapshot in one click.</p>
           </section>
 
-          <section class="guide-section blur-reveal" id="scan-ocr">
+          <section class="guide-section reveal" id="scan-ocr">
             <span class="section-index">07 · Vision</span>
             <h2>Scan &amp; OCR for Book Pages &amp; PDFs</h2>
             <p>Queue multiple camera photos on Android or pick scanned images/PDFs on Desktop &amp; Web. Large photos are EXIF-rotated and smart-resized before extraction, producing clean Unicode text ready to edit, merge, or export.</p>
           </section>
 
-          <section class="guide-section blur-reveal" id="merge">
+          <section class="guide-section reveal" id="merge">
             <span class="section-index">08 · Chapters</span>
             <h2>Merging Multiple Transcripts into Chapters</h2>
             <p>Select any number of transcripts in order (`#1`, `#2`, `#3`) from Android, Desktop, or Web to combine separate interview sessions into one unified chapter document.</p>
           </section>
 
-          <section class="guide-section blur-reveal" id="book-view">
+          <section class="guide-section reveal" id="book-view">
             <span class="section-index">09 · Publishing</span>
             <h2>Two-Page 3D Book Studio &amp; Dual Monitor Mode</h2>
             <p>Preview real book trim sizes (Demy 1/8, A5), adjust margins, fonts, and spacing in Designer Mode, or connect a second display for a Premiere Pro-style workflow: library &amp; controls stay on your laptop while clean Book View fills the external monitor.</p>
@@ -190,31 +184,31 @@
             </div>
           </section>
 
-          <section class="guide-section blur-reveal" id="export">
+          <section class="guide-section reveal" id="export">
             <span class="section-index">10 · Output</span>
             <h2>Print-Ready PDF, Editable DOCX &amp; Kerala DTP</h2>
             <p>Export properly shaped Indic &amp; multilingual Unicode PDFs with locked fonts, editable Microsoft Word (<code>.docx</code>) files, lightweight <code>.txt</code> backups, or A5 Kerala DTP bundles straight from the single-row toolbar.</p>
           </section>
 
-          <section class="guide-section blur-reveal" id="youtube-audio">
+          <section class="guide-section reveal" id="youtube-audio">
             <span class="section-index">11 · Utilities</span>
             <h2>YouTube Transcriber, Splitter &amp; Vocal Separation</h2>
             <p>Paste a YouTube link to extract audio and save transcripts into your permanent library, slice long recordings into manageable clips, trim start/end ranges, or separate vocals locally on Android.</p>
           </section>
 
-          <section class="guide-section blur-reveal" id="cloud-sync">
+          <section class="guide-section reveal" id="cloud-sync">
             <span class="section-index">12 · Privacy</span>
             <h2>Optional Private Cloud Sync &amp; Local-First Security</h2>
             <p>Public releases ship zero bundled API keys or server URLs. Optional bi-directional sync mirrors your transcripts and audio across Phone, Mac, PC &amp; Web using your own server URL and API key. Tombstones prevent deleted files from resurrecting.</p>
           </section>
 
-          <section class="guide-section blur-reveal" id="auto-updates">
+          <section class="guide-section reveal" id="auto-updates">
             <span class="section-index">13 · Releases</span>
             <h2>Silent In-Place Auto-Updates</h2>
             <p>Windows updates via <code>electron-updater</code> (<code>latest.yml</code>), macOS verifies SHA-512 against <code>latest-mac.yml</code> and swaps the app bundle cleanly in place, and Android installs updated APKs without ever touching local transcripts or saved keys.</p>
           </section>
 
-          <section class="guide-section blur-reveal" id="accessibility">
+          <section class="guide-section reveal" id="accessibility">
             <span class="section-index">14 · Ergonomics</span>
             <h2>Accessibility, Themes &amp; Keyboard Shortcuts</h2>
             <p>Switch between dark &amp; light mode and 6 accent colors inside Settings (syncing the app logo automatically), resize reading text anytime with <code>A−</code> / <code>A+</code>, or work entirely from the keyboard:</p>
@@ -231,10 +225,10 @@
             </div>
           </section>
 
-          <section class="guide-section blur-reveal" id="web-app">
+          <section class="guide-section reveal" id="web-app">
             <span class="section-index">15 · Browser</span>
             <h2>Web App &amp; iPhone Standalone PWA</h2>
-            <p>Open <a href="../app/" style="color:var(--brand-deep);text-decoration:underline;">AI Recorder Web App</a> on any device — or add it to your iPhone Home Screen from Safari for a full-screen mobile experience complete with live audio recording, swipeable Book Reader, inline row Rename &amp; Delete, and local-only browser keys.</p>
+            <p>Open <a href="../app/" style="color:var(--brand);text-decoration:underline;">AI Recorder Web App</a> on any device — or add it to your iPhone Home Screen from Safari for a full-screen mobile experience complete with live audio recording, swipeable Book Reader, inline row Rename &amp; Delete, and local-only browser keys.</p>
             <div class="guide-shot duo">
               <img src="../assets/screenshots/v120-web-book.jpg" alt="Web App Book View reader" class="zoomable" />
               <img src="../assets/screenshots/v120-web-mobile-list.jpg" alt="Mobile Web App library with Rename &amp; Delete" class="zoomable" />
@@ -274,7 +268,6 @@
           </div>
         </div>
       </div>
-      <div class="mega-wordmark" aria-hidden="true">AI Recorder</div>
       <div class="footer-bottom-row">
         <span>© 2027 Faith Poovathingal · MIT License</span>
         <div class="footer-bottom-links">

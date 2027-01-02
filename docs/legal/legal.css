@@ -52,13 +52,13 @@ body { background: var(--ink-bg); color: var(--paper-ink); }
 .legal-body ul { margin: 0 0 14px; padding-left: 20px; }
 .legal-body li { margin-bottom: 6px; }
 .legal-body strong { color: var(--paper-ink); font-weight: 600; }
-.legal-body a { color: var(--brand-deep); text-decoration: underline; text-underline-offset: 2px; }
+.legal-body a { color: var(--brand); text-decoration: underline; text-underline-offset: 2px; }
 .legal-note {
   margin: 20px 0;
   padding: 16px 20px;
   border-radius: 18px;
   background: rgba(113, 112, 255, 0.08);
-  border-left: 3px solid var(--brand-deep);
+  border-left: 3px solid var(--brand);
   font-size: 0.9rem;
   line-height: 1.6;
   color: var(--paper-ink);
@@ -90,7 +90,7 @@ body { background: var(--ink-bg); color: var(--paper-ink); }
   box-shadow: 0 2px 8px rgba(19, 19, 26, 0.06);
 }
 .legal-nav-pills a:hover, .legal-nav-pills a[aria-current="page"] {
-  background: var(--brand-deep);
+  background: var(--brand);
   color: #FFFFFF;
 }
 /* Keep legacy navbar inside legal HTML pages crisp & readable on paper */
@@ -106,11 +106,11 @@ body { background: var(--ink-bg); color: var(--paper-ink); }
 .nav-inner { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .brand { display: inline-flex; align-items: center; gap: 8px; font-family: var(--font-display); font-weight: 700; color: var(--paper-ink); }
 .nav-links { display: flex; gap: 18px; font-size: 0.86rem; color: var(--paper-muted); }
-.nav-links a:hover { color: var(--brand-deep); }
+.nav-links a:hover { color: var(--brand); }
 .nav-actions { display: flex; gap: 8px; align-items: center; }
 .btn { display: inline-flex; align-items: center; padding: 8px 14px; border-radius: 999px; font-size: 0.82rem; font-weight: 600; }
 .btn-primary { background: var(--paper-ink); color: #FFFFFF; }
-.btn-ghost { background: rgba(113, 112, 255, 0.10); color: var(--brand-deep); }
+.btn-ghost { background: rgba(113, 112, 255, 0.10); color: var(--brand); }
 .icon-btn, .mobile-menu-btn, .mobile-nav { display: none; }
 .footer {
   background: linear-gradient(180deg, #0D0D14 0%, #07070B 100%);
@@ -120,7 +120,7 @@ body { background: var(--ink-bg); color: var(--paper-ink); }
 }
 .footer-inner { display: flex; justify-content: space-between; gap: 24px; flex-wrap: wrap; }
 .footer-links { display: flex; gap: 16px; flex-wrap: wrap; font-size: 0.82rem; }
-.footer-links a:hover { color: var(--brand-bright); }
+.footer-links a:hover { color: var(--brand-dark); }
 .app-logo-mark .logo-bg { fill: #161425; }
 .app-logo-mark .logo-bar { fill: #B69DFF; }
-.version-pill { font-family: var(--font-mono); font-size: 0.7rem; padding: 2px 7px; border-radius: 999px; background: rgba(113, 112, 255, 0.12); color: var(--brand-deep); }
+.version-pill { font-family: var(--font-mono); font-size: 0.7rem; padding: 2px 7px; border-radius: 999px; background: rgba(113, 112, 255, 0.12); color: var(--brand); }
