@@ -401,21 +401,63 @@
   });
   document.getElementById('btn-sync').addEventListener('click', () => syncNow(false));
   document.getElementById('btn-settings').addEventListener('click', openSettings);
-  document.getElementById('btn-import').addEventListener('click', () => document.getElementById('import-input').click());
+  document.getElementById('btn-import').addEventListener('click', () => { closeDrawer(); document.getElementById('import-input').click(); });
   document.getElementById('btn-merge').addEventListener('click', openMergeModal);
 
   // Empty State
+  function closeDrawer() {
+    libEl.classList.remove('open');
+    syncDrawerBackdrop();
+  }
+
+  function formatBookHtml(raw) {
+    const blocks = String(raw || '').split(/\n{2,}/);
+    return blocks.map((b) => {
+      const safe = esc(b.trim());
+      if (!safe) return '';
+      if (/^#{1,2}\s+/.test(safe)) {
+        return `<h2 class="book-h2">${safe.replace(/^#{1,2}\s+/, '')}</h2>`;
+      }
+      if (/^###\s+/.test(safe)) {
+        return `<h3 class="book-h3">${safe.replace(/^###\s+/, '')}</h3>`;
+      }
+      const formatted = safe
+        .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+        .replace(/&lt;u&gt;([\s\S]*?)&lt;\/u&gt;/g, '<u>$1</u>')
+        .replace(/\n/g, '<br/>');
+      return `<p>${formatted}</p>`;
+    }).filter(Boolean).join('');
+  }
+
   function renderEmpty() {
     editorPane.innerHTML = `
       <div class="empty-state">
         <div class="empty-tile">${ICON.mic}</div>
-        <p>Select an item on the left, or sync from your server.<br/>Configure your Gemini &amp; Sync keys in Settings — saved only in this browser.</p>
+        <h2 class="empty-title">AI Recorder Web</h2>
+        <p>Import audio, PDFs, or notes — or connect your Sync server in Settings. All keys stay strictly inside this browser.</p>
+        <div class="empty-actions">
+          <button class="btn primary" id="empty-import">${ICON.doc} Import / Scan Audio or TXT</button>
+          <button class="btn" id="empty-new">${ICON.plus} New Blank Transcript</button>
+          <button class="btn" id="empty-lib">${ICON.menu} Open Library</button>
+          <button class="btn" id="empty-settings">${ICON.settings} Settings &amp; Keys</button>
+        </div>
       </div>
     `;
+    document.getElementById('empty-import')?.addEventListener('click', () => document.getElementById('import-input')?.click());
+    document.getElementById('empty-new')?.addEventListener('click', () => {
+      const t = prompt('New transcript title:', `Note_${new Date().toISOString().slice(0, 10)}`);
+      if (t && t.trim()) createLocalDoc(t.trim(), '');
+    });
+    document.getElementById('empty-lib')?.addEventListener('click', () => {
+      libEl.classList.add('open');
+      syncDrawerBackdrop();
+    });
+    document.getElementById('empty-settings')?.addEventListener('click', openSettings);
   }
 
   // Open Transcript
   async function openTranscript(key) {
+    closeDrawer();
     const doc = state.docs[key];
     if (!doc) return;
     if (doc.cloudId && !doc.loaded && hasSync()) {
@@ -480,15 +522,15 @@
 
     if (state.bookView) {
       editorPane.innerHTML = `
-        <div class="editor-head">
+        <div class="editor-head book-head-bar">
+          <button class="btn small" id="btn-close-book">← Editor</button>
           <div class="editor-title">${esc(doc.title)}</div>
-          <button class="btn small primary" id="btn-print-book">${ICON.download} Save Print-Ready PDF</button>
-          <button class="btn small" id="btn-close-book">Back to Editor</button>
+          <button class="btn small primary" id="btn-print-book">${ICON.download} <span class="desk-only">Save Print-Ready </span>PDF</button>
         </div>
         <div class="book-view">
           <div class="book-sheet">
             <h1>${esc(doc.title)}</h1>
-            <div>${esc(content)}</div>
+            <div class="book-content">${formatBookHtml(content)}</div>
           </div>
         </div>
       `;
@@ -514,8 +556,11 @@
         <button class="btn small ${state.findOpen ? 'active' : ''}" id="btn-find">${ICON.search} Find</button>
         <div class="more-wrap">
           <button class="btn small" id="btn-more">${ICON.more} More</button>
+          <div class="more-backdrop" id="more-backdrop" ${state.moreOpen ? '' : 'hidden'}></div>
           <div class="more-menu" id="more-menu" ${state.moreOpen ? '' : 'hidden'}>
             <div class="more-label">Document</div>
+            <button id="m-rename"><span class="mi-ic">${ICON.pen}</span><span>Rename Transcript</span></button>
+            <button id="m-find"><span class="mi-ic">${ICON.search}</span><span>Find in Transcript</span></button>
             <button id="m-copy"><span class="mi-ic">${ICON.copy}</span><span>Copy Full Text</span></button>
             <button id="m-new"><span class="mi-ic">${ICON.plus}</span><span>New Blank Transcript</span></button>
             <div class="more-sep"></div>
@@ -551,6 +596,14 @@
         </div>
         <span class="shortcuts">${lang.itc ? `Space converts ${esc(lang.kbLabel)} · ` : ''}Select text for AI Rewrite · ${esc(lang.nativeName)}</span>
       </div>
+      <nav class="mobile-dock" aria-label="Editor actions">
+        <button class="dock-btn ${state.segmentsMode ? 'active' : ''}" id="dock-segments">${ICON.clock}<span>Sync</span></button>
+        ${lang.itc ? `<button class="dock-btn ${state.manglishOn ? 'active' : ''}" id="dock-ml">${ICON.pen}<span>${esc(lang.kbLabel)}</span></button>` : ''}
+        <button class="dock-btn ${state.micListening ? 'listening' : ''}" id="dock-mic">${ICON.mic}<span>${state.micListening ? 'Stop' : 'Mic'}</span></button>
+        <button class="dock-btn dock-ai" id="dock-ai">${ICON.sparkle}<span>Rewrite</span></button>
+        <button class="dock-btn" id="dock-book">${ICON.book}<span>Book</span></button>
+        <button class="dock-btn" id="dock-more">${ICON.more}<span>More</span></button>
+      </nav>
     `;
 
     // Wire buttons
@@ -592,6 +645,43 @@
       e.stopPropagation();
       state.moreOpen = !state.moreOpen;
       document.getElementById('more-menu').hidden = !state.moreOpen;
+      const mb = document.getElementById('more-backdrop');
+      if (mb) mb.hidden = !state.moreOpen;
+    });
+    document.getElementById('more-backdrop')?.addEventListener('click', () => {
+      state.moreOpen = false;
+      document.getElementById('more-menu').hidden = true;
+      document.getElementById('more-backdrop').hidden = true;
+    });
+    document.getElementById('m-rename')?.addEventListener('click', () => {
+      state.moreOpen = false;
+      document.getElementById('more-menu').hidden = true;
+      const mb = document.getElementById('more-backdrop'); if (mb) mb.hidden = true;
+      const next = prompt('Rename transcript to:', doc.title);
+      if (next && next.trim() && next.trim() !== doc.title) {
+        doc.title = next.trim();
+        saveDocLater(doc);
+        renderLibrary();
+        renderTranscriptPane();
+        toast('Renamed ✓', 'green');
+      }
+    });
+    document.getElementById('m-find')?.addEventListener('click', () => {
+      state.moreOpen = false;
+      document.getElementById('more-menu').hidden = true;
+      const mb = document.getElementById('more-backdrop'); if (mb) mb.hidden = true;
+      state.findOpen = true;
+      document.getElementById('find-bar').hidden = false;
+      document.getElementById('find-input').focus();
+    });
+    document.getElementById('dock-segments')?.addEventListener('click', () => document.getElementById('btn-segments')?.click());
+    document.getElementById('dock-ml')?.addEventListener('click', () => document.getElementById('btn-manglish')?.click());
+    document.getElementById('dock-mic')?.addEventListener('click', () => document.getElementById('btn-mic')?.click());
+    document.getElementById('dock-ai')?.addEventListener('click', () => document.getElementById('btn-rewrite')?.click());
+    document.getElementById('dock-book')?.addEventListener('click', () => document.getElementById('btn-book')?.click());
+    document.getElementById('dock-more')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      document.getElementById('btn-more')?.click();
     });
     document.getElementById('m-copy').addEventListener('click', async () => {
       state.moreOpen = false;
@@ -672,6 +762,8 @@
       state.moreOpen = false;
       const menu = document.getElementById('more-menu');
       if (menu) menu.hidden = true;
+      const mb = document.getElementById('more-backdrop');
+      if (mb) mb.hidden = true;
     }
   });
 
@@ -1036,6 +1128,7 @@
 
   // Recordings
   async function openRecording(id) {
+    closeDrawer();
     const rec = state.remoteAudio.find(a => a.id === id);
     if (!rec) return;
     state.activeType = 'recording';
@@ -1335,6 +1428,7 @@
   }
 
   function openMergeModal() {
+    closeDrawer();
     const docs = Object.values(state.docs).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
     if (docs.length < 2) return toast('Need at least 2 transcripts to merge.', 'red');
     const order = [];

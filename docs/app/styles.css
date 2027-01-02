@@ -880,8 +880,26 @@ a { color: inherit; text-decoration: none; }
   .library.open { transform: translateX(0); }
 }
 
+/* Desktop hides mobile-only dock & backdrop */
+.mobile-dock { display: none; }
+.more-backdrop { display: none; }
+.empty-title { margin: 4px 0 0; font-size: 20px; font-weight: 700; color: var(--text-primary); }
+.empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 8px;
+  max-width: 440px;
+}
+.book-content p { margin: 0 0 12px; text-align: justify; }
+.book-content .book-h2 { font-size: 14pt; margin: 18px 0 10px; line-height: 1.4; }
+.book-content .book-h3 { font-size: 12pt; margin: 14px 0 8px; line-height: 1.4; }
+.book-content strong { font-weight: 700; color: #16130f; }
+
 /* ---------- iPhone / Mobile Portrait Optimization ---------- */
 @media (max-width: 720px) {
+  .desk-only { display: none; }
   /* Respect Dynamic Island / notch & home indicator */
   .topbar {
     height: auto;
@@ -903,30 +921,98 @@ a { color: inherit; text-decoration: none; }
   .lang-badge { padding: 5px 9px; font-size: 11.5px; max-width: 126px; overflow: hidden; }
   .lang-badge span:first-of-type { overflow: hidden; text-overflow: ellipsis; }
 
-  /* Single-row horizontally scrollable editor toolbar so text area keeps full screen */
+  .empty-actions { flex-direction: column; width: 100%; max-width: 300px; }
+  .empty-actions .btn { height: 44px; width: 100%; justify-content: center; }
+
+  /* Editor sub-header: clean Title + Export (all other actions live in thumb-friendly bottom dock!) */
   .editor-head {
-    min-height: 50px;
+    min-height: 48px;
     padding: 8px 12px;
-    gap: 6px;
+    gap: 8px;
     flex-wrap: nowrap;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
+    justify-content: space-between;
   }
-  .editor-head::-webkit-scrollbar { display: none; }
-  .editor-head > * { flex-shrink: 0; }
+  .editor-head:not(.book-head-bar) > button:not(#btn-export),
+  .editor-head:not(.book-head-bar) > .more-wrap {
+    /* Keep #more-menu accessible as fixed bottom sheet when triggered from dock! */
+  }
+  .editor-head:not(.book-head-bar) #btn-segments,
+  .editor-head:not(.book-head-bar) #btn-manglish,
+  .editor-head:not(.book-head-bar) #btn-mic,
+  .editor-head:not(.book-head-bar) #btn-find,
+  .editor-head:not(.book-head-bar) #btn-more,
+  .editor-head:not(.book-head-bar) #btn-rewrite,
+  .editor-head:not(.book-head-bar) #btn-book {
+    display: none;
+  }
+  .editor-head:not(.book-head-bar) .more-wrap {
+    position: static;
+    width: 0;
+    height: 0;
+    overflow: visible;
+    margin: 0;
+  }
   .editor-title {
-    max-width: 150px;
-    font-size: 13.5px;
-    margin-right: 4px;
+    max-width: none;
+    flex: 1;
+    min-width: 0;
+    font-size: 14px;
+    margin-right: 6px;
   }
+  .book-head-bar .editor-title { text-align: center; font-size: 13.5px; }
   .editor-head .btn {
-    height: 38px;
-    padding: 0 12px;
+    height: 36px;
+    padding: 0 13px;
     font-size: 12.5px;
+    flex-shrink: 0;
   }
 
-  /* Fix More dropdown position inside scrollable header */
+  /* Fixed thumb-friendly bottom action dock */
+  .mobile-dock {
+    display: flex;
+    align-items: stretch;
+    justify-content: space-around;
+    gap: 2px;
+    padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+    background: var(--surface);
+    border-top: 1px solid var(--outline);
+    flex-shrink: 0;
+    z-index: 30;
+  }
+  .dock-btn {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 6px 2px;
+    border-radius: 10px;
+    border: none;
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 10.5px;
+    font-weight: 500;
+    cursor: pointer;
+    min-height: 48px;
+  }
+  .dock-btn svg { width: 18px; height: 18px; }
+  .dock-btn span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .dock-btn.active { color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+  .dock-btn.listening { color: var(--red); background: var(--red-soft); }
+  .dock-btn.dock-ai { color: #e879f9; font-weight: 600; }
+  [data-theme="light"] .dock-btn.dock-ai { color: #9333ea; }
+
+  /* More menu bottom sheet + dimmed scrim */
+  .more-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 75;
+    background: rgba(0, 0, 0, 0.55);
+    backdrop-filter: blur(2px);
+  }
   .more-menu {
     position: fixed;
     top: auto;
@@ -936,6 +1022,7 @@ a { color: inherit; text-decoration: none; }
     min-width: 0;
     max-height: 70dvh;
     overflow-y: auto;
+    z-index: 85;
   }
   .more-menu button { min-height: 44px; font-size: 14px; }
 
@@ -976,11 +1063,11 @@ a { color: inherit; text-decoration: none; }
   .rec-detail .btn { min-height: 44px; flex: 1 1 auto; }
 
   .editor-footer {
-    height: auto;
-    min-height: 40px;
-    padding: 6px 12px calc(6px + env(safe-area-inset-bottom));
+    height: 34px;
+    min-height: 34px;
+    padding: 0 12px;
     font-size: 11.5px;
-    flex-wrap: wrap;
+    justify-content: space-between;
     gap: 8px;
   }
   .font-btns button { height: 30px; padding: 0 11px; font-size: 12px; }
